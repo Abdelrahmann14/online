@@ -12,7 +12,6 @@ const LINKS = [
   { href: "#stages", label: "الصفوف" },
   { href: "#latest", label: "آخر المحاضرات" },
   { href: "#inside", label: "داخل المنصة" },
-  { href: "#code", label: "تفعيل كود" },
 ];
 
 /** Section links glide there; the address keeps the hash like a normal link. */

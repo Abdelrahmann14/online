@@ -2,6 +2,7 @@ import { useRef, type CSSProperties } from "react";
 import toast from "react-hot-toast";
 import { site } from "@/config/site";
 import { appear, draw, gsap, MOTION_OK, penTimeline, PenMark, useGSAP, Words, write } from "../motion";
+import { FooterWave } from "./FooterWave";
 import { WRAP } from "./shared";
 
 // Brand glyphs (simple-icons shapes). Green and blue are allowed here only, and
@@ -46,7 +47,8 @@ export function Footer() {
   );
 
   return (
-    <footer ref={ref} className="border-t-4 border-gold bg-ink text-white">
+    <footer ref={ref} className="relative z-10 bg-ink text-white">
+      <FooterWave />
       <div className={`${WRAP} flex flex-col items-center px-16 pb-24 pt-[4rem] sm:px-24`}>
         <div className="flex flex-col items-center gap-x-32 gap-y-24 sm:flex-row">
           <h2 className="text-[1.6rem] font-extrabold leading-snug sm:text-[1.9rem]">

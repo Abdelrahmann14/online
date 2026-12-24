@@ -1,5 +1,4 @@
 import { useEffect, useRef, type RefObject } from "react";
-import { CodeBand } from "./landing/CodeBand";
 import { Hero } from "./landing/Hero";
 import { Inside } from "./landing/Inside";
 import { Latest } from "./landing/Latest";
@@ -58,7 +57,7 @@ function useReveal() {
 
 export function HomePage() {
   const ref = useReveal();
-  // Arriving via /#code or another section link: scroll to that section.
+  // Arriving via /#inside or another section link: scroll to that section.
   useEffect(() => {
     const id = window.location.hash.slice(1);
     if (id)
@@ -69,7 +68,7 @@ export function HomePage() {
   usePageMotion(ref);
   const progress = useReadingProgress();
   return (
-    <div ref={ref} className="overflow-x-clip pb-[6rem]">
+    <div ref={ref} className="relative isolate overflow-x-clip pb-[12rem] sm:pb-[16rem]">
       {/* Reading progress: fills from the right (RTL start) as you scroll. */}
       <div
         aria-hidden
@@ -80,8 +79,9 @@ export function HomePage() {
       <Stages />
       <Latest />
       <Inside />
-      <CodeBand />
       <Teacher />
+      {/* Faint calligraphy rising to the right, standing on the footer. */}
+      <div aria-hidden className="calligraphy pointer-events-none absolute bottom-0 right-0 -z-10" />
     </div>
   );
 }
@@ -146,25 +146,6 @@ function usePageMotion(scope: RefObject<HTMLDivElement | null>) {
         });
         const stage = q("[data-stage]")[0];
         penTimeline({ trigger: stage }).from(stage, { opacity: 0, duration: 0.9, ease: "power2.out" });
-
-        // Code card: the code is written on it, circled, then confirmed.
-        const band = q("[data-band]")[0];
-        if (band) {
-          const card = band.querySelector("[data-band-card]");
-          const tl = penTimeline({ trigger: card });
-          const kinds = band.querySelectorAll("[data-kind]");
-          appear(penTimeline({ trigger: kinds[0] }), kinds, 0, { stagger: 0.12 });
-          appear(tl, card, 0);
-          // Latin code: written left to right.
-          tl.fromTo(
-            band.querySelectorAll("[data-code]"),
-            { clipPath: "inset(-10% 100% -10% 0%)" },
-            { clipPath: "inset(-10% 0% -10% 0%)", duration: 0.7, ease: "steps(10)", clearProps: "clipPath" },
-            0.2,
-          );
-          draw(tl, band.querySelectorAll("[data-code-ring] [data-pen]"), ">-0.1", { duration: 0.5 });
-          appear(tl, band.querySelectorAll("[data-ok]"), ">-0.15");
-        }
       });
       return () => {
         window.clearTimeout(wait);

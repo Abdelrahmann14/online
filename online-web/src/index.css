@@ -727,15 +727,23 @@ textarea:focus-visible {
   }
 }
 
-/* The code card: a printed ticket, notched where the dashed line tears. */
-.code-ticket {
-  --notch: 14px;
-  --tear: 121px; /* the dashed line's distance from the top */
-  border-radius: 24px;
-  mask:
-    radial-gradient(circle var(--notch) at 100% var(--tear), transparent 97%, #000) right / 51% 100% no-repeat,
-    radial-gradient(circle var(--notch) at 0 var(--tear), transparent 97%, #000) left / 51% 100% no-repeat;
+/* Calligraphy outlines behind the end of the landing page. The drawing is a mask
+   (public/calligraphy.webp), so its colour follows the theme. */
+.calligraphy {
+  width: max(100%, 44rem);
+  max-width: 100rem;
+  aspect-ratio: 1732 / 740;
+  background: var(--color-brand);
+  opacity: 0.2;
+  /* Fades out upwards: the drawing is cut straight at its top, and text sits there.
+     Pushed a little past the right edge, where the drawing has a border line. */
+  --fade: linear-gradient(to top, #000 45%, transparent 96%);
+  -webkit-mask: url("/calligraphy.webp") right -8px bottom / 100% 100% no-repeat, var(--fade);
+  mask: url("/calligraphy.webp") right -8px bottom / 100% 100% no-repeat, var(--fade);
+  -webkit-mask-composite: source-in;
+  mask-composite: intersect;
 }
+
 /* Video player volume slider: thin white track, filled up to --fill. */
 .player-range {
   appearance: none;
