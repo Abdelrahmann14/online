@@ -2,7 +2,8 @@ import { useId, useRef, useState, type KeyboardEvent } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/auth/AuthContext";
 import { ChevronLeft, Clock, FileQuestion, Layers, MonitorPlay } from "@/components/icons";
-import { EmptyState, Loader, TabPanel } from "@/components/ui";
+import { EmptyState, TabPanel } from "@/components/ui";
+import { site } from "@/config/site";
 import { formatExams, formatHours, formatVideos } from "@/lib/format";
 import { courseImageUrl } from "@/modules/student/catalog";
 import { CourseCover } from "@/modules/student/CourseCard";
@@ -49,9 +50,7 @@ export function Latest() {
       </div>
 
       {!active ? (
-        <div className="mt-40 flex min-h-[28rem] items-center justify-center">
-          <Loader />
-        </div>
+        <Waiting />
       ) : (
         <>
           {/* Phones: three to a row, so each row is one stage. */}
@@ -118,6 +117,28 @@ export function Latest() {
         </>
       )}
     </section>
+  );
+}
+
+/** The same shapes, empty, until the lectures arrive: no loader on this page
+ *  (owner's choice), and nothing below moves when they do. */
+function Waiting() {
+  return (
+    <div aria-hidden>
+      <div className="mt-40 grid grid-cols-3 gap-8 sm:gap-12 lg:flex">
+        {site.stages.map((s) => (
+          <span key={s} className="min-h-[52px] rounded-buttons border border-fog bg-pure-white lg:flex-1" />
+        ))}
+      </div>
+      <div className="mt-24 grid grid-cols-1 gap-12 sm:grid-cols-3 sm:gap-16 lg:gap-24">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="overflow-hidden rounded-[24px] border border-fog bg-pure-white">
+            <div className="aspect-video bg-fog/60" />
+            <div className="h-[209px] sm:h-[200px]" />
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
 

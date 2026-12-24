@@ -31,6 +31,8 @@
           if (s === "light" || s === "dark") t = s;
         } catch (e) {}
         document.documentElement.setAttribute("data-theme", t);
+        // The landing page opens without a loader (owner's choice).
+        if (location.pathname === "%BASE_URL%") document.documentElement.setAttribute("data-no-boot", "");
         document.querySelector('meta[name="theme-color"]').setAttribute("content", t === "dark" ? "#1a1d21" : "#e6e3ea");
       })();
     </script>
@@ -38,6 +40,7 @@
     <style>
       html[data-theme="dark"] body { background: #1a1d21; }
       html[data-theme="light"] body { background: #e6e3ea; }
+      html[data-no-boot] .boot { display: none !important; }
       .boot { position: fixed; inset: 0; display: grid; place-items: center; }
       .boot svg { width: 120px; height: 120px; overflow: visible; }
       .boot .g { opacity: 0.2; filter: grayscale(1); }
