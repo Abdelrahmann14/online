@@ -5,12 +5,34 @@
 
 import { getToken, setToken } from "./session";
 
-const BASE_URL = import.meta.env.VITE_API_URL ?? "/api";
+/**
+ * A build published without its API (GitHub Pages) has two states:
+ * - for visitors, nothing is sent anywhere, so a password typed there never
+ *   leaves the page;
+ * - on the developer's own computer, opened once with ?local=1, it uses the API
+ *   running on that computer, and keeps doing so there (?local=0 turns it off).
+ * It is asked for, not detected: looking for a local server by itself would make
+ * the browser ask every visitor for access to their own network.
+ */
+const PUBLISHED_WITHOUT_API = import.meta.env.VITE_NO_API === "1";
+const LOCAL_API = PUBLISHED_WITHOUT_API && localApiWanted();
+const NO_API = PUBLISHED_WITHOUT_API && !LOCAL_API;
+
+function localApiWanted(): boolean {
+  const KEY = "online.localApi";
+  try {
+    const asked = new URLSearchParams(window.location.search).get("local");
+    if (asked === "1") localStorage.setItem(KEY, "1");
+    else if (asked === "0") localStorage.removeItem(KEY);
+    return localStorage.getItem(KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+const BASE_URL = LOCAL_API ? "http://localhost:8001/api" : (import.meta.env.VITE_API_URL ?? "/api");
 /** The API root every request uses; also for plain <img src> URLs. */
 export const API_BASE_URL = BASE_URL;
-/** A build published without its API (GitHub Pages): nothing is sent anywhere,
- *  so a password typed there never leaves the page. */
-const NO_API = import.meta.env.VITE_NO_API === "1";
 
 export class ApiError extends Error {
   status: number;
@@ -107,7 +129,9 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
 
 const ARABIC = /[؀-ۿ]/;
 const NO_API_MESSAGE = "هذه نسخة للعرض فقط، والدخول والكورسات غير متاحين فيها الآن";
-const NETWORK_MESSAGE = "تعذّر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى";
+const NETWORK_MESSAGE = LOCAL_API
+  ? "تعذّر الاتصال بالخادم على هذا الجهاز. تأكد أنه يعمل وأن المتصفح مسموح له بالوصول إليه"
+  : "تعذّر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى";
 
 function statusMessage(status: number): string {
   if (status === 401) return "بيانات الدخول غير صحيحة";

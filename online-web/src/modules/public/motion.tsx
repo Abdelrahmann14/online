@@ -21,12 +21,28 @@ export const MOTION_OK = "(prefers-reduced-motion: no-preference)";
 /** Spread on any <path>: gives it the dash that `draw` pulls out. */
 export const PEN = { "data-pen": true, pathLength: 1, strokeDasharray: "1 2" } as const;
 
-/** How fast the pen moves: 1 = the durations as written below. */
+/** How fast the pen moves: 1 = the durations as written below. Sections move
+ *  faster than the hero: a visitor scrolling past must not outrun them. */
 const PEN_SPEED = 2;
+const SCROLL_PEN_SPEED = 3;
+/** Scrolling faster than this (px a second) skips the entrance. */
+const FLICK = 1500;
 
-/** Every landing sequence is one of these, so PEN_SPEED sets the pace of all. */
-export function penTimeline(vars?: gsap.TimelineVars) {
-  return gsap.timeline(vars).timeScale(PEN_SPEED);
+/** Every landing sequence is one of these. With a `trigger` it plays once, just
+ *  before that element comes up from the bottom of the screen, so whatever is on
+ *  screen is already there or being written, never blank. */
+export function penTimeline({ trigger, ...vars }: gsap.TimelineVars & { trigger?: Element | null } = {}) {
+  const scrollTrigger = {
+    trigger,
+    start: "top 125%",
+    // Flicking down the page: no time to write, it is simply there.
+    onEnter: (self: ScrollTrigger) => {
+      if (self.getVelocity() > FLICK) self.animation?.progress(1);
+    },
+  };
+  return gsap
+    .timeline(trigger ? { ...vars, scrollTrigger } : vars)
+    .timeScale(trigger ? SCROLL_PEN_SPEED : PEN_SPEED);
 }
 
 type Targets = gsap.TweenTarget;
@@ -45,7 +61,8 @@ export function write(tl: gsap.core.Timeline, t: Targets, at: gsap.Position, var
       clipPath: "inset(-40% -5% -40% -5%)",
       duration: 0.55,
       ease: "power1.inOut",
-      stagger: 0.28,
+      // Word after word in the hero; nearly together where a visitor scrolls by.
+      stagger: tl.scrollTrigger ? 0.08 : 0.28,
       clearProps: "clipPath",
       ...vars,
     },

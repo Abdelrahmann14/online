@@ -48,7 +48,7 @@ export function PublicLayout() {
           scrolled ? "shadow-[0_8px_28px_-10px_rgba(29,28,29,0.6)]" : ""
         }`}
       >
-        <div className={`${WRAP} flex h-[64px] items-center justify-between gap-16 px-16 sm:px-24`}>
+        <div className={`${WRAP} flex h-[64px] items-center justify-between gap-8 px-16 sm:gap-16 sm:px-24`}>
           <BrandMark to="/" />
           <nav className="hidden items-center md:flex lg:gap-4" aria-label="أقسام الصفحة">
             {LINKS.filter((l) => hasLatest || l.href !== "#latest").map((l) => (
@@ -67,7 +67,7 @@ export function PublicLayout() {
             {user ? (
               <Link
                 to={isAdmin ? "/admin" : "/user"}
-                className="inline-flex items-center gap-8 rounded-buttons bg-gold px-16 py-10 text-body-sm font-bold text-ink transition hover:bg-gold-deep hover:text-white"
+                className="inline-flex items-center gap-8 whitespace-nowrap rounded-buttons bg-gold px-12 py-10 text-body-sm font-bold text-ink max-[374px]:px-8 max-[374px]:text-[12px] transition hover:bg-gold-deep hover:text-white sm:px-16"
               >
                 {isAdmin ? "لوحة التحكم" : "حسابي"}
               </Link>
@@ -75,14 +75,14 @@ export function PublicLayout() {
               <>
                 <Link
                   to="/login"
-                  className="inline-flex items-center gap-6 rounded-buttons px-12 py-10 text-body-sm font-bold text-white transition hover:bg-nav-hover hover:text-nav-hover-fg"
+                  className="inline-flex items-center gap-6 whitespace-nowrap rounded-buttons px-8 py-10 text-body-sm font-bold text-white max-[374px]:px-4 max-[374px]:text-[12px] transition sm:px-12 hover:bg-nav-hover hover:text-nav-hover-fg"
                 >
                   <LogIn className="hidden size-[16px] sm:block" />
-                  دخول
+                  تسجيل الدخول
                 </Link>
                 <Link
                   to="/signup"
-                  className="inline-flex items-center gap-8 rounded-buttons bg-gold px-16 py-10 text-body-sm font-bold text-ink transition hover:bg-gold-deep hover:text-white"
+                  className="inline-flex items-center gap-8 whitespace-nowrap rounded-buttons bg-gold px-12 py-10 text-body-sm font-bold text-ink max-[374px]:px-8 max-[374px]:text-[12px] transition hover:bg-gold-deep hover:text-white sm:px-16"
                 >
                   إنشاء حساب
                 </Link>

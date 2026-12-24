@@ -5,7 +5,7 @@ import { Inside } from "./landing/Inside";
 import { Latest } from "./landing/Latest";
 import { Stages } from "./landing/Stages";
 import { Teacher } from "./landing/Teacher";
-import { appear, draw, gsap, MOTION_OK, penTimeline, useGSAP, write } from "./motion";
+import { appear, draw, gsap, MOTION_OK, penTimeline, ScrollTrigger, useGSAP, write } from "./motion";
 
 /* Every statement on this page maps to a real capability of the platform:
    grades and courses (live), online and center courses, video lectures with
@@ -67,12 +67,13 @@ export function HomePage() {
       );
   }, []);
   usePageMotion(ref);
+  const progress = useReadingProgress();
   return (
     <div ref={ref} className="overflow-x-clip pb-[6rem]">
       {/* Reading progress: fills from the right (RTL start) as you scroll. */}
       <div
         aria-hidden
-        data-progress
+        ref={progress}
         className="fixed inset-x-0 top-0 z-[60] h-[3px] origin-right scale-x-0 bg-gold motion-reduce:hidden"
       />
       <Hero />
@@ -85,27 +86,54 @@ export function HomePage() {
   );
 }
 
+/** Fills the thin bar from 0 to 1. Measured on every scroll, never kept: the page
+ *  gets longer or shorter as it loads, and a phone's address bar comes and goes. */
+function useReadingProgress() {
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const paint = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const at = max > 0 ? window.scrollY / max : 0;
+      // The last few pixels count as the end (fractions, zoom).
+      bar.current!.style.transform = `scaleX(${at > 0.995 ? 1 : Math.max(0, at)})`;
+    };
+    paint();
+    const ro = new ResizeObserver(paint);
+    ro.observe(document.body);
+    window.addEventListener("scroll", paint, { passive: true });
+    window.addEventListener("resize", paint);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener("scroll", paint);
+      window.removeEventListener("resize", paint);
+    };
+  }, []);
+  return bar;
+}
+
 /* Scroll-driven motion for everything below the hero (the hero, the stage hub
    and the lecture demo run their own). Reduced motion: none of this runs. */
 function usePageMotion(scope: RefObject<HTMLDivElement | null>) {
   useGSAP(
     () => {
       const root = scope.current!;
+      // Whenever the page gets longer or shorter (courses arrive, a section is
+      // left out, the font loads) the sections' starting points are measured again.
+      let wait = 0;
+      const ro = new ResizeObserver(() => {
+        window.clearTimeout(wait);
+        wait = window.setTimeout(() => ScrollTrigger.refresh(), 60);
+      });
+      ro.observe(root);
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
         const q = gsap.utils.selector(root);
-
-        gsap.to(q("[data-progress]"), {
-          scaleX: 1,
-          ease: "none",
-          scrollTrigger: { start: 0, end: "max", scrub: 0.3 },
-        });
 
         // Headings are written, then the pen marks the key words.
         q("[data-heading]").forEach((h) => {
           // A heading already on the first screen waits for the hero to finish.
           const delay = window.scrollY < 10 && h.getBoundingClientRect().top < window.innerHeight ? 1.5 : 0;
-          const tl = penTimeline({ delay, scrollTrigger: { trigger: h, start: "top 82%" } });
+          const tl = penTimeline({ delay, trigger: h });
           write(tl, h.querySelectorAll("[data-word]"), 0);
           draw(tl, h.querySelectorAll("[data-pen]"), ">-0.1");
           appear(tl, h.querySelectorAll("[data-sub]"), "<0.2");
@@ -113,34 +141,35 @@ function usePageMotion(scope: RefObject<HTMLDivElement | null>) {
 
         // Lecture steps: they settle one by one under their title.
         q("[data-feature]").forEach((row) => {
-          const tl = penTimeline({ scrollTrigger: { trigger: row, start: "top 72%" } });
-          appear(tl, row.querySelectorAll("[data-point]"), 0.4, { y: 0, stagger: 0.18 });
+          const tl = penTimeline({ trigger: row });
+          appear(tl, row.querySelectorAll("[data-point]"), 0, { y: 0, stagger: 0.12 });
         });
-        gsap.from(q("[data-stage]"), {
-          opacity: 0,
-          duration: 0.45,
-          ease: "power2.out",
-          scrollTrigger: { trigger: q("[data-stage]")[0], start: "top 80%" },
-        });
+        const stage = q("[data-stage]")[0];
+        penTimeline({ trigger: stage }).from(stage, { opacity: 0, duration: 0.9, ease: "power2.out" });
 
         // Code card: the code is written on it, circled, then confirmed.
         const band = q("[data-band]")[0];
         if (band) {
           const card = band.querySelector("[data-band-card]");
-          const tl = penTimeline({ scrollTrigger: { trigger: card, start: "top 78%" } });
-          appear(tl, band.querySelectorAll("[data-kind]"), 0, { stagger: 0.15 });
+          const tl = penTimeline({ trigger: card });
+          const kinds = band.querySelectorAll("[data-kind]");
+          appear(penTimeline({ trigger: kinds[0] }), kinds, 0, { stagger: 0.12 });
           appear(tl, card, 0);
           // Latin code: written left to right.
           tl.fromTo(
             band.querySelectorAll("[data-code]"),
             { clipPath: "inset(-10% 100% -10% 0%)" },
-            { clipPath: "inset(-10% 0% -10% 0%)", duration: 1.1, ease: "steps(10)", clearProps: "clipPath" },
-            0.5,
+            { clipPath: "inset(-10% 0% -10% 0%)", duration: 0.7, ease: "steps(10)", clearProps: "clipPath" },
+            0.2,
           );
-          draw(tl, band.querySelectorAll("[data-code-ring] [data-pen]"), ">-0.05", { duration: 0.8 });
+          draw(tl, band.querySelectorAll("[data-code-ring] [data-pen]"), ">-0.1", { duration: 0.5 });
           appear(tl, band.querySelectorAll("[data-ok]"), ">-0.15");
         }
       });
+      return () => {
+        window.clearTimeout(wait);
+        ro.disconnect();
+      };
     },
     { scope },
   );

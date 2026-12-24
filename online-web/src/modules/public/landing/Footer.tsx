@@ -36,7 +36,7 @@ export function Footer() {
       const mm = gsap.matchMedia();
       mm.add(MOTION_OK, () => {
         const q = gsap.utils.selector(ref);
-        const tl = penTimeline({ scrollTrigger: { trigger: ref.current, start: "top 92%" } });
+        const tl = penTimeline({ trigger: ref.current });
         write(tl, q("[data-word]"), 0);
         draw(tl, q("[data-pen]"), ">-0.1");
         appear(tl, q("[data-link]"), 0.4, { stagger: 0.1 });

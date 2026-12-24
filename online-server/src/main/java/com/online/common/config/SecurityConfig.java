@@ -107,6 +107,8 @@ public class SecurityConfig {
             config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
             config.setAllowedHeaders(List.of("*"));
             config.setAllowCredentials(true);
+            // The file name of a download, which a page elsewhere cannot read otherwise.
+            config.setExposedHeaders(List.of("Content-Disposition"));
             source.registerCorsConfiguration("/**", config);
         }
         return source;

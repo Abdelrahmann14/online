@@ -6,7 +6,7 @@ import { EmptyState, Loader, TabPanel } from "@/components/ui";
 import { formatExams, formatHours, formatVideos } from "@/lib/format";
 import { courseImageUrl } from "@/modules/student/catalog";
 import { CourseCover } from "@/modules/student/CourseCard";
-import { PenMark, ScrollTrigger, useGSAP, Words } from "../motion";
+import { PenMark, Words } from "../motion";
 import { usePublicOverview, type LatestLecture } from "./overview";
 import { WRAP } from "./shared";
 
@@ -23,9 +23,6 @@ export function Latest() {
   // Starts on the first grade that has something to show.
   const active = grades.find((g) => g.label === picked) ?? grades.find((g) => g.latest.length > 0);
   const index = grades.findIndex((g) => g === active);
-
-  // The cards change the page's height: the sections below re-measure their start.
-  useGSAP(() => ScrollTrigger.refresh(), [active?.label]);
 
   // Nothing published yet (or the server is away): no empty section.
   if (!q.isPending && !active) return null;

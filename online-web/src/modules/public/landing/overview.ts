@@ -48,16 +48,3 @@ export function useStages(): StageGroup<StageRow>[] {
     items: grp.items.map((g) => ({ label: g.label, courses: g.courses })),
   }));
 }
-
-/** The real stages as one phrase: "للمرحلة الإعدادية والمرحلة الثانوية". */
-export function useAudience(): string | null {
-  const q = usePublicOverview();
-  // Until the live grades arrive the site config stands in with the same
-  // wording, so the hero keeps its size when they do.
-  const stages = q.data
-    ? [...new Set(q.data.grades.map((g) => g.stage?.trim()).filter(Boolean))]
-    : site.stageNames;
-  if (!stages.length) return null;
-  // لـ + ال → لل
-  return `لـ${stages.join(" و")}`.replace(/^لـال/, "لل");
-}

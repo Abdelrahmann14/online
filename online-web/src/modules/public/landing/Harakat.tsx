@@ -9,59 +9,80 @@ const MARKS = {
   dammatan: "M34.3 -40.5C37.3 -40.5 39.7 -38.8 41.6 -35.4C43.5 -32.1 44.4 -28.4 44.4 -24.6C44.4 -21.6 44.2 -18.5 43.7 -15.2C43.3 -12 42.7 -9.8 41.9 -8.4C44 -7.4 45.8 -6.1 47.3 -4.6C48.8 -3.1 49.7 -1.8 50 -0.8C49.4 2.2 48.5 4.8 47.4 7C46.3 9.1 45.4 10.7 44.6 11.8C43.4 10.6 42 9.3 40.2 8.1C38.5 6.8 37.1 5.8 35.9 5C34.1 8 31.7 11.5 28.7 15.6C25.7 19.6 22.3 23.5 18.4 27.2C14.5 31 10.2 34.1 5.5 36.7C0.8 39.2 -4.2 40.5 -9.4 40.5C-13.3 40.5 -16.9 38.8 -20.1 35.3C-23.3 31.9 -24.9 27 -24.9 20.7C-24.9 16.3 -24.5 12.2 -23.7 8.5C-22.8 4.9 -22.4 2.2 -22.4 0.6C-22.4 -0.6 -22.5 -1.7 -22.6 -2.6C-22.8 -3.5 -23.3 -3.9 -24.2 -3.9C-26.3 -3.8 -28.4 -3 -30.5 -1.7C-32.6 -0.3 -34.6 1.3 -36.7 3.1C-38.7 5 -40.6 7 -42.5 9.1C-44.4 11.2 -46.2 13.1 -48 14.9L-50 12.9C-45.8 6.2 -42.2 0.9 -39 -3C-35.9 -6.9 -32.5 -10.4 -29 -13.5C-25.5 -16.5 -22.3 -18 -19.3 -18C-17.2 -18 -15.7 -17.3 -14.8 -15.9C-13.9 -14.5 -13.5 -12.8 -13.5 -10.9C-13.5 -10 -13.6 -8.7 -13.9 -7C-14.2 -5.2 -14.5 -3.3 -14.8 -1.2C-15.1 0.9 -15.4 3 -15.7 5C-16 7.1 -16.1 9 -16.1 10.7C-16.1 14.7 -14.8 18 -12 20.5C-9.2 23.1 -6.1 24.3 -2.5 24.3C-0.1 24.3 2.6 23.7 5.5 22.3C8.4 21 11.3 19.2 14.1 16.9C17 14.7 19.7 12.2 22.2 9.4C24.7 6.7 26.8 3.8 28.5 1C27.7 0.4 26.7 -0.2 25.3 -0.8C24 -1.4 22.6 -1.8 21.3 -2.1C18.3 -2.9 15.8 -3.8 13.7 -5C11.6 -6.2 10.5 -8.1 10.5 -10.7C10.5 -14.5 11.4 -18.3 13.2 -21.9C15 -25.4 17.2 -28.6 19.7 -31.4C22.3 -34.2 24.9 -36.4 27.6 -38C30.3 -39.6 32.5 -40.5 34.3 -40.5ZM18.2 -19.2C18.3 -18.1 18.9 -17.3 20.1 -16.8C21.2 -16.3 22.5 -15.8 24.1 -15.4C25.7 -14.9 27.4 -14.4 29.1 -13.9C30.9 -13.4 32.6 -12.6 34.1 -11.5C34.4 -12.3 34.6 -13.3 34.9 -14.6C35.1 -15.8 35.1 -17.2 35 -18.5C34.7 -20.6 34 -22.5 33.1 -24.3C32.1 -26.1 30.9 -27 29.4 -27C25.8 -27 23.1 -26 21.4 -24C19.7 -22 18.6 -20.4 18.2 -19.2Z",
 };
 
-/** Mark, place (% of the section), size (px), turn (deg). Scattered once and
- *  written down, so it is the same on every visit. */
-const SCATTER: [keyof typeof MARKS, number, number, number, number][] = [
-  ["fatha", 38, 25, 46, 16],
-  ["dammatan", 99, 62, 46, -18],
-  ["fathatan", 3, 86, 38, 8],
-  ["sukun", 67, 55, 90, 14],
-  ["shadda", 1, 8, 54, 20],
-  ["damma", 29, 87, 38, -18],
-  ["damma", 85, 12, 64, -6],
-  ["fatha", 83, 88, 38, 0],
-  ["dammatan", 58, 15, 64, -15],
-  ["fathatan", 16, 46, 76, 9],
-  ["sukun", 50, 79, 90, -6],
-  ["shadda", 82, 54, 76, 20],
-  ["shadda", 16, 9, 46, -16],
-  ["damma", 72, 15, 38, 11],
-  ["fatha", 37, 55, 38, -1],
-  ["dammatan", 2, 39, 46, 23],
-  ["fathatan", 73, 79, 64, -14],
-  ["sukun", 54, 48, 38, -17],
-  ["sukun", 96, 30, 54, 11],
-  ["shadda", 14, 86, 38, -7],
-  ["damma", 27, 23, 46, -23],
-  ["fatha", 62, 88, 90, 19],
-  ["dammatan", 47, 7, 90, 24],
-  ["fathatan", 39, 82, 64, 3],
-  ["fathatan", 25, 54, 76, -1],
-  ["sukun", 89, 69, 64, -18],
-  ["shadda", 80, 33, 46, 4],
-  ["damma", 4, 61, 38, 8],
-  ["fatha", 48, 28, 90, 16],
-  ["dammatan", 9, 23, 64, 0],
-  ["dammatan", 46, 53, 76, 7],
-  ["fathatan", 97, 8, 38, -24],
-  ["sukun", 89, 42, 38, -21],
-  ["shadda", 80, 72, 38, 3],
+/** Mark, place (% of the section), size (px), turn (deg). Scattered once, evenly
+ *  and clear of the slogan and the photo, then written down, so it is the same on
+ *  every visit. One list per layout: text beside the photo, or above it. */
+type Scatter = [keyof typeof MARKS, number, number, number, number][];
+const BESIDE: Scatter = [
+  ["shadda", 80.7, 21.1, 72, 7],
+  ["fatha", 3.2, 7.8, 72, 8],
+  ["damma", 46.1, 85.6, 72, 13],
+  ["dammatan", 38.2, 5.8, 72, -17],
+  ["fathatan", 94.3, 87.5, 72, -21],
+  ["sukun", 69.3, 85.2, 72, -12],
+  ["fathatan", 1.3, 86.4, 60, 21],
+  ["fatha", 57.6, 35.9, 60, -3],
+  ["dammatan", 98.7, 32.8, 60, -12],
+  ["fathatan", 66.6, 8, 60, -2],
+  ["shadda", 1.3, 47.4, 60, 8],
+  ["sukun", 19.5, 7.9, 60, 0],
+  ["damma", 81.5, 75.9, 52, -18],
+  ["shadda", 43.7, 39.6, 52, 22],
+  ["sukun", 51.4, 10.6, 52, -3],
+  ["dammatan", 57.3, 73.8, 52, 9],
+  ["fatha", 94.2, 9.9, 52, 14],
+  ["fathatan", 46.8, 62.4, 52, -17],
+  ["sukun", 98.3, 58.3, 44, 1],
+  ["damma", 65.9, 28.6, 44, 4],
+  ["damma", 29.7, 7.2, 44, 10],
+  ["dammatan", 11.6, 13, 44, 13],
+  ["fathatan", 89.3, 26.5, 44, -4],
+  ["fatha", 44.8, 19.9, 44, -14],
+  ["damma", 4.6, 29.1, 36, 14],
+  ["sukun", 86.3, 5.3, 36, -23],
+  ["shadda", 58.9, 7, 36, -1],
+  ["dammatan", 72.3, 21.1, 36, -10],
+  ["fatha", 88.9, 69.8, 36, 0],
+  ["damma", 50.1, 30.2, 36, 21],
+];
+const ABOVE: Scatter = [
+  ["fatha", 93.9, 52.1, 34, -8],
+  ["damma", 7.8, 10.3, 34, -5],
+  ["dammatan", 71.5, 7.5, 34, -12],
+  ["sukun", 4.6, 54.1, 30, -18],
+  ["fathatan", 42.8, 34.3, 30, 6],
+  ["shadda", 36.8, 6, 30, -12],
+  ["sukun", 76.1, 33.8, 26, 10],
+  ["fatha", 10.2, 34.5, 26, -21],
+  ["damma", 96.7, 6.3, 26, 16],
+  ["shadda", 96.4, 34.9, 22, -18],
+  ["dammatan", 59.5, 35.8, 22, -21],
+  ["shadda", 25, 41.3, 22, -13],
+  ["fatha", 52.4, 8.4, 22, 9],
 ];
 
 /** Faint tashkeel scattered behind the hero. */
 export function Harakat() {
   return (
     <div aria-hidden className="pointer-events-none absolute inset-0 -z-10 select-none">
-      {SCATTER.map(([mark, x, y, size, turn], i) => (
+      <Marks list={BESIDE} opacity={0.3} className="max-lg:hidden" />
+      <Marks list={ABOVE} opacity={0.22} className="lg:hidden" />
+    </div>
+  );
+}
+
+function Marks({ list, opacity, className }: { list: Scatter; opacity: number; className: string }) {
+  return (
+    <div className={className}>
+      {list.map(([mark, x, y, size, turn], i) => (
         <svg
           key={i}
           data-mark
           viewBox="-52 -52 104 104"
-          // Phones: every other one, or they would crowd the slogan.
-          className={`absolute overflow-visible ${i % 2 ? "max-sm:hidden" : ""}`}
+          className="absolute overflow-visible"
           style={{ left: `${x}%`, top: `${y}%`, width: size, height: size, rotate: `${turn}deg`, translate: "-50% -50%" }}
         >
-          <path d={MARKS[mark]} fill="none" stroke="var(--color-gold)" strokeWidth="1.5" strokeOpacity="0.3" vectorEffect="non-scaling-stroke" />
+          <path d={MARKS[mark]} fill="none" stroke="var(--color-gold)" strokeWidth="1.5" strokeOpacity={opacity} vectorEffect="non-scaling-stroke" />
         </svg>
       ))}
     </div>

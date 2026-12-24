@@ -3,7 +3,7 @@ import { BookOpen, GraduationCap } from "@/components/icons";
 import { site } from "@/config/site";
 import { formatCourses } from "@/lib/format";
 import type { StageGroup } from "@/lib/grades";
-import { appear, draw, gsap, MOTION_OK, penTimeline, PEN, PenMark, ScrollTrigger, useGSAP, Words } from "../motion";
+import { appear, draw, gsap, MOTION_OK, penTimeline, PEN, PenMark, useGSAP, Words } from "../motion";
 import { useStages, type StageRow } from "./overview";
 import { WRAP } from "./shared";
 
@@ -54,18 +54,17 @@ export function Stages() {
         const box = gsap.utils.selector(ref)(wide ? "[data-hub-wide]" : "[data-hub-narrow]")[0];
         if (!box) return;
         const $ = (sel: string) => box.querySelectorAll(sel);
-        const tl = penTimeline({ scrollTrigger: { trigger: box, start: "top 76%" } });
+        const tl = penTimeline({ trigger: box });
         tl.from($("[data-hub-face]"), { opacity: 0, duration: 0.6, ease: "power2.out" }, 0);
         draw(tl, $("[data-hub] [data-pen]"), 0.1, { duration: 1 });
-        draw(tl, $("[data-arrow-line]"), 0.9, { duration: 0.6 });
-        draw(tl, $("[data-arrow-head]"), 1.45, { duration: 0.25 });
-        appear(tl, $("[data-stage-card]"), 1.4, { stagger: 0.12 });
+        draw(tl, $("[data-arrow-line]"), 0.4, { duration: 0.5 });
+        draw(tl, $("[data-arrow-head]"), 0.85, { duration: 0.25 });
+        appear(tl, $("[data-stage-card]"), 0.3, { stagger: 0.12 });
         tl.from(
           $("[data-stage-card] [data-rule]"),
           { scaleX: 0, duration: 0.6, ease: "power2.inOut", stagger: 0.08 },
-          1.6,
+          0.5,
         );
-        ScrollTrigger.refresh();
       });
     },
     { scope: ref, dependencies: [cardsKey], revertOnUpdate: true },

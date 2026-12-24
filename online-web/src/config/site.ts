@@ -16,8 +16,6 @@ export type SiteConfig = {
   subject: string;
   /** Fallback grade list for the landing page while the live grades load. */
   stages: string[];
-  /** Fallback stage names for the hero line while the live grades load. */
-  stageNames: string[];
   /** Teacher profile. null = the "about the teacher" section is hidden. */
   teacher: { name: string; title?: string; bio?: string; photoUrl?: string } | null;
   /** Image in the middle of the landing "المنصة دي لمين؟" hub (a file in public/). null = empty circle. */
@@ -35,7 +33,6 @@ export const site: SiteConfig = {
   initial: "م",
   subject: "اللغة العربية",
   stages: ["الصف الأول الإعدادي", "الصف الثاني الإعدادي", "الصف الثالث الإعدادي", "الصف الأول الثانوي", "الصف الثاني الثانوي", "الصف الثالث الثانوي"],
-  stageNames: ["المرحلة الإعدادية", "المرحلة الثانوية"],
   teacher: null,
   // TODO: put the teacher's real links here.
   social: { youtube: null, facebook: null, whatsapp: null },
