@@ -122,11 +122,11 @@ public class CourseService {
         courses.delete(c); // lectures/items/materials cascade via DB FKs
     }
 
-    /** Cover image: stored as a sanitized 1200x675 JPEG. Returns the new version. */
+    /** Cover image: stored as a sanitized 1280x720 JPEG (16:9, a video thumbnail). Returns the new version. */
     @Transactional
     public long setImage(UUID id, MultipartFile file) {
         Course c = load(id);
-        byte[] jpeg = sanitizer.toJpeg(file, 1080, 1080);
+        byte[] jpeg = sanitizer.toJpeg(file, 1280, 720);
         Instant now = Instant.now();
         CourseImage img = images.findById(id).orElseGet(() -> {
             CourseImage fresh = new CourseImage();

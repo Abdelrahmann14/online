@@ -9,6 +9,7 @@ import {
   EmptyState,
   ErrorState,
   Field,
+  FloatField,
   IconButton,
   Modal,
   PageHeader,
@@ -222,11 +223,11 @@ export function CourseLecturesPage() {
 
 function LectureModal({ open, courseId, lecture, onClose }: { open: boolean; courseId: string; lecture: Lecture | null; onClose: () => void }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState<LectureBody>({ name: "", price: 0, status: "active" });
+  const [form, setForm] = useState<LectureBody>({ name: "", description: "", price: 0, status: "active" });
 
   useEffect(() => {
     if (open) {
-      setForm(lecture ? { name: lecture.name, price: lecture.price, status: lecture.status } : { name: "", price: 0, status: "active" });
+      setForm(lecture ? { name: lecture.name, description: lecture.description ?? "", price: lecture.price, status: lecture.status } : { name: "", description: "", price: 0, status: "active" });
     }
   }, [open, lecture]);
 
@@ -259,6 +260,17 @@ function LectureModal({ open, courseId, lecture, onClose }: { open: boolean; cou
     >
       <div className="flex flex-col gap-16">
         <Field label="اسم المحاضرة" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+        <FloatField label="وصف المحاضرة (اختياري)" htmlFor="lecture-description">
+          <textarea
+            id="lecture-description"
+            placeholder=" "
+            rows={3}
+            maxLength={1000}
+            value={form.description}
+            onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+            className="field-box min-h-[90px] resize-y"
+          />
+        </FloatField>
         <div className={`grid grid-cols-1 gap-16 ${lecture ? "" : "sm:grid-cols-2"}`}>
           <Field label="السعر (ج.م.)" type="number" dir="ltr" value={String(form.price)} onChange={(e) => setForm((f) => ({ ...f, price: Number(e.target.value) || 0 }))} />
           {!lecture && (

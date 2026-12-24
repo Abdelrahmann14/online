@@ -10,7 +10,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.concurrent.TimeUnit;
 
 /** Unauthenticated, read-only data for the public landing page (permitAll in
- *  SecurityConfig for GET /api/public/**). Names and counts only. */
+ *  SecurityConfig for GET /api/public/**). No prices or content. */
 @RestController
 @RequestMapping("/api/public")
 public class PublicCatalogController {

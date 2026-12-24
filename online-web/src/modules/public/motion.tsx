@@ -127,36 +127,3 @@ export function PenMark({ kind, children }: { kind: keyof typeof MARKS; children
     </span>
   );
 }
-
-/** A hand-drawn tick for the feature lists. */
-export function PenTick({ className = "" }: { className?: string }) {
-  return (
-    <svg aria-hidden viewBox="0 0 24 24" className={`overflow-visible ${className}`}>
-      <path
-        {...PEN}
-        d="M21 4 C15 9 11 14 8.5 20 C7 17 5 15 2.5 13.5"
-        fill="none"
-        stroke="var(--color-gold-fg)"
-        strokeWidth="3"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
-/** Counts a number up from zero to the authored text ("82%", "14") and returns
- *  the undo. The final value is kept aside: reverting a tween renders it at 0. */
-export function countUp(el: HTMLElement, scrollTrigger?: ScrollTrigger.Vars): () => void {
-  const raw = (el.dataset.countTo ??= el.textContent ?? "");
-  const suffix = raw.replace(/[\d.]/g, "");
-  const n = { v: 0 };
-  gsap.to(n, {
-    v: parseFloat(raw),
-    duration: 0.8,
-    ease: "power2.out",
-    scrollTrigger,
-    onUpdate: () => void (el.textContent = `${Math.round(n.v)}${suffix}`),
-  });
-  return () => void (el.textContent = raw);
-}

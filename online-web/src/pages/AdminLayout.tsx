@@ -183,7 +183,7 @@ export function AdminLayout() {
       <main
         ref={mainRef}
         data-scroll-root
-        className="min-w-0 flex-1 px-16 py-20 sm:px-24 sm:py-24 lg:overflow-y-auto lg:rounded-[20px] lg:bg-canvas lg:px-[32px] lg:py-[28px] lg:shadow-[0_10px_40px_-12px_rgba(0,0,0,0.5)] lg:ring-1 lg:ring-white/[0.06] lg:[scrollbar-gutter:stable]"
+        className="page-scroll min-w-0 flex-1 px-16 py-20 sm:px-24 sm:py-24 lg:overflow-y-auto lg:rounded-[20px] lg:bg-canvas lg:px-[32px] lg:py-[28px] lg:shadow-[0_10px_40px_-12px_rgba(0,0,0,0.5)] lg:ring-1 lg:ring-white/[0.06] lg:[scrollbar-gutter:stable]"
       >
         <div key={location.pathname} className="mx-auto max-w-[96rem] animate-fade-in-up">
           <Suspense fallback={<Loader />}>

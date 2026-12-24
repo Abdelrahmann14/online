@@ -4,8 +4,21 @@ import { api } from "@/lib/api";
 import { groupByStage, type StageGroup } from "@/lib/grades";
 
 type PublicCourse = { name: string; lecture_count: number };
+/** One of a grade's newest lectures, under its course's cover. */
+export type LatestLecture = {
+  id: string;
+  name: string;
+  description: string | null;
+  course_id: string;
+  course_name: string;
+  image_version: number | null;
+  video_count: number;
+  exam_count: number;
+  total_seconds: number;
+};
 type PublicOverview = {
-  grades: { label: string; stage: string | null; courses: PublicCourse[] }[];
+  /** `latest`: newest first, three at most. */
+  grades: { label: string; stage: string | null; courses: PublicCourse[]; latest: LatestLecture[] }[];
 };
 
 export type StageRow = { label: string; courses: PublicCourse[] };

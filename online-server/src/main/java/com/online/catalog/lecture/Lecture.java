@@ -23,6 +23,10 @@ public class Lecture extends BaseEntity {
     @Column(nullable = false)
     private String name;
 
+    /** Shown to students before they buy; null when staff wrote none. */
+    @Column(length = 1000)
+    private String description;
+
     @Column(nullable = false)
     private BigDecimal price = BigDecimal.ZERO;
 

@@ -306,6 +306,7 @@ export function Modal({
   children,
   footer,
   wide = false,
+  dismissible = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -313,6 +314,8 @@ export function Modal({
   children: ReactNode;
   footer?: ReactNode;
   wide?: boolean;
+  /** Close on a backdrop click too: only for read-only dialogs. */
+  dismissible?: boolean;
 }) {
   // Own stack slot for as long as this modal is open.
   const [token] = useState(() => Symbol("modal"));
@@ -375,9 +378,14 @@ export function Modal({
   }
 
   if (!open) return null;
-  // Backdrop click does NOTHING (plan §8.2) so typed input is never lost.
+  // Backdrop click does NOTHING by default (plan §8.2) so typed input is never lost.
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-16 backdrop-blur-sm animate-fade-in">
+    <div
+      onMouseDown={(e) => {
+        if (dismissible && e.target === e.currentTarget) onClose();
+      }}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-16 backdrop-blur-sm animate-fade-in"
+    >
       <div
         ref={dialogRef}
         role="dialog"

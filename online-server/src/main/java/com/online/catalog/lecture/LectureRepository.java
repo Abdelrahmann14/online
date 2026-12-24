@@ -1,9 +1,11 @@
 package com.online.catalog.lecture;
 
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.UUID;
 
@@ -15,15 +17,18 @@ public interface LectureRepository extends JpaRepository<Lecture, UUID> {
 
     long countByCourseId(UUID courseId);
 
+    /** Active lectures of these courses, the last one students got to see first. */
+    @Query("""
+            select l from Lecture l where l.courseId in :ids and l.status = 'active'
+            order by l.publishedAt desc nulls last, l.createdAt desc, l.id""")
+    List<Lecture> newestActive(@Param("ids") Collection<UUID> ids, Pageable page);
+
     // item counts per lecture for a set of lectures: [lectureId, count]
     @Query("select i.lectureId, count(i) from LectureItem i where i.lectureId in :ids group by i.lectureId")
     List<Object[]> itemCounts(@Param("ids") List<UUID> ids);
 
     /** Oldest first: students see lectures in the order they were added. */
     List<Lecture> findByCourseIdAndStatusOrderByCreatedAtAsc(UUID courseId, String status);
-
-    /** Same order, for several courses at once (course cards list their first lectures). */
-    List<Lecture> findByCourseIdInAndStatusOrderByCreatedAtAsc(List<UUID> courseIds, String status);
 
     /** Rows of [courseId, activeLectureCount, sumOfActiveLecturePrices]. */
     @Query("select l.courseId, count(l), coalesce(sum(l.price), 0) from Lecture l where l.courseId in :ids and l.status = 'active' group by l.courseId")

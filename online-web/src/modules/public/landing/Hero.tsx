@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { site } from "@/config/site";
 import { appear, draw, gsap, MOTION_OK, penTimeline, PEN, PenMark, useGSAP, Words, write } from "../motion";
+import { Harakat } from "./Harakat";
 import { useAudience, usePublicOverview } from "./overview";
-import { AccountButton, Dad, LoginButton, WRAP } from "./shared";
+import { AccountButton, LoginButton, WRAP } from "./shared";
 
 /** The arch: a half ellipse on straight sides. */
 const ARCH = "50% 50% 0 0 / 45% 45% 0 0";
@@ -31,7 +32,7 @@ export function Hero() {
         write(tl, q("h1 [data-word]"), 0.25, { stagger: 0.24 });
         draw(tl, q("h1 [data-pen]"), ">-0.05", { duration: 0.6 });
         appear(tl, q("[data-hero-cta] > *"), 0.6, { stagger: 0.08 });
-        tl.from(q("[data-dad]"), { strokeDashoffset: 900, duration: 2.2, ease: "power1.inOut" }, 0.2);
+        tl.from(q("[data-mark]"), { opacity: 0, duration: 0.8, ease: "power2.out", stagger: 0.05 }, 0.2);
         if (ready.current) tl.play();
 
         return () => {
@@ -72,13 +73,12 @@ export function Hero() {
   }, [fontsIn, settled, late]);
 
   return (
-    <section ref={ref} className="landing-dusk relative isolate overflow-hidden text-on-ink">
-      {/* Only where the side margin is wide enough to read it as a letter. */}
-      <Dad data-dad className="-bottom-[3rem] end-[-4rem] -z-10 hidden w-[40rem] min-[1700px]:block" />
+    <section ref={ref} className="wave-bottom landing-dusk relative isolate overflow-hidden text-on-ink">
+      <Harakat />
       <div
-        className={`${WRAP} grid items-end gap-x-48 gap-y-40 px-16 pt-40 sm:px-24 lg:grid-cols-[1fr_minmax(0,38rem)] lg:pt-[3.5rem]`}
+        className={`${WRAP} grid items-end gap-x-20 gap-y-40 px-16 pt-40 sm:px-24 lg:grid-cols-[1fr_minmax(0,44rem)] lg:pt-0 xl:gap-x-48`}
       >
-        <div className="flex flex-col lg:self-center lg:pb-40">
+        <div className="flex flex-col lg:self-center">
           <p data-hero-eyebrow className="text-body-sm font-bold text-gold sm:text-body">
             منصة {site.subject}{" "}
             {/* Own line on phones: one line in either font, so no late wrap. */}
@@ -103,7 +103,8 @@ export function Hero() {
           </div>
         </div>
 
-        <div className="relative mx-auto w-full max-w-[38rem] px-12 pt-12">
+        {/* On the outer edge, level with the header's button. */}
+        <div className="relative mx-auto w-full max-w-[38rem] px-12 pt-12 lg:me-0 lg:mt-[clamp(4rem,9vh,6rem)] lg:max-w-[clamp(34rem,42vw,44rem)]">
           {/* Same outline as the photo's arch, 12px out; drawn from the right foot. */}
           <svg
             aria-hidden

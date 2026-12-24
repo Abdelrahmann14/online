@@ -1,11 +1,11 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { CodeBand } from "./landing/CodeBand";
-import { Faq } from "./landing/Faq";
 import { Hero } from "./landing/Hero";
 import { Inside } from "./landing/Inside";
+import { Latest } from "./landing/Latest";
 import { Stages } from "./landing/Stages";
 import { Teacher } from "./landing/Teacher";
-import { appear, countUp, draw, gsap, MOTION_OK, penTimeline, useGSAP, write } from "./motion";
+import { appear, draw, gsap, MOTION_OK, penTimeline, useGSAP, write } from "./motion";
 
 /* Every statement on this page maps to a real capability of the platform:
    grades and courses (live), online and center courses, video lectures with
@@ -58,7 +58,7 @@ function useReveal() {
 
 export function HomePage() {
   const ref = useReveal();
-  // Arriving via /#account (e.g. from the login page): scroll to that section.
+  // Arriving via /#code or another section link: scroll to that section.
   useEffect(() => {
     const id = window.location.hash.slice(1);
     if (id)
@@ -68,7 +68,7 @@ export function HomePage() {
   }, []);
   usePageMotion(ref);
   return (
-    <div ref={ref} className="overflow-x-clip">
+    <div ref={ref} className="overflow-x-clip pb-[6rem]">
       {/* Reading progress: fills from the right (RTL start) as you scroll. */}
       <div
         aria-hidden
@@ -77,16 +77,16 @@ export function HomePage() {
       />
       <Hero />
       <Stages />
+      <Latest />
       <Inside />
       <CodeBand />
       <Teacher />
-      <Faq />
     </div>
   );
 }
 
 /* Scroll-driven motion for everything below the hero (the hero, the stage hub
-   and the screens stage run their own). Reduced motion: none of this runs. */
+   and the lecture demo run their own). Reduced motion: none of this runs. */
 function usePageMotion(scope: RefObject<HTMLDivElement | null>) {
   useGSAP(
     () => {
@@ -111,19 +111,16 @@ function usePageMotion(scope: RefObject<HTMLDivElement | null>) {
           appear(tl, h.querySelectorAll("[data-sub]"), "<0.2");
         });
 
-        // Feature texts: the title is written, the points are ticked one by one.
+        // Lecture steps: they settle one by one under their title.
         q("[data-feature]").forEach((row) => {
           const tl = penTimeline({ scrollTrigger: { trigger: row, start: "top 72%" } });
-          appear(tl, row.querySelectorAll("[data-feature-icon]"), 0);
-          write(tl, row.querySelectorAll("h3"), 0.1, { duration: 0.8 });
-          appear(tl, row.querySelectorAll("[data-point]"), 0.6, { y: 0, stagger: 0.18 });
-          draw(tl, row.querySelectorAll("[data-point] [data-pen]"), 0.7, { duration: 0.4, stagger: 0.18 });
+          appear(tl, row.querySelectorAll("[data-point]"), 0.4, { y: 0, stagger: 0.18 });
         });
         gsap.from(q("[data-stage]"), {
           opacity: 0,
           duration: 0.45,
           ease: "power2.out",
-          scrollTrigger: { trigger: q("[data-feature]")[0], start: "top 75%" },
+          scrollTrigger: { trigger: q("[data-stage]")[0], start: "top 80%" },
         });
 
         // Code card: the code is written on it, circled, then confirmed.
@@ -143,35 +140,6 @@ function usePageMotion(scope: RefObject<HTMLDivElement | null>) {
           draw(tl, band.querySelectorAll("[data-code-ring] [data-pen]"), ">-0.05", { duration: 0.8 });
           appear(tl, band.querySelectorAll("[data-ok]"), ">-0.15");
         }
-
-        // FAQ: the ruled lines are drawn, the questions settle on them.
-        q("[data-faq]").forEach((faq) => {
-          const tl = penTimeline({ scrollTrigger: { trigger: faq, start: "top 82%" } });
-          tl.from(faq.querySelectorAll("[data-rule]"), {
-            scaleX: 0,
-            duration: 0.8,
-            ease: "power2.inOut",
-            stagger: 0.09,
-          });
-          appear(tl, faq.querySelectorAll("summary, details > p"), 0.3, { y: 0, stagger: 0.06 });
-        });
-      });
-      mm.add(`${MOTION_OK} and (max-width: 1023px)`, () => {
-        const q = gsap.utils.selector(root);
-        const undo: (() => void)[] = [];
-        q("[data-inline-frame]").forEach((frame) => {
-          penTimeline({ scrollTrigger: { trigger: frame, start: "top 85%" } })
-            .from(frame, { opacity: 0, duration: 0.7, ease: "power2.out" })
-            .from(
-              frame.querySelectorAll("[data-item]"),
-              { opacity: 0, duration: 0.5, ease: "power2.out", stagger: 0.12 },
-              "<0.2",
-            );
-          frame
-            .querySelectorAll<HTMLElement>("[data-count]")
-            .forEach((el) => undo.push(countUp(el, { trigger: frame, start: "top 85%" })));
-        });
-        return () => undo.forEach((f) => f());
       });
     },
     { scope },

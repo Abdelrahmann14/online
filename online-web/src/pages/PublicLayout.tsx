@@ -3,14 +3,16 @@ import { Link, Outlet } from "react-router-dom";
 import { useAuth } from "@/auth/AuthContext";
 import { BrandMark } from "@/components/Brand";
 import { Footer } from "@/modules/public/landing/Footer";
+import { usePublicOverview } from "@/modules/public/landing/overview";
+import { WRAP } from "@/modules/public/landing/shared";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LogIn } from "@/components/icons";
 
 const LINKS = [
   { href: "#stages", label: "الصفوف" },
+  { href: "#latest", label: "آخر المحاضرات" },
   { href: "#inside", label: "داخل المنصة" },
   { href: "#code", label: "تفعيل كود" },
-  { href: "#faq", label: "أسئلة شائعة" },
 ];
 
 /** Section links glide there; the address keeps the hash like a normal link. */
@@ -27,6 +29,9 @@ function glide(e: MouseEvent<HTMLAnchorElement>) {
 /** Public/marketing shell: ink header that continues the hero, notebook footer. */
 export function PublicLayout() {
   const { user, isAdmin } = useAuth();
+  // «آخر المحاضرات» is left out of the page when there is nothing to show.
+  const overview = usePublicOverview();
+  const hasLatest = overview.isPending || !!overview.data?.grades.some((g) => g.latest.length > 0);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -43,15 +48,15 @@ export function PublicLayout() {
           scrolled ? "shadow-[0_8px_28px_-10px_rgba(29,28,29,0.6)]" : ""
         }`}
       >
-        <div className="mx-auto flex h-[64px] max-w-[80rem] items-center justify-between gap-16 px-16 sm:px-24">
+        <div className={`${WRAP} flex h-[64px] items-center justify-between gap-16 px-16 sm:px-24`}>
           <BrandMark to="/" />
-          <nav className="hidden items-center gap-4 md:flex" aria-label="أقسام الصفحة">
-            {LINKS.map((l) => (
+          <nav className="hidden items-center md:flex lg:gap-4" aria-label="أقسام الصفحة">
+            {LINKS.filter((l) => hasLatest || l.href !== "#latest").map((l) => (
               <a
                 key={l.href}
                 href={l.href}
                 onClick={glide}
-                className="rounded-pills px-16 py-10 text-body-sm font-semibold text-on-ink transition hover:bg-nav-hover hover:text-nav-hover-fg"
+                className="whitespace-nowrap rounded-pills px-8 py-10 text-body-sm font-semibold text-on-ink transition hover:bg-nav-hover hover:text-nav-hover-fg lg:px-16"
               >
                 {l.label}
               </a>
@@ -89,7 +94,7 @@ export function PublicLayout() {
 
       <Outlet />
 
-      <Footer links={LINKS} onLink={glide} />
+      <Footer />
     </div>
   );
 }

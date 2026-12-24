@@ -16,6 +16,39 @@ export function formatHours(seconds: number): string {
   return `${h.toLocaleString("en-US")} ساعة`;
 }
 
+/** "محاضرة واحدة", "محاضرتان", "5 محاضرات", "12 محاضرة": the counted noun
+ *  follows the number in Arabic. */
+export function formatLectures(n: number): string {
+  if (n === 1) return "محاضرة واحدة";
+  if (n === 2) return "محاضرتان";
+  const tail = n % 100;
+  return `${formatNumber(n)} ${tail >= 3 && tail <= 10 ? "محاضرات" : "محاضرة"}`;
+}
+
+/** "كورس واحد", "كورسان", "5 كورسات", "20 كورس" (no tanween: owner's pick). */
+export function formatCourses(n: number): string {
+  if (n === 1) return "كورس واحد";
+  if (n === 2) return "كورسان";
+  const tail = n % 100;
+  return `${formatNumber(n)} ${tail >= 3 && tail <= 10 ? "كورسات" : "كورس"}`;
+}
+
+/** "فيديو واحد", "فيديوهان", "3 فيديوهات", "12 فيديو". */
+export function formatVideos(n: number): string {
+  if (n === 1) return "فيديو واحد";
+  if (n === 2) return "فيديوهان";
+  const tail = n % 100;
+  return `${formatNumber(n)} ${tail >= 3 && tail <= 10 ? "فيديوهات" : "فيديو"}`;
+}
+
+/** "امتحان واحد", "امتحانان", "3 امتحانات", "12 امتحانًا". */
+export function formatExams(n: number): string {
+  if (n === 1) return "امتحان واحد";
+  if (n === 2) return "امتحانان";
+  const tail = n % 100;
+  return `${formatNumber(n)} ${tail >= 3 && tail <= 10 ? "امتحانات" : tail >= 11 ? "امتحانًا" : "امتحان"}`;
+}
+
 export function formatMoney(amount: number): string {
   return `${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م.`;
 }

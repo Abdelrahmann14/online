@@ -1,93 +1,151 @@
 import { Link } from "react-router-dom";
-import { BookOpen, ChevronLeft, Clock, Layers, MonitorPlay, School, Wallet } from "@/components/icons";
-import { formatHours, formatMoney, formatNumber } from "@/lib/format";
+import { BookOpen, CircleCheck, Clock, Layers, MonitorPlay, School, Wallet } from "@/components/icons";
+import { formatHours, formatLectures, formatMoney, formatNumber } from "@/lib/format";
 import { courseImageUrl, type CatalogCourse } from "./catalog";
 
 /**
- * Course card: cover (grade and type ride on it), name, one line of what
- * it is, how many lectures / hours, and the first lecture names as a plain
- * list. Price and the way in share the footer.
- * The whole card is the link; the pill is its visible handle.
+ * Course card: cover, name, size, short description, then two actions.
+ * «ادخل إلى الكورس» goes straight in (its hit area is the whole card);
+ * «عرض محتوى الكورس» lists the lectures in a dialog without leaving the page.
+ *
+ * The cover is a 16:9 video thumbnail, shown whole: edge to edge on top of the
+ * card, with nothing laid over it. `wide` puts it beside the text from `sm` up:
+ * for a page that only has one or two courses to show.
+ *
+ * `owned` = how many of its lectures the student already opened. Once there is
+ * one, the bottom line shows that progress instead of the full price.
  */
-export function CourseCard({ course: c }: { course: CatalogCourse }) {
-  const img = courseImageUrl(c.id, c.image_version);
-  const free = c.total_price <= 0;
-  const names = c.lecture_names ?? [];
-  const more = c.lecture_count - names.length;
+export function CourseCard({
+  course: c,
+  onShowContent,
+  owned = 0,
+  wide = false,
+  showType = false,
+}: {
+  course: CatalogCourse;
+  onShowContent: () => void;
+  owned?: number;
+  wide?: boolean;
+  /** Name the type (when no tab above says it). */
+  showType?: boolean;
+}) {
+  const TypeIcon = c.type === "center" ? School : MonitorPlay;
+  const typeLabel = c.type === "center" ? "سنتر" : "أونلاين";
+  const action =
+    "inline-flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-pills px-12 text-[14px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50";
   return (
-    <Link
-      to={`/user/courses/${c.id}`}
-      className="group @container flex h-full flex-col rounded-[22px] border border-fog bg-pure-white p-10 shadow-card transition duration-200 hover:border-accent-line hover:shadow-pop focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50"
+    <article
+      className={`group relative grid h-full grid-cols-1 overflow-hidden rounded-[22px] border border-fog bg-pure-white shadow-card transition duration-200 hover:border-accent-line hover:shadow-pop ${
+        wide ? "sm:grid-cols-2 sm:grid-rows-[1fr_auto]" : "grid-rows-[auto_1fr_auto]"
+      }`}
     >
-      <div className="relative overflow-hidden rounded-[16px]">
-        <CourseCover src={img} name={c.name} className="aspect-square w-full transition duration-500 group-hover:scale-[1.03]" />
-        <div className="absolute inset-x-10 top-10 flex items-start justify-between gap-8">
-          {c.grade_label ? <span className={COVER_CHIP}>{c.grade_label}</span> : <span />}
-          <span className={`${COVER_CHIP} inline-flex items-center gap-4`}>
-            {c.type === "center" ? <School className="size-[12px]" aria-hidden /> : <MonitorPlay className="size-[12px]" aria-hidden />}
-            {c.type === "center" ? "سنتر" : "أونلاين"}
-          </span>
-        </div>
-      </div>
+      <CourseCover
+        src={courseImageUrl(c.id, c.image_version)}
+        name={c.name}
+        className={`aspect-video w-full ${wide ? "sm:row-span-2 sm:m-12 sm:w-auto sm:self-center sm:rounded-[14px]" : ""}`}
+      />
 
-      <div className="flex flex-1 flex-col px-8 pt-16">
-        <h2 className="line-clamp-2 text-[20px] font-extrabold leading-snug text-strong">{c.name}</h2>
-        {c.description && <p className="mt-6 line-clamp-2 text-body-sm leading-relaxed text-mid-gray">{c.description}</p>}
-
-        <section aria-label="محاضرات الكورس" className="mt-16 flex flex-1 flex-col">
-          <p className="flex items-center gap-6 text-caption font-semibold text-mid-gray">
+      <div className={`flex min-w-0 flex-col px-16 pt-16 ${wide ? "sm:px-24 sm:pt-20" : ""}`}>
+        <h2
+          className={`line-clamp-2 text-[20px] font-extrabold leading-snug text-strong ${wide ? "sm:text-[26px]" : ""}`}
+        >
+          {c.name}
+        </h2>
+        <p className="mt-8 flex flex-wrap items-center gap-x-12 gap-y-4 text-caption font-semibold text-mid-gray">
+          <span className="inline-flex items-center gap-6">
             <Layers className="size-[14px] shrink-0 text-brand" aria-hidden />
-            <span className="font-numeric">{formatNumber(c.lecture_count)}</span> محاضرة
-            {c.total_seconds > 0 && (
-              <>
-                <span aria-hidden>·</span>
-                <Clock className="size-[14px] shrink-0 text-brand" aria-hidden />
-                <span className="font-numeric">{formatHours(c.total_seconds)}</span>
-              </>
-            )}
-          </p>
-          {names.length > 0 && (
-            <ul className="mt-10 flex flex-col gap-6">
-              {names.map((n, i) => (
-                <li key={i} className="flex items-center gap-8 text-body-sm">
-                  <span aria-hidden className="size-[6px] shrink-0 rounded-pills bg-brand/60" />
-                  <span className="min-w-0 truncate text-charcoal">{n}</span>
-                </li>
-              ))}
-              {more > 0 && (
-                <li className="ps-[14px] text-caption font-semibold text-brand">
-                  و{formatNumber(more)} {more === 1 ? "محاضرة أخرى" : "محاضرات أخرى"}
-                </li>
-              )}
-            </ul>
+            {formatLectures(c.lecture_count)}
+          </span>
+          {c.total_seconds > 0 && (
+            <span className="inline-flex items-center gap-6">
+              <Clock className="size-[14px] shrink-0 text-brand" aria-hidden />
+              {formatHours(c.total_seconds)}
+            </span>
           )}
-        </section>
+          {showType && (
+            <span className="inline-flex items-center gap-6">
+              <TypeIcon className="size-[14px] shrink-0 text-brand" aria-hidden />
+              {typeLabel}
+            </span>
+          )}
+        </p>
+        {c.description && (
+          <p
+            className={`mt-12 line-clamp-3 text-body-sm leading-relaxed text-mid-gray ${wide ? "max-w-[40rem]" : ""}`}
+          >
+            {c.description}
+          </p>
+        )}
       </div>
 
-      <div className="mt-16 flex flex-col gap-10 rounded-[14px] bg-canvas px-12 py-10 @[19rem]:flex-row @[19rem]:items-center @[19rem]:justify-between">
-        <div className="min-w-0 leading-none">
-          {free ? (
-            <p className="text-[22px] font-extrabold text-money">مجاني</p>
-          ) : (
-            <p className="flex items-baseline gap-4 text-money">
-              <span className="font-numeric text-[24px] font-extrabold">
-                {c.total_price.toLocaleString("en-US", { maximumFractionDigits: 2 })}
-              </span>
-              <span className="text-caption font-bold">جنيه</span>
-            </p>
-          )}
-          {!free && <p className="mt-4 text-[11px] text-mid-gray">سعر كل المحاضرات</p>}
+      <div className={`@container px-12 pb-12 pt-16 ${wide ? "sm:col-start-2 sm:px-20 sm:pb-16" : ""}`}>
+        <div className="flex flex-col gap-8 @[18rem]:flex-row">
+          <Link
+            to={`/user/courses/${c.id}`}
+            className={`${action} bg-aubergine text-white shadow-subtle-2 after:absolute after:inset-0 after:rounded-[22px] after:content-[''] hover:bg-plum-shadow`}
+          >
+            ادخل إلى الكورس
+            <span className="sr-only">: {c.name}</span>
+          </Link>
+          {/* Above the link's card-wide hit area. */}
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            onClick={onShowContent}
+            className={`${action} relative z-10 border border-accent-line bg-purple-haze text-brand hover:shadow-subtle-2`}
+          >
+            عرض محتوى الكورس
+            <span className="sr-only">: {c.name}</span>
+          </button>
         </div>
-        <span className="inline-flex shrink-0 items-center justify-center gap-6 rounded-pills bg-aubergine px-16 py-10 text-body-sm font-bold text-white shadow-subtle-2 transition group-hover:bg-plum-shadow">
-          ادخل الكورس
-          <ChevronLeft className="size-[16px] transition group-hover:-translate-x-[2px]" />
-        </span>
+        <div className="mt-12 flex min-h-[44px] items-center border-t border-fog px-4 pt-10">
+          {owned > 0 ? <Opened owned={owned} total={c.lecture_count} /> : <Price amount={c.total_price} />}
+        </div>
       </div>
-    </Link>
+    </article>
   );
 }
 
-const COVER_CHIP = "rounded-pills bg-ink/70 px-10 py-4 text-[11px] font-bold text-white backdrop-blur-sm";
+/** "300 جنيه  سعر كل المحاضرات" on one line. */
+export function Price({ amount }: { amount: number }) {
+  if (amount <= 0) return <p className="text-[22px] font-extrabold leading-none text-money">مجاني</p>;
+  return (
+    <p className="flex flex-wrap items-baseline gap-x-8 gap-y-4 leading-none">
+      <span className="flex items-baseline gap-4 text-money">
+        <span className="font-numeric text-[24px] font-extrabold">
+          {amount.toLocaleString("en-US", { maximumFractionDigits: 2 })}
+        </span>
+        <span className="text-caption font-bold">جنيه</span>
+      </span>
+      <span className="text-caption text-mid-gray">سعر كل المحاضرات</span>
+    </p>
+  );
+}
+
+/** How much of the course is already open to the student. */
+function Opened({ owned, total }: { owned: number; total: number }) {
+  const all = owned >= total;
+  return (
+    <div className="min-w-0 flex-1">
+      <p className="flex items-center gap-6 whitespace-nowrap text-caption font-bold text-strong">
+        {all && <CircleCheck className="size-[16px] shrink-0 text-brand" aria-hidden />}
+        {all ? (
+          "كل المحاضرات مفتوحة"
+        ) : (
+          <>
+            مفتوح لك{" "}
+            <bdi dir="ltr" className="font-numeric">
+              {formatNumber(owned)} / {formatNumber(total)}
+            </bdi>
+          </>
+        )}
+      </p>
+      <span aria-hidden className="mt-8 block h-[6px] overflow-hidden rounded-pills bg-steel/30">
+        <span className="block h-full rounded-pills bg-aubergine" style={{ width: `${Math.min(100, (owned / total) * 100)}%` }} />
+      </span>
+    </div>
+  );
+}
 
 /** Lectures · total hours · total price, one row. */
 export function CourseStats({
@@ -134,19 +192,19 @@ export function CourseStats({
 }
 
 /** Cover image, or a branded placeholder when the course has none: the
- *  course's first letter, outlined in gold (same mark as the sign-in panel). */
+ *  course's first letter (after "ال"), outlined in gold (same mark as the sign-in panel). */
 export function CourseCover({ src, name, className = "" }: { src: string | null; name?: string; className?: string }) {
-  const letter = name?.trim()?.[0];
+  const letter = name?.trim().replace(/^ال(?=\S)/, "")[0];
   return src ? (
     <img src={src} alt="" loading="lazy" className={`bg-canvas object-cover ${className}`} />
   ) : (
     <div
       aria-hidden
-      className={`cover-fallback relative isolate flex items-center justify-center overflow-hidden text-white/70 ${className}`}
+      className={`cover-fallback @container relative isolate flex items-center justify-center overflow-hidden text-white/70 ${className}`}
     >
       {letter ? (
         <span
-          className="select-none text-[9rem] font-extrabold leading-none text-transparent opacity-60"
+          className="select-none text-[34cqi] font-extrabold leading-none text-transparent opacity-60"
           style={{ WebkitTextStroke: "2px var(--color-gold)" }}
         >
           {letter}

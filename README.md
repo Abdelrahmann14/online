@@ -40,3 +40,7 @@ npm run dev               # http://localhost:5174 ; /api proxied to :8001
 
 Build: `npm run build` (runs `tsc --noEmit` then `vite build`).
 Regenerate theme after editing tokens: `npm run tokens`.
+
+Every push to `main` that touches `online-web/` publishes the web app to GitHub
+Pages (`.github/workflows/pages.yml`). The API does not run there, so sign-in
+and live courses are off until it is hosted and the `API_URL` variable is set.

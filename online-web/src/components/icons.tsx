@@ -79,6 +79,7 @@ export {
   GripVertical,
   MessageCircle,
   MessagesSquare,
+  MousePointer2,
   NotebookPen,
   Send,
   Pause,

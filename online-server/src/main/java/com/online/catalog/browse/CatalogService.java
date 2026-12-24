@@ -8,6 +8,7 @@ import com.online.catalog.browse.CatalogDtos.CatalogLectureContent;
 import com.online.catalog.browse.CatalogDtos.CatalogMaterial;
 import com.online.catalog.browse.CatalogDtos.PublicCourse;
 import com.online.catalog.browse.CatalogDtos.PublicGrade;
+import com.online.catalog.browse.CatalogDtos.PublicLatestLecture;
 import com.online.catalog.browse.CatalogDtos.PublicOverview;
 import com.online.catalog.course.Course;
 import com.online.catalog.course.CourseRepository;
@@ -33,6 +34,7 @@ import com.online.exam.entity.QuizAttempt;
 import com.online.exam.repository.QuizAttemptRepository;
 import com.online.user.entity.AppUser;
 import com.online.user.repository.UserRepository;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -104,9 +106,6 @@ public class CatalogService {
         return coursesOf(gradeId);
     }
 
-    /** How many lecture names a course card previews. */
-    private static final int CARD_LECTURE_NAMES = 3;
-
     private List<CatalogCourse> coursesOf(UUID gradeId) {
         Grade grade = grades.findById(gradeId).orElseThrow(() -> new ResourceNotFoundException("الصف غير موجود"));
         List<Course> rows = courses.findByGradeIdAndStatusOrderByCreatedAtDesc(gradeId, "active");
@@ -115,19 +114,12 @@ public class CatalogService {
                 : lectures.activeCourseStats(ids).stream().collect(Collectors.toMap(r -> (UUID) r[0], r -> r));
         Map<UUID, Long> seconds = ids.isEmpty() ? Map.of()
                 : lectures.courseVideoSeconds(ids).stream().collect(Collectors.toMap(r -> (UUID) r[0], r -> ((Number) r[1]).longValue()));
-        Map<UUID, List<String>> names = new java.util.HashMap<>();
-        if (!ids.isEmpty()) {
-            for (Lecture l : lectures.findByCourseIdInAndStatusOrderByCreatedAtAsc(ids, "active")) {
-                List<String> list = names.computeIfAbsent(l.getCourseId(), k -> new java.util.ArrayList<>());
-                if (list.size() < CARD_LECTURE_NAMES) list.add(l.getName());
-            }
-        }
         return rows.stream().map(c -> {
             Object[] s = stats.get(c.getId());
             return new CatalogCourse(c.getId(), c.getName(), grade.getLabelAr(),
                     s == null ? 0L : ((Number) s[1]).longValue(), c.getDescription(), version(c),
                     seconds.getOrDefault(c.getId(), 0L), s == null ? BigDecimal.ZERO : (BigDecimal) s[2],
-                    c.getType(), names.getOrDefault(c.getId(), List.of()));
+                    c.getType());
         }).toList();
     }
 
@@ -141,13 +133,19 @@ public class CatalogService {
         List<Lecture> rows = lectures.findByCourseIdAndStatusOrderByCreatedAtAsc(courseId, "active");
         List<UUID> ids = rows.stream().map(Lecture::getId).toList();
         Map<UUID, Long> counts = itemCounts(ids);
+        Map<UUID, Map<String, Long>> types = typeCounts(ids);
         Map<UUID, Long> seconds = ids.isEmpty() ? Map.of()
                 : lectures.lectureVideoSeconds(ids).stream().collect(Collectors.toMap(r -> (UUID) r[0], r -> ((Number) r[1]).longValue()));
         Set<UUID> owned = enrollments.findByUserIdAndStatus(userId, "active").stream()
                 .map(Enrollment::getLectureId).collect(Collectors.toSet());
         List<CatalogLecture> ls = rows.stream()
-                .map(l -> new CatalogLecture(l.getId(), l.getName(), l.getPrice(), counts.getOrDefault(l.getId(), 0L),
-                        seconds.getOrDefault(l.getId(), 0L), owned.contains(l.getId())))
+                .map(l -> {
+                    Map<String, Long> n = types.getOrDefault(l.getId(), Map.of());
+                    return new CatalogLecture(l.getId(), l.getName(), l.getDescription(), l.getPrice(),
+                            counts.getOrDefault(l.getId(), 0L),
+                            n.getOrDefault("video", 0L), n.getOrDefault("exam", 0L),
+                            seconds.getOrDefault(l.getId(), 0L), owned.contains(l.getId()));
+                })
                 .toList();
         long totalSeconds = ls.stream().mapToLong(CatalogLecture::total_seconds).sum();
         BigDecimal totalPrice = rows.stream().map(Lecture::getPrice).filter(Objects::nonNull)
@@ -247,10 +245,7 @@ public class CatalogService {
         Map<UUID, String> gradeLabels = grades.findAllById(
                         courseMap.values().stream().map(Course::getGradeId).distinct().toList())
                 .stream().collect(Collectors.toMap(Grade::getId, Grade::getLabelAr));
-        Map<UUID, Map<String, Long>> counts = new HashMap<>();
-        for (Object[] r : items.typeCounts(lectureIds)) {
-            counts.computeIfAbsent((UUID) r[0], k -> new HashMap<>()).put((String) r[1], (Long) r[2]);
-        }
+        Map<UUID, Map<String, Long>> counts = typeCounts(lectureIds);
         return rows.stream()
                 .filter(e -> lectureMap.containsKey(e.getLectureId()))
                 .map(e -> {
@@ -279,8 +274,12 @@ public class CatalogService {
         return c.getImageUpdatedAt() == null ? null : c.getImageUpdatedAt().toEpochMilli();
     }
 
-    /** Landing-page snapshot: active grades with their active courses. No ids,
-     *  prices or content - only what a visitor may see before logging in. */
+    /** How many of its newest lectures each grade shows on the landing page. */
+    private static final int LATEST_LECTURES = 3;
+
+    /** Landing-page snapshot: active grades with their active courses, and the
+     *  newest few lectures as cards. No prices or content - only what a visitor may see
+     *  before logging in. */
     @Transactional(readOnly = true)
     public PublicOverview publicOverview() {
         List<PublicGrade> out = activeGrades().stream().map(g -> {
@@ -289,7 +288,26 @@ public class CatalogService {
             List<PublicCourse> cs = rows.stream()
                     .map(c -> new PublicCourse(c.getName(), counts.getOrDefault(c.getId(), 0L)))
                     .toList();
-            return new PublicGrade(g.getLabelAr(), g.getStage(), cs);
+            Map<UUID, Course> byId = rows.stream().collect(Collectors.toMap(Course::getId, Function.identity()));
+            // Newest by when students first saw it, not by when the draft was made.
+            List<Lecture> latest = byId.isEmpty() ? List.of()
+                    : lectures.newestActive(byId.keySet(), PageRequest.of(0, LATEST_LECTURES));
+            List<UUID> latestIds = latest.stream().map(Lecture::getId).toList();
+            Map<UUID, Map<String, Long>> types = typeCounts(latestIds);
+            Map<UUID, Long> seconds = latestIds.isEmpty() ? Map.of()
+                    : lectures.lectureVideoSeconds(latestIds).stream()
+                            .collect(Collectors.toMap(r -> (UUID) r[0], r -> ((Number) r[1]).longValue()));
+            List<PublicLatestLecture> cards = latest.stream()
+                    .map(l -> {
+                        Course c = byId.get(l.getCourseId());
+                        Map<String, Long> n = types.getOrDefault(l.getId(), Map.of());
+                        return new PublicLatestLecture(l.getId(), l.getName(), l.getDescription(),
+                                c.getId(), c.getName(), version(c),
+                                n.getOrDefault("video", 0L), n.getOrDefault("exam", 0L),
+                                seconds.getOrDefault(l.getId(), 0L));
+                    })
+                    .toList();
+            return new PublicGrade(g.getLabelAr(), g.getStage(), cs, cards);
         }).toList();
         return new PublicOverview(out);
     }
@@ -299,6 +317,16 @@ public class CatalogService {
         if (ids.isEmpty()) return Map.of();
         return lectures.activeCourseStats(ids).stream()
                 .collect(Collectors.toMap(r -> (UUID) r[0], r -> ((Number) r[1]).longValue()));
+    }
+
+    /** Published items per lecture, by type ("video" | "exam"). */
+    private Map<UUID, Map<String, Long>> typeCounts(List<UUID> ids) {
+        Map<UUID, Map<String, Long>> out = new HashMap<>();
+        if (ids.isEmpty()) return out;
+        for (Object[] r : items.typeCounts(ids)) {
+            out.computeIfAbsent((UUID) r[0], k -> new HashMap<>()).put((String) r[1], (Long) r[2]);
+        }
+        return out;
     }
 
     private Map<UUID, Long> itemCounts(List<UUID> ids) {

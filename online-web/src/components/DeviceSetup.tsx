@@ -8,6 +8,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { BellOff, BellRing, MonitorDown } from "@/components/icons";
 import { Button, Modal } from "@/components/ui";
 import { installApp, isInstalled, isIos, registerServiceWorker, useCanInstall } from "@/lib/pwa";
+import { asset } from "@/lib/asset";
 import { enablePush, pushAvailable, syncPush, usePushState } from "@/lib/push";
 
 /** A path on this site: "/x", never "//host" or "/\host" (another site). */
@@ -43,7 +44,7 @@ export function DeviceSync() {
       const data = e.data as { type?: string; url?: string; state?: unknown } | null;
       if (data?.type === "online:open" && typeof data.url === "string" && IN_APP.test(data.url)) {
         // Mid-exam nothing leaves the page: the last answer may still be on its way.
-        if (window.location.pathname.startsWith("/user/exams/")) return;
+        if (window.location.pathname.startsWith(asset("user/exams/"))) return;
         // Moving in-app, not reloading, keeps anything half-typed on the current screen.
         navigate(data.url, { state: data.state ?? undefined });
       } else if (data?.type === "online:notification") {

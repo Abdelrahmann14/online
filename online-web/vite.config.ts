@@ -22,6 +22,8 @@ function versionStamp(): Plugin {
 }
 
 export default defineConfig({
+  // The folder the site is served from: "/" on its own domain, "/online/" on GitHub Pages.
+  base: process.env.BASE_PATH ?? "/",
   plugins: [react(), tailwindcss(), versionStamp()],
   define: {
     __BUILD_ID__: JSON.stringify(BUILD_ID),

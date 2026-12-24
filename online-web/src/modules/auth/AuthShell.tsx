@@ -6,40 +6,21 @@ import { Eye, EyeOff } from "@/components/icons";
 import { site } from "@/config/site";
 
 /**
- * Shared frame for login + signup: ink brand panel (desktop only) beside the
- * form column. Keeps both pages visually one product.
+ * Shared frame for login + signup: the teacher's portrait panel (desktop only)
+ * beside the form column. Keeps both pages visually one product.
  */
 export function AuthShell({
-  title,
-  aside,
   children,
   wide = false,
 }: {
-  title: string;
-  aside: ReactNode;
   children: ReactNode;
   /** Signup's two-column fields need more room than the login form. */
   wide?: boolean;
 }) {
   return (
     <div className="grid min-h-screen bg-canvas lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
-      <aside className="relative isolate hidden overflow-hidden bg-ink p-40 text-on-ink lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:justify-between">
-        <span
-          aria-hidden
-          className="pointer-events-none absolute -bottom-[6rem] -end-[2rem] -z-10 select-none font-extrabold leading-none text-transparent opacity-[0.14]"
-          style={{ fontSize: "30rem", WebkitTextStroke: "2px var(--color-gold)" }}
-        >
-          ض
-        </span>
-        <BrandMark to="/" size="lg" />
-        <div className="flex flex-col gap-24">
-          <p className="text-caption font-bold text-gold">منصة {site.subject}</p>
-          <h1 className="max-w-md text-heading-sm font-extrabold leading-tight text-white">{title}</h1>
-          {aside}
-        </div>
-        <span className="text-caption text-lavender-mist/60">
-          © <span className="font-numeric">{new Date().getFullYear()}</span> {site.name}
-        </span>
+      <aside className="wave-edge relative isolate -me-[20px] hidden overflow-hidden bg-ink lg:sticky lg:top-0 lg:block lg:h-screen">
+        <TeacherPortrait />
       </aside>
 
       <main className="flex min-w-0 flex-col px-16 py-24 sm:px-24">
@@ -49,14 +30,39 @@ export function AuthShell({
         </div>
         <div className="flex flex-1 items-center justify-center py-24">
           <div className={`auth-form w-full ${wide ? "max-w-[34rem] lg:max-w-[42rem]" : "max-w-[30rem]"} animate-fade-in-up`}>
-            {/* Phones/tablets have no brand panel: the face logo leads the form. */}
-            <div className="mb-24 flex justify-center lg:hidden">
+            <div className="mb-16 flex justify-center">
               <BrandMark tone="light" size="xl" to="/" />
             </div>
             {children}
           </div>
         </div>
       </main>
+    </div>
+  );
+}
+
+/** The teacher, standing on the panel's bottom edge, in front of a «shamsa»: the
+ *  medallion of Arabic manuscripts, with the alphabet turning slowly around his
+ *  head and big quiet letters on the wall behind. Everything is placed relative
+ *  to the photo, centred on the face, so it stays behind it at every size. */
+function TeacherPortrait() {
+  return (
+    // 97vh of width = about 72% of the panel's height, so the head never gets cut.
+    <div
+      aria-hidden
+      className="pointer-events-none absolute bottom-0 left-1/2 -z-10 aspect-[1402/1152] w-[min(112%,97vh)] -translate-x-1/2 select-none"
+    >
+      <div className="absolute left-[53.5%] top-[23%] aspect-square w-[132%] -translate-x-1/2 -translate-y-1/2">
+        <span className="shamsa-glow absolute inset-0" />
+        <span className="shamsa-layer shamsa-wall absolute inset-0" />
+        <span className="shamsa-layer shamsa-petals absolute inset-0" />
+        <span className="absolute inset-[22.1%] rounded-full bg-ink" />
+        <span className="shamsa-disc absolute inset-[31%] rounded-full" />
+        <span className="shamsa-layer shamsa-lines absolute inset-0" />
+        <span className="shamsa-layer shamsa-alphabet absolute inset-0" />
+      </div>
+      {/* Lazy: phones never show the panel, so they never download it. */}
+      <img src={site.portraitImage} alt="" loading="lazy" className="relative size-full" />
     </div>
   );
 }

@@ -12,14 +12,16 @@ export type CatalogCourse = {
   total_seconds: number;
   total_price: number;
   type: "online" | "center";
-  /** First few lecture names, oldest first (older servers omit it). */
-  lecture_names?: string[];
 };
 export type CatalogLecture = {
   id: string;
   name: string;
+  description: string | null;
   price: number;
   item_count: number;
+  /** Published items by type. */
+  video_count: number;
+  exam_count: number;
   total_seconds: number;
   /** The student already owns this lecture. */
   enrolled: boolean;

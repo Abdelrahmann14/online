@@ -2,6 +2,7 @@
 // nothing cached) and the browser's offer to install the platform as an app of
 // its own on a laptop or a phone.
 import { useSyncExternalStore } from "react";
+import { asset } from "@/lib/asset";
 
 /**
  * Registers the worker that shows notifications on the device. Called once
@@ -11,7 +12,7 @@ import { useSyncExternalStore } from "react";
 export function registerServiceWorker() {
   if (!("serviceWorker" in navigator)) return;
   const register = () => {
-    navigator.serviceWorker.register("/sw.js").catch(() => {
+    navigator.serviceWorker.register(asset("sw.js")).catch(() => {
       /* an old browser, or a private window that refuses it: the site runs as before */
     });
   };

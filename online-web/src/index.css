@@ -515,10 +515,9 @@ select:not([dir]) {
   }
 }
 
-/* No visible scrollbar anywhere (user rule): page, panels, tables, menus.
-   Scrolling still works by wheel, touch, keyboard and drag. New scrollers
-   inherit this automatically; never re-enable a visible scrollbar. With no
-   scrollbar lane the sticky header can't shift sideways between pages. */
+/* No visible scrollbar inside panels, tables and menus (user rule): they still
+   scroll by wheel, touch, keyboard and drag, and new ones inherit this. The
+   page itself has one, below. */
 *,
 *::before,
 *::after {
@@ -528,6 +527,49 @@ select:not([dir]) {
   display: none;
   width: 0;
   height: 0;
+}
+
+/* The page's own scrollbar (user's request), with a mouse only: touch screens
+   have theirs. `.page-scroll` = an element that scrolls in the page's place
+   (the admin panel). Its lane is always kept, so the header can't shift
+   sideways between a short page and a long one. */
+@media (hover: hover) and (pointer: fine) {
+  html,
+  .page-scroll {
+    scrollbar-width: auto;
+    scrollbar-gutter: stable;
+  }
+  html:has(.auth-form) {
+    scrollbar-gutter: auto;
+  }
+  html::-webkit-scrollbar,
+  .page-scroll::-webkit-scrollbar {
+    display: block;
+    width: 14px;
+  }
+  html::-webkit-scrollbar-track,
+  .page-scroll::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  /* The transparent border leaves air around a slimmer thumb. */
+  html::-webkit-scrollbar-thumb,
+  .page-scroll::-webkit-scrollbar-thumb {
+    min-height: 56px;
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--color-aubergine) 70%, transparent) padding-box;
+  }
+  html::-webkit-scrollbar-thumb:hover,
+  .page-scroll::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-aubergine);
+  }
+}
+@supports not selector(::-webkit-scrollbar) {
+  html,
+  .page-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-aubergine) transparent;
+  }
 }
 
 /* Login + signup: one size up (bigger boxes, type and buttons) so the forms
@@ -556,7 +598,7 @@ select:not([dir]) {
   top: 8px;
   font-size: 13px;
 }
-.auth-form h2 {
+.auth-form :is(h1, h2) {
   font-size: 30px;
   line-height: 1.3;
 }
@@ -590,23 +632,85 @@ textarea:focus-visible {
   background: linear-gradient(to bottom, var(--color-ink), #6b2a86);
 }
 
-/* Landing footer: a ruled notebook sheet. One line every 48px, a red margin
-   on the reading side, and the bites its binding left along the top edge. */
-.notebook-page {
-  --rule: color-mix(in srgb, var(--color-brand) 20%, transparent);
-  background:
-    repeating-linear-gradient(to bottom, transparent 0 46.5px, var(--rule) 46.5px 48px),
-    var(--color-pure-white);
-  -webkit-mask: radial-gradient(circle 8px at 50% 0, transparent 96%, #000) 50% 0 / 32px 100% repeat-x;
-  mask: radial-gradient(circle 8px at 50% 0, transparent 96%, #000) 50% 0 / 32px 100% repeat-x;
+/* Wavy edge between the login/signup panel and the form (the panel's left side):
+   the panel is cut along the wave, and a gold line follows the cut. The tile
+   stops short of its own right side: at 125% scaling that side would bleed back
+   in on the left as a hairline. */
+.wave-edge {
+  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='200'%3E%3Cpath d='M20 0C40 36 40 64 20 100C0 136 0 164 20 200H38V0Z'/%3E%3C/svg%3E");
+  -webkit-mask: var(--cut) left top / 40px 200px repeat-y, linear-gradient(#000, #000) right / calc(100% - 36px) 100% no-repeat;
+  mask: var(--cut) left top / 40px 200px repeat-y, linear-gradient(#000, #000) right / calc(100% - 36px) 100% no-repeat;
 }
-.notebook-margin::before {
+.wave-edge::after {
+  --line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='40' height='200'%3E%3Cpath d='M8.9-20L20 0C40 36 40 64 20 100C0 136 0 164 20 200L31.1 220' fill='none' stroke='%23000' stroke-width='8'/%3E%3C/svg%3E");
   content: "";
   position: absolute;
   inset-block: 0;
-  inset-inline-start: 24px;
-  width: 3px;
-  background: color-mix(in srgb, #e01e5a 60%, transparent);
+  left: 0;
+  width: 40px;
+  background: var(--color-gold);
+  -webkit-mask: var(--line) left top / 40px 200px repeat-y;
+  mask: var(--line) left top / 40px 200px repeat-y;
+}
+
+/* The same wave lying down: the bottom edge of the landing hero. */
+.wave-bottom {
+  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='40'%3E%3Cpath d='M0 20C36 40 64 40 100 20C136 0 164 0 200 20V2H0Z'/%3E%3C/svg%3E");
+  -webkit-mask: var(--cut) left bottom / 200px 40px repeat-x, linear-gradient(#000, #000) top / 100% calc(100% - 36px) no-repeat;
+  mask: var(--cut) left bottom / 200px 40px repeat-x, linear-gradient(#000, #000) top / 100% calc(100% - 36px) no-repeat;
+}
+.wave-bottom::after {
+  --line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='40'%3E%3Cpath d='M-20 8.9L0 20C36 40 64 40 100 20C136 0 164 0 200 20L220 31.1' fill='none' stroke='%23000' stroke-width='8'/%3E%3C/svg%3E");
+  content: "";
+  position: absolute;
+  inset-inline: 0;
+  bottom: 0;
+  height: 40px;
+  background: var(--color-gold);
+  -webkit-mask: var(--line) left top / 200px 40px repeat-x;
+  mask: var(--line) left top / 200px 40px repeat-x;
+}
+
+/* The «shamsa» behind the teacher on login/signup. Each layer is one colour cut
+   out by its drawing (public/auth), so all of it follows the theme. */
+.shamsa-layer {
+  -webkit-mask: var(--drawing) center / contain no-repeat;
+  mask: var(--drawing) center / contain no-repeat;
+}
+.shamsa-glow {
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--color-aubergine) 75%, transparent), transparent);
+}
+.shamsa-wall {
+  --drawing: url("/auth/wall-letters.svg");
+  background: color-mix(in srgb, var(--color-aubergine) 55%, transparent);
+}
+:root[data-theme="dark"] .shamsa-wall {
+  background: color-mix(in srgb, var(--color-aubergine) 32%, transparent);
+}
+.shamsa-petals {
+  --drawing: url("/auth/shamsa-shape.svg");
+  background: color-mix(in srgb, var(--color-aubergine) 60%, var(--color-ink));
+}
+.shamsa-disc {
+  background: radial-gradient(circle at 50% 30%, color-mix(in srgb, var(--color-aubergine) 72%, #fff), var(--color-aubergine) 75%);
+}
+.shamsa-lines {
+  --drawing: url("/auth/shamsa-lines.svg");
+  background: var(--color-gold);
+}
+.shamsa-alphabet {
+  --drawing: url("/auth/letter-ring.svg");
+  background: var(--color-gold);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .shamsa-alphabet {
+    animation: shamsa-turn 240s linear infinite;
+  }
+}
+@keyframes shamsa-turn {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 /* The code card: a printed ticket, notched where the dashed line tears. */
@@ -618,21 +722,6 @@ textarea:focus-visible {
     radial-gradient(circle var(--notch) at 100% var(--tear), transparent 97%, #000) right / 51% 100% no-repeat,
     radial-gradient(circle var(--notch) at 0 var(--tear), transparent 97%, #000) left / 51% 100% no-repeat;
 }
-/* FAQ answers open smoothly where the browser can animate <details>. */
-@supports (interpolate-size: allow-keywords) {
-  .faq-row {
-    interpolate-size: allow-keywords;
-  }
-  .faq-row::details-content {
-    height: 0;
-    overflow: clip;
-    transition: height 0.32s cubic-bezier(0.22, 1, 0.36, 1), content-visibility 0.32s allow-discrete;
-  }
-  .faq-row[open]::details-content {
-    height: auto;
-  }
-}
-
 /* Video player volume slider: thin white track, filled up to --fill. */
 .player-range {
   appearance: none;

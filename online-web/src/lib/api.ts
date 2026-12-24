@@ -8,6 +8,9 @@ import { getToken, setToken } from "./session";
 const BASE_URL = import.meta.env.VITE_API_URL ?? "/api";
 /** The API root every request uses; also for plain <img src> URLs. */
 export const API_BASE_URL = BASE_URL;
+/** A build published without its API (GitHub Pages): nothing is sent anywhere,
+ *  so a password typed there never leaves the page. */
+const NO_API = import.meta.env.VITE_NO_API === "1";
 
 export class ApiError extends Error {
   status: number;
@@ -38,6 +41,7 @@ type Options = {
 };
 
 async function request<T>(path: string, opts: Options = {}): Promise<T> {
+  if (NO_API) throw new ApiError(0, NO_API_MESSAGE);
   const headers: Record<string, string> = { Accept: "application/json" };
   const token = getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
@@ -102,6 +106,7 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
 }
 
 const ARABIC = /[؀-ۿ]/;
+const NO_API_MESSAGE = "هذه نسخة للعرض فقط، والدخول والكورسات غير متاحين فيها الآن";
 const NETWORK_MESSAGE = "تعذّر الاتصال بالخادم. تأكد من الإنترنت وحاول مرة أخرى";
 
 function statusMessage(status: number): string {

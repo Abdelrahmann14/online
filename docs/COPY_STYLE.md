@@ -5,6 +5,13 @@ stiff classical prose either. Every user-visible Arabic string reads as clear,
 respectful Modern Standard Arabic, the register of a well-localized modern app
 (Google, Apple, Microsoft Arabic UIs). Short sentences, plain words.
 
+Exceptions, all the owner's own choice (2026-12-24), on the landing page only: the
+hero slogan; the title and line of «المنصة دي لمين؟» (`Stages.tsx`); the title
+«آخر محاضرات نزلت» (`Latest.tsx`); the title «كل اللي هتحتاجه في مكان واحد» and the
+four steps beside the lecture demo (`Inside.tsx`). These are light Egyptian
+colloquial on purpose; do not "correct" them. A counted «كورس» takes no tanween:
+«20 كورس», never «كورسًا».
+
 ## 1. Colloquial to standard
 
 | Colloquial | Standard |

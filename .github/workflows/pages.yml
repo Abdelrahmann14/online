@@ -1,0 +1,54 @@
+# Publishes the web app (online-web) to GitHub Pages on every push to main.
+#
+# Pages serves files only: the API does not run there. Until the API is hosted
+# somewhere, the app is built with VITE_NO_API=1 and says so when a page needs
+# it. Once it is hosted: add a repository variable API_URL (for example
+# https://api.example.com/api), allow the Pages origin in the server's CORS
+# settings, and run this again.
+name: Pages
+
+on:
+  push:
+    branches: [main]
+    paths: ["online-web/**", ".github/workflows/pages.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    defaults:
+      run:
+        working-directory: online-web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: online-web/package-lock.json
+      - run: npm ci
+      - run: npm run build
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+          VITE_API_URL: ${{ vars.API_URL }}
+          VITE_NO_API: ${{ vars.API_URL == '' && '1' || '' }}
+      # Every address opens the app; its router shows the right page.
+      - run: cp dist/index.html dist/404.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: online-web/dist
+      - id: deploy
+        uses: actions/deploy-pages@v4

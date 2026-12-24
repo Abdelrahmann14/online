@@ -5,6 +5,8 @@
 // Filled from real project facts (PROJECT_PLAN.md + seeded grades). Fill the
 // null fields with the teacher's real details when available.
 
+import { asset } from "@/lib/asset";
+
 export type SiteConfig = {
   /** Platform name shown in every header. */
   name: string;
@@ -18,14 +20,14 @@ export type SiteConfig = {
   stageNames: string[];
   /** Teacher profile. null = the "about the teacher" section is hidden. */
   teacher: { name: string; title?: string; bio?: string; photoUrl?: string } | null;
-  /** Image in the middle of the landing "لمن هذه المنصة؟" hub (e.g. "/logo-face.png" in public/). null = empty circle. */
+  /** Image in the middle of the landing "المنصة دي لمين؟" hub (a file in public/). null = empty circle. */
   hubImage: string | null;
   /** Teacher photo in the landing hero arch (about 11:10, a crop of the original banner /hero.jpg). */
   heroImage: string;
-  /** Optional contact line shown in the FAQ (help with accounts, codes, payments). */
-  contact: { phone?: string; whatsapp?: string; note?: string } | null;
-  /** Footer social links. "#" = placeholder until the real link is set; "" hides the icon. */
-  social: { facebook: string; whatsapp: string; telegram: string; youtube: string; instagram: string };
+  /** Teacher cut-out (transparent) standing at the bottom of the login/signup panel. */
+  portraitImage: string;
+  /** Footer links, one per icon. null = not known yet: the icon says so when pressed. */
+  social: { youtube: string | null; facebook: string | null; whatsapp: string | null };
 };
 
 export const site: SiteConfig = {
@@ -35,9 +37,9 @@ export const site: SiteConfig = {
   stages: ["الصف الأول الإعدادي", "الصف الثاني الإعدادي", "الصف الثالث الإعدادي", "الصف الأول الثانوي", "الصف الثاني الثانوي", "الصف الثالث الثانوي"],
   stageNames: ["المرحلة الإعدادية", "المرحلة الثانوية"],
   teacher: null,
-  contact: null,
-  // TODO: put the teacher's real links here (whatsapp → https://wa.me/20XXXXXXXXXX).
-  social: { facebook: "#", whatsapp: "#", telegram: "#", youtube: "#", instagram: "#" },
-  hubImage: "/logo-face.png",
-  heroImage: "/hero-teacher.jpg",
+  // TODO: put the teacher's real links here.
+  social: { youtube: null, facebook: null, whatsapp: null },
+  hubImage: asset("logo-face.png"),
+  heroImage: asset("hero-teacher.jpg"),
+  portraitImage: asset("teacher-portrait.webp"),
 };

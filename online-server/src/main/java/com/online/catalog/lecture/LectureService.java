@@ -51,6 +51,7 @@ public class LectureService {
         Lecture l = new Lecture();
         l.setCourseId(courseId);
         l.setName(req.name());
+        l.setDescription(textOrNull(req.description()));
         l.setPrice(req.price() == null ? BigDecimal.ZERO : req.price());
         l.setStatus(req.status() == null ? "active" : req.status());
         l.markPublishedIfActive();
@@ -62,6 +63,7 @@ public class LectureService {
     public LectureDto update(UUID id, LectureRequest req) {
         Lecture l = load(id);
         l.setName(req.name());
+        if (req.description() != null) l.setDescription(textOrNull(req.description()));
         if (req.price() != null) l.setPrice(req.price());
         if (req.status() != null) l.setStatus(req.status());
         l.markPublishedIfActive();
@@ -104,6 +106,10 @@ public class LectureService {
         lectures.delete(l); // items/materials cascade via DB FKs
     }
 
+    private static String textOrNull(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
+    }
+
     private Lecture load(UUID id) {
         return lectures.findById(id).orElseThrow(() -> new ResourceNotFoundException("المحاضرة غير موجودة"));
     }
@@ -118,6 +124,6 @@ public class LectureService {
     }
 
     private LectureDto toDto(Lecture l, long itemCount) {
-        return new LectureDto(l.getId(), l.getCourseId(), l.getName(), l.getPrice(), l.getStatus(), itemCount);
+        return new LectureDto(l.getId(), l.getCourseId(), l.getName(), l.getDescription(), l.getPrice(), l.getStatus(), itemCount);
     }
 }

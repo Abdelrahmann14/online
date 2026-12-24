@@ -9,6 +9,8 @@
 
 /** A path on this site: "/x", never "//host" or "/\host" (another site). */
 const IN_APP = /^\/(?![/\\])/;
+/** The folder the site is served from: "" at the root of a domain. */
+const BASE = new URL(self.registration.scope).pathname.replace(/\/$/, "");
 
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
@@ -42,8 +44,8 @@ async function notify(data) {
   const link = typeof data.link === "string" && IN_APP.test(data.link) ? data.link : "/user";
   await self.registration.showNotification(data.title || "منصة مستر تامر", {
     body: data.body || "",
-    icon: "/icons/icon-192.png?v=4",
-    badge: "/icons/badge-96.png?v=4",
+    icon: `${BASE}/icons/icon-192.png?v=4`,
+    badge: `${BASE}/icons/badge-96.png?v=4`,
     dir: "rtl",
     lang: "ar",
     // A newer message about the same thing replaces the older one in the tray.
@@ -74,8 +76,8 @@ self.addEventListener("notificationclick", (event) => {
       const itemId = state && state.questionsFor && state.questionsFor.itemId;
       await self.clients.openWindow(
         typeof itemId === "string" && itemId
-          ? `${url}${url.includes("?") ? "&" : "?"}questions=${encodeURIComponent(itemId)}`
-          : url,
+          ? `${BASE}${url}${url.includes("?") ? "&" : "?"}questions=${encodeURIComponent(itemId)}`
+          : BASE + url,
       );
     })(),
   );

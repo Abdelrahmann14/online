@@ -1,5 +1,5 @@
 import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "@/auth/AuthContext";
 import { Protected, RequireAdmin } from "@/auth/guards";
 import { RequirePermission } from "@/auth/RequirePermission";
@@ -40,11 +40,13 @@ const RedeemPage = page(() => import("@/modules/student/RedeemPage"), "RedeemPag
 const StudentOffersPage = page(() => import("@/modules/student/StudentOffersPage"), "StudentOffersPage");
 const MyLecturesPage = page(() => import("@/modules/student/MyLecturesPage"), "MyLecturesPage");
 
-/** Signing in always lands on the student home (/user), for staff too: the
- *  header there links on to the admin panel. */
+/** Signing in lands on the student home (/user), for staff too: the header
+ *  there links on to the admin panel. The one exception is a course picked on
+ *  the landing page (`open`), which opens right after. */
 function LoginRoute() {
   const { user } = useAuth();
-  if (user) return <Navigate to="/user" replace />;
+  const open = (useLocation().state as { open?: string } | null)?.open;
+  if (user) return <Navigate to={open ?? "/user"} replace />;
   return <LoginPage />;
 }
 
@@ -63,7 +65,7 @@ const AdminIndex = lazy(() =>
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <DeviceSync />
       <Suspense fallback={<Loader />}>
       <Routes>

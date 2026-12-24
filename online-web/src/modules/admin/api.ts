@@ -203,7 +203,7 @@ export const deleteCourseImage = (id: string) => api.del<void>(`/courses/${id}/i
 
 export const listLectures = (courseId: string) => api.get<Lecture[]>(`/courses/${courseId}/lectures`);
 export const getLecture = (id: string) => api.get<Lecture>(`/lectures/${id}`);
-export type LectureBody = { name: string; price: number; status?: string };
+export type LectureBody = { name: string; description: string; price: number; status?: string };
 export const createLecture = (courseId: string, body: LectureBody) =>
   api.post<Lecture>(`/courses/${courseId}/lectures`, body);
 export const updateLecture = (id: string, body: LectureBody) => api.put<Lecture>(`/lectures/${id}`, body);

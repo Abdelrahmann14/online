@@ -1,5 +1,5 @@
-import { useId, useState, type FormEvent } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { BackLink, Button, Collapse, EmptyState, ErrorState, Field, FieldError, Loader, Modal } from "@/components/ui";
@@ -21,7 +21,14 @@ export function StudentCourseDetailPage() {
   // The newest lecture starts open (undefined = untouched); the student's own
   // choice wins after that, including closing it.
   const [picked, setPicked] = useState<string | null | undefined>(undefined);
-  const openId = picked === undefined ? (lectures[lectures.length - 1]?.id ?? null) : picked;
+  // A lecture picked on the landing page (?lecture=) starts open instead, in view.
+  const asked = useSearchParams()[0].get("lecture");
+  const wanted = lectures.find((l) => l.id === asked)?.id;
+  const openId = picked === undefined ? (wanted ?? lectures[lectures.length - 1]?.id ?? null) : picked;
+  const wantedRow = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (wanted) wantedRow.current?.scrollIntoView({ block: "nearest" });
+  }, [wanted]);
   const owned = lectures.filter((l) => l.enrolled).length;
   const [buying, setBuying] = useState<CatalogLecture | null>(null);
 
@@ -63,6 +70,7 @@ export function StudentCourseDetailPage() {
                   .map(({ l, i }) => (
                     <LectureRow
                       key={l.id}
+                      rowRef={l.id === wanted ? wantedRow : undefined}
                       lecture={l}
                       index={i}
                       open={openId === l.id}
@@ -155,18 +163,8 @@ function CourseAside({ course, lectureCount }: { course: CatalogCourseDetail; le
   const center = course.type === "center";
   return (
     <aside className="order-first flex flex-col overflow-hidden rounded-[24px] border border-fog bg-pure-white shadow-card lg:sticky lg:top-[88px] lg:order-none lg:h-[calc(100vh/0.9_-_112px)]">
-      {/* Covers are square posters: shown whole, a blurred copy fills the sides. */}
-      <div className="relative h-[240px] w-full shrink-0 overflow-hidden bg-canvas sm:h-[280px] 2xl:h-[340px]">
-        {img ? (
-          <>
-            <img src={img} alt="" aria-hidden className="absolute inset-0 size-full scale-110 object-cover opacity-70 blur-2xl" />
-            <span aria-hidden className="absolute inset-0 bg-black/25" />
-            <img src={img} alt="" className="relative mx-auto h-full w-auto max-w-full object-contain drop-shadow-[0_20px_40px_rgba(0,0,0,0.45)]" />
-          </>
-        ) : (
-          <CourseCover src={null} name={course.name} className="size-full [&>span]:!text-[10rem]" />
-        )}
-      </div>
+      {/* A 16:9 video thumbnail, shown whole. */}
+      <CourseCover src={img} name={course.name} className="aspect-video w-full shrink-0" />
 
       <div className="flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto p-20">
         <div className="flex flex-wrap items-center gap-8">
@@ -198,7 +196,9 @@ function LectureRow({
   onToggle,
   onBuy,
   courseId,
+  rowRef,
 }: {
+  rowRef?: Ref<HTMLLIElement>;
   lecture: CatalogLecture;
   index: number;
   open: boolean;
@@ -224,7 +224,8 @@ function LectureRow({
 
   return (
     <li
-      className={`overflow-hidden rounded-cards border bg-pure-white shadow-card transition ${
+      ref={rowRef}
+      className={`scroll-my-[120px] overflow-hidden rounded-cards border bg-pure-white shadow-card transition ${
         open ? "border-accent-line" : "border-fog hover:border-accent-line"
       }`}
     >

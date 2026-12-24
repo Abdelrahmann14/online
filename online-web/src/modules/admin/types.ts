@@ -53,6 +53,7 @@ export type Lecture = {
   id: string;
   course_id: string;
   name: string;
+  description: string | null;
   price: number;
   status: string;
   item_count: number;

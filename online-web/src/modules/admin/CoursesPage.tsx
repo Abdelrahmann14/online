@@ -24,7 +24,7 @@ import {
   type Option,
 } from "@/components/ui";
 import { BookOpen, ImagePlus, Pencil, Plus, Search, Trash2 } from "@/components/icons";
-import { toJpeg } from "@/lib/image";
+import { toWholeJpeg } from "@/lib/image";
 import { CourseCover } from "@/modules/student/CourseCard";
 import { courseImageUrl } from "@/modules/student/catalog";
 import { useAuth } from "@/auth/AuthContext";
@@ -105,7 +105,7 @@ export function CoursesPage() {
       header: "الاسم",
       cell: (c) => (
         <span className="flex items-center gap-10">
-          <CourseCover src={courseImageUrl(c.id, c.image_version)} className="aspect-square w-[44px] shrink-0 rounded-[8px] [&>svg]:size-[16px] [&>span]:!text-[1.6rem]" />
+          <CourseCover src={courseImageUrl(c.id, c.image_version)} className="aspect-video w-[72px] shrink-0 rounded-[8px] [&>svg]:size-[16px] [&>span]:!text-[1.6rem]" />
           <span className="font-semibold text-strong">{c.name}</span>
         </span>
       ),
@@ -318,15 +318,15 @@ function CourseModal({ open, course, onClose }: { open: boolean; course: CourseS
             <button
               type="button"
               onClick={() => fileRef.current?.click()}
-              className="group relative w-full max-w-[240px] overflow-hidden rounded-buttons border border-dashed border-accent-line text-start transition hover:border-brand"
+              className="group relative w-full max-w-[360px] overflow-hidden rounded-buttons border border-dashed border-accent-line text-start transition hover:border-brand"
             >
               {shownCover ? (
-                <img src={shownCover} alt="" className="aspect-square w-full object-cover" />
+                <img src={shownCover} alt="" className="aspect-video w-full object-cover" />
               ) : (
-                <span className="flex aspect-square w-full flex-col items-center justify-center gap-6 bg-soft-white text-mid-gray">
+                <span className="flex aspect-video w-full flex-col items-center justify-center gap-6 bg-soft-white text-mid-gray">
                   <ImagePlus className="size-[28px] text-brand" />
                   <span className="text-body-sm font-semibold text-charcoal">اختر صورة للكورس</span>
-                  <span className="text-caption">صورة مربعة، ويُفضّل 1080×1080</span>
+                  <span className="text-caption">بمقاس صورة فيديو يوتيوب: 1280×720</span>
                 </span>
               )}
             </button>
@@ -359,7 +359,7 @@ function CourseModal({ open, course, onClose }: { open: boolean; course: CourseS
                 if (!f) return;
                 if (f.size > 30 * 1024 * 1024) return void toast.error("حجم الصورة أكبر من 30 ميجابايت");
                 try {
-                  setCover(await toJpeg(f, 1080, 1080));
+                  setCover(await toWholeJpeg(f, 1280, 720));
                   setDropCover(false);
                 } catch {
                   toast.error("تعذّر قراءة هذه الصورة. جرّب صورة JPG أو PNG");

@@ -183,7 +183,8 @@ export function SignupPage() {
   const adminHome = useAdminHome();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from;
+  // The course picked on the landing page, if any: it opens after signup.
+  const open = (location.state as { open?: string } | null)?.open;
 
   const optionsQ = useQuery({
     queryKey: ["signup-options"],
@@ -305,7 +306,7 @@ export function SignupPage() {
       clearDraft();
       toast.success(`مرحبًا ${me.first_name}، تم إنشاء حسابك`);
       // Straight to what they came for: a deep link, or their home (courses follow their grade).
-      navigate(from ?? "/user", { replace: true });
+      navigate(open ?? "/user", { replace: true });
     } catch (err) {
       creating.current = false;
       const fieldErrors: Record<string, string> = { ...(err instanceof ApiError ? err.errors : {}) };
@@ -332,16 +333,16 @@ export function SignupPage() {
   const closed = optionsQ.data && !optionsQ.data.enabled;
 
   return (
-    <AuthShell wide title="حسابك جاهز في دقيقة، وتبدأ المذاكرة فوراً" aside={<AfterSignup />}>
+    <AuthShell wide>
       {closed ? (
         <SignupClosed />
       ) : (
         <>
-          <div className="mb-24 flex flex-col gap-6">
-            <h2 className="text-subheading font-bold text-strong">إنشاء حساب طالب</h2>
+          <div className="mb-24 flex flex-col gap-6 text-center">
+            <h1 className="text-subheading font-bold text-strong">إنشاء حساب طالب</h1>
             <p className="text-body-sm text-mid-gray">
               لديك حساب بالفعل؟{" "}
-              <Link to="/login" state={from ? { from } : undefined} className="font-bold text-brand hover:underline">
+              <Link to="/login" state={location.state} className="font-bold text-brand hover:underline">
                 سجّل الدخول
               </Link>
             </p>
@@ -651,30 +652,6 @@ function Honeypot({ value, onChange }: { value: string; onChange: (v: string) =>
         <input tabIndex={-1} autoComplete="off" name="website" value={value} onChange={(e) => onChange(e.target.value)} />
       </label>
     </div>
-  );
-}
-
-/** Desktop brand panel: what really happens after signup (the actual student flow). */
-function AfterSignup() {
-  const steps = [
-    { t: "أنشئ حسابك", d: "أدخل بياناتك وصفّك الدراسي، وابدأ مباشرة." },
-    { t: "جرّب مجاناً", d: "أول عنصر في كل محاضرة مفتوح قبل التفعيل." },
-    { t: "فعّل بكود", d: "كود المحاضرة أو العرض يفتح المحتوى فوراً." },
-  ];
-  return (
-    <ol className="flex flex-col gap-16">
-      {steps.map((s, i) => (
-        <li key={s.t} className="flex gap-12">
-          <span className="flex size-[28px] shrink-0 items-center justify-center rounded-pills border border-ink-line bg-ink-soft font-numeric text-caption font-bold text-gold">
-            {i + 1}
-          </span>
-          <span className="flex flex-col gap-4">
-            <span className="text-body-sm font-bold text-white">{s.t}</span>
-            <span className="text-caption text-lavender-mist">{s.d}</span>
-          </span>
-        </li>
-      ))}
-    </ol>
   );
 }
 

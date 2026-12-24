@@ -1,54 +1,92 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { EmptyState, Loader, ErrorState, PageHeader } from "@/components/ui";
+import { EmptyState, Loader, ErrorState } from "@/components/ui";
 import { BookOpen, GraduationCap, Pencil, Ticket } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { getProfile } from "./api";
-import { myCourses } from "./catalog";
+import { myCourses, myLectures, type CatalogCourse } from "./catalog";
 import { CourseCard } from "./CourseCard";
+import { CourseContentModal } from "./CourseContentModal";
 import { CourseTypeTabs } from "./CourseTypeTabs";
 
 /** "الكورسات": only the student's own grade. The grade is changed from the
  *  profile page, never picked here. */
 export function StudentHome() {
   const { user } = useAuth();
+  const [previewing, setPreviewing] = useState<CatalogCourse | null>(null);
   const profileQ = useQuery({ queryKey: ["profile"], queryFn: getProfile });
   const coursesQ = useQuery({ queryKey: ["catalog", "my-courses"], queryFn: myCourses });
   const courses = coursesQ.data ?? [];
   const gradeLabel = profileQ.data?.grade_label ?? null;
   const noGrade = profileQ.isSuccess && !profileQ.data.grade_id;
 
-  const center = courses.filter((c) => c.type === "center");
-  const online = courses.filter((c) => c.type !== "center");
+  const lecturesQ = useQuery({ queryKey: ["catalog", "my-lectures"], queryFn: myLectures });
+  const ownedIn = new Map<string, number>();
+  for (const l of lecturesQ.data ?? []) if (l.course_id) ownedIn.set(l.course_id, (ownedIn.get(l.course_id) ?? 0) + 1);
+  // What the student already opened comes first; the rest keep their order.
+  const started = (c: CatalogCourse) => (ownedIn.has(c.id) ? 0 : 1);
+  const sorted = [...courses].sort((a, b) => started(a) - started(b));
+
+  const center = sorted.filter((c) => c.type === "center");
+  const online = sorted.filter((c) => c.type !== "center");
+  const bothTypes = center.length > 0 && online.length > 0;
+
+  const grid = (shown: CatalogCourse[]) => {
+    const wide = shown.length <= 2;
+    return (
+      <ul
+        className={`grid grid-cols-1 gap-12 sm:gap-16 ${
+          shown.length === 1
+            ? "mx-auto w-full max-w-[60rem]"
+            : wide
+              ? "lg:grid-cols-2"
+              : "sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+        }`}
+      >
+        {shown.map((c) => (
+          <li key={c.id}>
+            <CourseCard
+              course={c}
+              onShowContent={() => setPreviewing(c)}
+              owned={ownedIn.get(c.id)}
+              wide={wide}
+              showType={!bothTypes}
+            />
+          </li>
+        ))}
+      </ul>
+    );
+  };
 
   return (
-    <div className="flex flex-col gap-24">
-      <PageHeader
-        title={gradeLabel ? `كورسات ${gradeLabel}` : "الكورسات"}
-        actions={
-          <Link
-            to="/user/redeem"
-            className="inline-flex items-center gap-8 rounded-buttons bg-white px-16 py-10 text-body-sm font-bold text-[#1d1c1d] shadow-subtle-2 ring-1 ring-black/5 transition hover:bg-[#ead5f8]"
-          >
-            <Ticket className="size-[16px]" />
-            تفعيل كود
-          </Link>
-        }
-      />
-      <div className="flex flex-col items-center gap-10 text-center">
-        {user && <p className="text-body text-charcoal">{`مرحبًا ${user.first_name}`}</p>}
-        {gradeLabel && (
-          // A chip, not a plain link, so a student on the wrong grade spots it.
-          <Link
-            to="/user/profile"
-            className="inline-flex items-center gap-6 whitespace-nowrap rounded-pills border border-accent-line bg-purple-haze px-12 py-4 text-caption font-bold text-brand transition hover:shadow-subtle-2"
-          >
-            <GraduationCap className="size-[14px] shrink-0" aria-hidden />
-            هذا ليس صفّك؟ غيّره
-            <Pencil className="size-[12px] shrink-0 opacity-70" aria-hidden />
-          </Link>
-        )}
-      </div>
+    <div className="flex flex-col gap-20 sm:gap-24">
+      <header className="flex items-end justify-between gap-16">
+        <div className="min-w-0">
+          {user && <p className="text-body-sm text-charcoal sm:text-body">{`مرحبًا ${user.first_name}`}</p>}
+          <div className="mt-4 flex flex-wrap items-center gap-x-16 gap-y-8">
+            <h1 className="text-subheading font-bold text-strong">{gradeLabel ? `كورسات ${gradeLabel}` : "الكورسات"}</h1>
+            {gradeLabel && (
+              // Beside the grade it changes, so a student on the wrong one spots it.
+              <Link
+                to="/user/profile"
+                className="inline-flex min-h-[32px] items-center gap-6 whitespace-nowrap rounded-pills border border-accent-line bg-purple-haze px-12 text-caption font-bold text-brand transition hover:shadow-subtle-2"
+              >
+                <Pencil className="size-[12px] shrink-0" aria-hidden />
+                تغيير الصف
+              </Link>
+            )}
+          </div>
+        </div>
+        {/* On phones the bottom bar already has it. */}
+        <Link
+          to="/user/redeem"
+          className="hidden shrink-0 items-center gap-8 rounded-buttons bg-white px-16 py-10 text-body-sm font-bold text-[#1d1c1d] shadow-subtle-2 ring-1 ring-black/5 transition hover:bg-[#ead5f8] md:inline-flex"
+        >
+          <Ticket className="size-[16px]" />
+          تفعيل كود
+        </Link>
+      </header>
       {noGrade ? (
         <EmptyState
           icon={GraduationCap}
@@ -70,30 +108,16 @@ export function StudentHome() {
           title="لا توجد كورسات لصفّك بعد"
           hint="ستظهر الكورسات هنا بمجرد نشرها."
         />
-      ) : (
-        <CourseTypeTabs
-          counts={{ center: center.length, online: online.length }}
-        >
-          {(type) => {
-            const shown = type === "center" ? center : online;
-            return shown.length === 0 ? (
-              <EmptyState
-                icon={BookOpen}
-                title={type === "center" ? "لا توجد كورسات سنتر لصفّك بعد" : "لا توجد كورسات أونلاين لصفّك بعد"}
-                hint="ستظهر الكورسات هنا بمجرد نشرها."
-              />
-            ) : (
-              <ul className="grid grid-cols-1 gap-16 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {shown.map((c) => (
-                  <li key={c.id}>
-                    <CourseCard course={c} />
-                  </li>
-                ))}
-              </ul>
-            );
-          }}
+      ) : bothTypes ? (
+        <CourseTypeTabs counts={{ center: center.length, online: online.length }}>
+          {(type) => grid(type === "center" ? center : online)}
         </CourseTypeTabs>
+      ) : (
+        // One type only: no tabs, an empty one would just be in the way.
+        grid(sorted)
       )}
+
+      <CourseContentModal course={previewing} onClose={() => setPreviewing(null)} />
     </div>
   );
 }

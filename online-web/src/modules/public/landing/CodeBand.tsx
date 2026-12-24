@@ -14,10 +14,10 @@ const KINDS = [
 export function CodeBand() {
   const { user } = useAuth();
   return (
-    <section id="code" className="scroll-mt-[80px] px-16 pt-[7rem] sm:px-24">
+    <section id="code" className={`${WRAP} scroll-mt-[80px] px-16 pt-[7rem] sm:px-24`}>
       <div
         data-band
-        className={`${WRAP} grid items-center gap-40 overflow-hidden rounded-[32px] bg-pure-white px-20 py-40 sm:px-48 lg:grid-cols-[1.1fr_1fr] lg:gap-[5rem] lg:py-[4.5rem]`}
+        className="grid items-center gap-40 overflow-hidden rounded-[32px] bg-pure-white px-20 py-40 sm:px-48 lg:grid-cols-[1.1fr_1fr] lg:gap-[5rem] lg:py-[4.5rem] xl:px-[5rem]"
       >
         <div>
           <div data-heading>

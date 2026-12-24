@@ -13,11 +13,13 @@ public final class CatalogDtos {
             UUID id, String name, String grade_label, long lecture_count,
             String description, Long image_version, long total_seconds, BigDecimal total_price,
             /* "online" | "center": the student's two course sections. */
-            String type,
-            /* First few active lecture names, oldest first (card preview). */
-            List<String> lecture_names) {}
+            String type) {}
 
-    public record CatalogLecture(UUID id, String name, BigDecimal price, long item_count, long total_seconds, boolean enrolled) {}
+    public record CatalogLecture(
+            UUID id, String name, String description, BigDecimal price, long item_count,
+            /* published items by type */
+            long video_count, long exam_count,
+            long total_seconds, boolean enrolled) {}
 
     public record CatalogCourseDetail(
             UUID id, String name, String grade_label, String description, Long image_version,
@@ -90,11 +92,17 @@ public final class CatalogDtos {
             BigDecimal lectures_value,
             long lecture_count, long owned_count, List<CatalogOfferLecture> lectures) {}
 
-    /* ── Public (unauthenticated) landing data: names and counts only ── */
+    /* ── Public (unauthenticated) landing data: what a course is, never its price or content ── */
 
     public record PublicCourse(String name, long lecture_count) {}
 
-    public record PublicGrade(String label, String stage, List<PublicCourse> courses) {}
+    /** One of a grade's newest lectures, as a card under its course's cover. */
+    public record PublicLatestLecture(
+            UUID id, String name, String description,
+            UUID course_id, String course_name, Long image_version,
+            long video_count, long exam_count, long total_seconds) {}
+
+    public record PublicGrade(String label, String stage, List<PublicCourse> courses, List<PublicLatestLecture> latest) {}
 
     public record PublicOverview(List<PublicGrade> grades) {}
 }

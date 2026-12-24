@@ -1,6 +1,7 @@
 import { useRef } from "react";
 import { BookOpen, GraduationCap } from "@/components/icons";
 import { site } from "@/config/site";
+import { formatCourses } from "@/lib/format";
 import type { StageGroup } from "@/lib/grades";
 import { appear, draw, gsap, MOTION_OK, penTimeline, PEN, PenMark, ScrollTrigger, useGSAP, Words } from "../motion";
 import { useStages, type StageRow } from "./overview";
@@ -13,20 +14,18 @@ import { WRAP } from "./shared";
 type Tone = "brand" | "gold";
 const TONE: Record<
   Tone,
-  { icon: string; accent: string; dot: string; stroke: string; Icon: typeof BookOpen }
+  { icon: string; accent: string; dot: string; Icon: typeof BookOpen }
 > = {
   brand: {
     icon: "bg-purple-haze text-brand ring-1 ring-accent-line",
     accent: "text-brand",
     dot: "bg-brand",
-    stroke: "var(--color-brand)",
     Icon: BookOpen,
   },
   gold: {
     icon: "bg-gold-soft text-gold-fg ring-1 ring-gold/40",
     accent: "text-gold-fg",
     dot: "bg-gold",
-    stroke: "var(--color-gold)",
     Icon: GraduationCap,
   },
 };
@@ -76,35 +75,35 @@ export function Stages() {
     <section id="stages" ref={ref} className={`scroll-mt-[40px] ${WRAP} px-16 pt-[6rem] sm:px-24`}>
       <div data-heading className="text-center">
         <h2 className="text-subheading font-extrabold text-strong sm:text-heading">
-          <span className="me-[0.75em] inline-block">
+          <Words text="المنصة دي" />{" "}
+          <span className="ms-[0.75em] inline-block">
             <PenMark kind="circle">
-              <Words text="لمن" className="text-brand" />
+              <Words text="لمين؟" className="text-brand" />
             </PenMark>
           </span>
-          <Words text="هذه المنصة؟" />
         </h2>
         <p
           data-sub
-          className="mx-auto mt-24 max-w-md text-body-sm text-mid-gray"
+          className="mx-auto mt-24 max-w-md text-balance text-body-sm text-mid-gray"
         >
-          اختر صفّك بعد الدخول، وستجد الكورسات والمحاضرات الخاصة به فقط.
+          اختار الصف بعد ما تسجل الدخول، وهتلاقي كل الكورسات والمحاضرات بتاعتك.
         </p>
       </div>
 
       {/* Desktop: cards | arrow | hub | arrow | cards */}
       <div
         data-hub-wide
-        className="mt-40 hidden items-center gap-8 md:grid md:grid-cols-[minmax(0,26rem)_auto_auto_auto_minmax(0,26rem)] md:justify-center"
+        className="mt-40 hidden items-center gap-8 md:grid md:grid-cols-[minmax(0,1fr)_auto_auto_auto_minmax(0,1fr)]"
       >
         <CardColumn cards={right} side="right" />
         {right.length > 0 ? (
-          <FlowArrow tone={right[0].tone} toward="right" />
+          <FlowArrow toward="right" />
         ) : (
           <span />
         )}
         <Hub />
         {left.length > 0 ? (
-          <FlowArrow tone={left[0].tone} toward="left" />
+          <FlowArrow toward="left" />
         ) : (
           <span />
         )}
@@ -118,8 +117,8 @@ export function Stages() {
       >
         <Hub />
         <svg aria-hidden viewBox="0 0 20 48" className="my-8 h-[48px] w-[20px] overflow-visible">
-          <path {...PEN} data-arrow-line d="M10 2 C6 16 14 28 10 44" {...STROKE} stroke="var(--color-brand)" />
-          <path {...PEN} data-arrow-head d="M3 37 L10 45 L17 36" {...STROKE} stroke="var(--color-brand)" />
+          <path {...PEN} data-arrow-line d="M10 2 C6 16 14 28 10 44" {...STROKE} stroke="var(--color-gold)" />
+          <path {...PEN} data-arrow-head d="M3 37 L10 45 L17 36" {...STROKE} stroke="var(--color-gold)" />
         </svg>
         <div className="flex w-full max-w-md flex-col gap-16">
           {cards.map((c) => (
@@ -173,17 +172,17 @@ function Hub() {
   );
 }
 
-/** Hand-drawn arrow from the hub to the cards. */
-function FlowArrow({ tone, toward }: { tone: Tone; toward: "left" | "right" }) {
+/** Hand-drawn arrow from the hub to the cards, in the circle's gold. */
+function FlowArrow({ toward }: { toward: "left" | "right" }) {
   return (
     <svg
       aria-hidden
       viewBox="0 0 120 40"
-      className={`w-[3.5rem] shrink-0 overflow-visible lg:w-[7.5rem] ${toward === "left" ? "-scale-x-100" : ""}`}
+      className={`w-[3.5rem] shrink-0 overflow-visible lg:w-[7.5rem] xl:w-[9rem] ${toward === "left" ? "-scale-x-100" : ""}`}
     >
       {/* Drawn pointing right (away from a hub on its left); mirrored for the left side. */}
-      <path {...PEN} data-arrow-line d="M8 25 C34 6 74 4 108 20" {...STROKE} stroke={TONE[tone].stroke} />
-      <path {...PEN} data-arrow-head d="M97 10 L110 21 L95 28" {...STROKE} stroke={TONE[tone].stroke} />
+      <path {...PEN} data-arrow-line d="M8 25 C34 6 74 4 108 20" {...STROKE} stroke="var(--color-gold)" />
+      <path {...PEN} data-arrow-head d="M97 10 L110 21 L95 28" {...STROKE} stroke="var(--color-gold)" />
     </svg>
   );
 }
@@ -224,7 +223,7 @@ function StageCard({
                 <span className="flex-1">{g.label}</span>
                 {g.courses.length > 0 && (
                   <span className="text-caption font-normal text-mid-gray">
-                    {g.courses.length === 1 ? "كورس واحد" : g.courses.length === 2 ? "كورسان" : `${g.courses.length} كورسات`}
+                    {formatCourses(g.courses.length)}
                   </span>
                 )}
               </li>
