@@ -1,0 +1,21 @@
+# Secrets and logins: never committed
+.env
+.env.*
+!.env.example
+
+# Database dumps and old copies (they hold students' data and old .env files)
+backups/
+
+# Uploaded lecture files
+online-server/storage/
+
+# Build output and tools
+node_modules/
+dist/
+target/
+*.tsbuildinfo
+*.log
+.github/modernize/
+.idea/
+.DS_Store
+Thumbs.db

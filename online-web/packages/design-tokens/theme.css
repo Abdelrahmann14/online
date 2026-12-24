@@ -1,0 +1,103 @@
+/* GENERATED from tokens.js by generate-theme.mjs - do not edit by hand.
+   Run `npm run generate` in @online/design-tokens after changing tokens. */
+@theme {
+  --color-aubergine: #611f69;
+  --color-deep-plum: #481a54;
+  --color-purple-haze: #f9f0ff;
+  --color-lavender-mist: #eac8fe;
+  --color-vivid-violet: #9602c7;
+  --color-plum-shadow: #3d0157;
+  --color-iris: #730394;
+  --color-iris-light: #d17dfe;
+  --color-channel-blue: #7a2a82;
+  --color-mid-blue: #5a1d61;
+  --color-sky-mist: #a45fbf;
+  --color-carbon: #1d1c1d;
+  --color-charcoal: #454245;
+  --color-mid-gray: #616061;
+  --color-steel: #868686;
+  --color-fog: #e6e6e6;
+  --color-pure-white: #ffffff;
+  --color-soft-white: #fcfcfc;
+  --color-ice-blue: #f7eefa;
+  --color-black: #000000;
+  --color-ink: #3b0d3c;
+  --color-ink-soft: #4d1c4e;
+  --color-ink-line: #5a2b5b;
+  --color-gold: #ecb22e;
+  --color-gold-deep: #8f6200;
+  --color-gold-soft: #fdf3d8;
+  --color-canvas: #e6e3ea;
+  --color-sky: #d17dfe;
+  --color-info: #8a2a91;
+  --color-info-soft: #f7eefa;
+  --color-leaf: #f2994a;
+  --color-success: #6b2fa3;
+  --color-success-soft: #f1e8fb;
+  --color-rose: #e01e5a;
+  --color-danger: #c8184e;
+  --color-danger-soft: #fde8ef;
+  --color-warning: #a35f00;
+
+  --font-sans: "Noto Kufi Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Noto Kufi Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-numeric: "Noto Kufi Arabic", ui-sans-serif, system-ui, sans-serif;
+
+  --text-eyebrow: 11px;
+  --leading-eyebrow: 1.5;
+  --tracking-eyebrow: 0.6px;
+  --text-caption: 13px;
+  --leading-caption: 1.5;
+  --tracking-caption: -0.03px;
+  --text-body-sm: 14px;
+  --leading-body-sm: 1.5;
+  --tracking-body-sm: -0.14px;
+  --text-body: 16px;
+  --leading-body: 1.5;
+  --tracking-body: -0.18px;
+  --text-subheading: 24px;
+  --leading-subheading: 1.25;
+  --tracking-subheading: -0.24px;
+  --text-heading-sm: 34px;
+  --leading-heading-sm: 1.1;
+  --tracking-heading-sm: -0.5px;
+  --text-heading: 44px;
+  --leading-heading: 1.12;
+  --tracking-heading: -0.6px;
+  --text-heading-lg: 56px;
+  --leading-heading-lg: 1.15;
+  --tracking-heading-lg: -0.7px;
+  --text-display: 68px;
+  --leading-display: 1.08;
+  --tracking-display: -0.9px;
+
+  --spacing-4: 4px;
+  --spacing-6: 6px;
+  --spacing-7: 7px;
+  --spacing-8: 8px;
+  --spacing-10: 10px;
+  --spacing-12: 12px;
+  --spacing-16: 16px;
+  --spacing-18: 18px;
+  --spacing-19: 19px;
+  --spacing-20: 20px;
+  --spacing-24: 24px;
+  --spacing-32: 32px;
+  --spacing-40: 40px;
+  --spacing-48: 48px;
+  --spacing-96: 96px;
+  --spacing-98: 98px;
+
+  --radius-tags: 6px;
+  --radius-buttons: 10px;
+  --radius-cards: 18px;
+  --radius-badges: 90px;
+  --radius-pills: 999px;
+
+  --shadow-xl: rgba(29, 28, 29, 0.1) 0px 0px 32px 0px;
+  --shadow-subtle: rgb(97, 31, 105) 0px 0px 0px 1px inset;
+  --shadow-subtle-2: rgba(29, 28, 29, 0.08) 0px 1px 3px 0px;
+  --shadow-card: rgba(29, 28, 29, 0.04) 0px 1px 2px 0px, rgba(29, 28, 29, 0.07) 0px 6px 16px -4px;
+  --shadow-pop: rgba(29, 28, 29, 0.22) 0px 12px 40px -8px;
+  --shadow-lg: rgba(29, 28, 29, 0.1) 0px 5px 20px 0px;
+}

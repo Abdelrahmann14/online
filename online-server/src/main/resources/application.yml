@@ -1,0 +1,171 @@
+server:
+  # Hosts inject the port they routed to us. 8001 is the local default.
+  port: ${PORT:8001}
+  compression:
+    enabled: true
+    mime-types: application/json,application/problem+json,text/html,text/css,application/javascript
+    min-response-size: 1024
+
+spring:
+  application:
+    name: online-server
+
+  profiles:
+    default: dev
+
+  config:
+    # .env at the module root holds DB creds + secrets (gitignored). Plain
+    # KEY=value. Production supplies real environment variables, so the import is
+    # optional and its absence is not an error.
+    import: optional:file:./.env[.properties]
+
+  datasource:
+    # Supabase Session Pooler. Password is a separate property so it stays RAW -
+    # no URL-encoding (that used to break the old backend).
+    url: ${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:postgres}}
+    username: ${DB_USER:postgres}
+    password: ${DB_PASSWORD:}
+    hikari:
+      # NOT a fixed pool. Supabase's Session Pooler caps clients per project; a
+      # burst of connections at boot goes over that cap and the pooler accepts
+      # then immediately closes the socket ("This connection has been closed").
+      # Two at boot, growing under load, stays clear of it.
+      maximum-pool-size: ${DB_POOL_MAX:8}
+      minimum-idle: ${DB_POOL_MIN_IDLE:2}
+      # The pooler drops idle connections long before Hikari's 30-min default, so
+      # retire early and keep survivors warm.
+      max-lifetime: 900000
+      keepalive-time: 300000
+      idle-timeout: 300000
+      # Default is 30s. A dead DB should fail fast (503), not freeze every screen.
+      connection-timeout: 8000
+      data-source-properties:
+        # The pooler does not support server-side prepared statements.
+        prepareThreshold: 0
+
+  jpa:
+    open-in-view: false
+    hibernate:
+      # Schema owned by Flyway - Hibernate must never touch it.
+      ddl-auto: none
+    properties:
+      hibernate:
+        jdbc:
+          # NO time_zone here, deliberately. Every timestamp column is
+          # timestamptz (carries its own offset); a UTC calendar would only
+          # reach zone-LESS columns and corrupt them by the JVM offset off-UTC.
+          batch_size: 50
+        order_inserts: true
+        order_updates: true
+
+  task:
+    scheduling:
+      pool:
+        size: ${SCHEDULER_POOL_SIZE:4}
+    execution:
+      pool:
+        core-size: ${ASYNC_CORE_SIZE:4}
+        max-size: ${ASYNC_MAX_SIZE:8}
+        queue-capacity: ${ASYNC_QUEUE_CAPACITY:500}
+
+  servlet:
+    multipart:
+      # Material uploads. StorageService enforces app.storage.max-file-bytes too;
+      # these are the outer servlet bound.
+      max-file-size: 25MB
+      max-request-size: 27MB
+
+  jackson:
+    # The whole API contract is snake_case; the frontend speaks it.
+    property-naming-strategy: SNAKE_CASE
+
+  data:
+    web:
+      pageable:
+        page-parameter: page
+        size-parameter: size
+        max-page-size: 200
+        one-indexed-parameters: false
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # Fresh database - no baseline adoption. V1 owns the initial schema.
+    baseline-on-migrate: false
+
+app:
+  cors:
+    # Empty (default) is same-origin only: the Vite dev proxy and any
+    # reverse-proxied deployment both run same-origin. See CorsConfig.
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:}
+
+  http:
+    connect-timeout-ms: ${HTTP_CONNECT_TIMEOUT_MS:5000}
+    read-timeout-ms: ${HTTP_READ_TIMEOUT_MS:20000}
+
+  limits:
+    # Largest non-upload (JSON) body the API accepts, before any handler buffers
+    # it into heap: 413 on a larger Content-Length, and Jackson's document limit
+    # for bodies without one (RequestLimitsConfig). Uploads: spring.servlet.multipart.
+    max-request-bytes: ${MAX_REQUEST_BYTES:2097152}
+
+  jwt:
+    secret: ${JWT_SECRET}
+    # 30 days for everyone (user decision 2026-12-10). Logout revokes the token
+    # server-side (revoked_token, V36). Tokens older than this are refused even
+    # if their exp says otherwise (old 10-year tokens included).
+    ttl-hours: ${JWT_TTL_HOURS:720}
+
+  security:
+    login:
+      # Brute-force protection, counted in memory (per running instance).
+      max-attempts: ${LOGIN_MAX_ATTEMPTS:5}
+      per-ip-max-attempts: ${LOGIN_MAX_ATTEMPTS_PER_IP:20}
+      window-minutes: ${LOGIN_WINDOW_MINUTES:15}
+      lock-minutes: ${LOGIN_LOCK_MINUTES:15}
+
+  signup:
+    # Public student self-registration. false = accounts are created by staff only.
+    enabled: ${SIGNUP_ENABLED:true}
+    # Accounts one IP may create per window (in memory, per running instance).
+    per-ip-max: ${SIGNUP_MAX_PER_IP:5}
+    window-minutes: ${SIGNUP_WINDOW_MINUTES:60}
+
+  push:
+    # Device notifications (Web Push): the bells' notices on phones and laptops.
+    # One P-256 pair, base64url (65-byte public point, 32-byte private scalar).
+    # Never change it once devices subscribed. Blank = device notifications off.
+    vapid-public-key: ${VAPID_PUBLIC_KEY:}
+    vapid-private-key: ${VAPID_PRIVATE_KEY:}
+    # Contact for the push services (mailto: or https:).
+    subject: ${PUSH_SUBJECT:}
+
+  storage:
+    # Dev: local filesystem. Swap to Supabase Storage in prod (same interface).
+    local-dir: ${STORAGE_DIR:./storage}
+    max-file-bytes: ${STORAGE_MAX_FILE_BYTES:20971520}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics
+  endpoint:
+    health:
+      show-details: when-authorized
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: online-server
+  observations:
+    key-values:
+      application: online-server
+
+logging:
+  level:
+    com.online: info

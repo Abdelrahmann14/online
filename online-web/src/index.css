@@ -1,0 +1,657 @@
+@import "tailwindcss";
+/* Generated Slack-derived design tokens (colors, fonts, type scale, radii,
+   shadows) exposed as Tailwind @theme utilities. */
+@import "../packages/design-tokens/theme.css";
+
+/* Role tokens on top of the generated palette. Light values below are the
+   original look; dark values live in the theme block further down. */
+@theme {
+  /* Form fields (Center-style): filled surface, light border, accent focus. */
+  --color-field-line: #d3cfd8;
+  --color-field-line-hover: #a29aab;
+  --color-field-bg: #faf9fb;
+  --color-field-bg-focus: #ffffff;
+  --color-field-focus: #611f69;
+  --color-field-focus-fg: #611f69;
+  /* Headings / strong text (was text-ink; ink itself stays the fixed dark brand surface). */
+  --color-strong: #3b0d3c;
+  /* Brand-coloured text and links (was text-aubergine; bg-aubergine is the button fill). */
+  --color-brand: #611f69;
+  /* Soft purple highlight (chips, selected rows, icon tiles): one step
+     stronger than the generated #f9f0ff, which read as almost white. */
+  --color-purple-haze: #e6cbf8; /* hover + selected, light: heavier so hover reads */
+  /* Same step up for every other soft chip tint (status pills, info tiles). */
+  --color-ice-blue: #efdcfb;
+  --color-info-soft: #efdcfb;
+  --color-success-soft: #e8d6fb;
+  --color-gold-soft: #fbe9b8;
+  --color-danger-soft: #fbd6e2;
+  /* Hover borders on choice tiles and cards. */
+  --color-accent-line: #eac8fe;
+  /* Text sitting on the fixed ink surfaces (sidebar, top bars, hero). */
+  --color-on-ink: #f9f0ff;
+  /* Status text (the plain status colours stay solid fills). */
+  --color-gold-fg: #8f6200;
+  --color-success-fg: #6b2fa3;
+  --color-danger-fg: #c8184e;
+  --color-info-fg: #8a2a91;
+  --color-warning-fg: #a35f00;
+  /* Money figures (prices, totals): the one place gold survives in the app. */
+  --color-money: #8f6200;
+  /* Toasts are always a dark chip. */
+  --color-toast: #1d1c1d;
+  /* Nav items on the ink bars (sidebar / top bars). */
+  --color-nav-active: #ffffff;
+  --color-nav-active-fg: #611f69;
+  --color-nav-hover: #ffffff;
+  --color-nav-hover-fg: #611f69;
+  /* Table header band. */
+  --color-table-head: #611f69;
+  --color-table-head-fg: #ffffff;
+  /* Chart marks: one purple ramp (validated ordinal), plus a context gray.
+     1 = the main series, 2 = a second series, rest = remainder / context. */
+  --color-chart-1: #611f69;
+  --color-chart-2: #c99be0;
+  --color-chart-rest: #e2dde6;
+  /* Money sitting on the ink surfaces (dashboard hero). */
+  --color-money-ink: #ecb22e;
+}
+
+/* ─────────────────────────────── Themes ───────────────────────────────
+   One mechanism: <html data-theme="dark|light">, set before first paint by the
+   inline script in index.html and switched by lib/theme.ts. Dark is the
+   default. Every utility reads these variables, so flipping them re-skins the
+   whole app; nothing in components branches on the theme. */
+:root {
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  /* Slack dark palette: neutral graphite surfaces, not tinted black. */
+  --color-canvas: #1a1d21; /* main pane */
+  --color-pure-white: #222529; /* cards, panels, inputs, popovers */
+  --color-soft-white: #27292d;
+  --color-purple-haze: #2c2d31; /* hover / selected rows */
+  --color-ice-blue: #2b1f36;
+  --color-fog: #35373b; /* borders, tracks, dividers */
+  --color-field-line: #565856; /* Slack input border */
+  --color-field-line-hover: #7c7e82;
+  --color-field-bg: #1a1d21;
+  --color-field-bg-focus: #16181b;
+  --color-field-focus: #c98bea;
+  --color-field-focus-fg: #c98bea;
+  /* Chrome: Slack dark sidebar + top bar replace the light-mode aubergine. */
+  --color-ink: #281e2b; /* same hue as the button purple, just dark */
+  --color-ink-soft: #352839;
+  --color-ink-line: #443549;
+  --color-on-ink: #d1d2d3;
+  --color-lavender-mist: #c9cacc; /* sidebar item text (only used on ink) */
+  /* Text */
+  --color-carbon: #d1d2d3;
+  --color-strong: #f8f8f8;
+  --color-charcoal: #d1d2d3;
+  --color-mid-gray: #ababad;
+  --color-steel: #9a9b9e;
+  /* Dark accents: purple primary actions, purple selection, lavender links (no green/blue, user rule). */
+  --color-aubergine: #8a3ea3; /* primary buttons, checked controls, selected borders */
+  --color-plum-shadow: #9d52b6; /* primary hover */
+  --color-brand: #c98bea; /* links + brand-coloured text */
+  --color-accent-line: #5b3d6b;
+  --color-nav-active: #8a3ea3; /* active nav item = button purple (one purple in dark) */
+  --color-nav-active-fg: #ffffff;
+  --color-nav-hover: #352839;
+  --color-nav-hover-fg: #ffffff;
+  --color-table-head: #8a3ea3; /* same as primary buttons (aubergine) */
+  --color-table-head-fg: #ffffff;
+  /* Status (Slack dark accents) */
+  --color-info: #c98bea;
+  --color-gold-soft: #3b3120;
+  --color-gold-fg: #ecb22e;
+  --color-success-soft: #2e2240;
+  --color-success-fg: #c9a2f2;
+  --color-danger-soft: #3c1d27;
+  --color-danger-fg: #f26d91;
+  --color-info-soft: #2b1f36;
+  --color-info-fg: #c98bea;
+  --color-warning-fg: #e8912d;
+  --color-toast: #2c2d31;
+
+  /* User rule for dark: purple only on the chrome (top bar, sidebar) and on
+     action buttons; text and everything else white/neutral; no yellow except
+     money and the landing page (restored under [data-landing] below). */
+  --color-brand: #ffffff;
+  --color-accent-line: #4a4c50;
+  --color-field-focus: #e0e0e2;
+  --color-field-focus-fg: #ffffff;
+  --color-table-head: #8a3ea3; /* table header rows = primary button colour (user rule) */
+  --color-info: #d1d2d3;
+  --color-info-soft: #2c2d31;
+  --color-info-fg: #ffffff;
+  --color-ice-blue: #2c2d31;
+  --color-success-soft: #2c2d31;
+  --color-success-fg: #ffffff;
+  --color-gold: #d1d2d3;
+  --color-gold-deep: #ababad;
+  --color-gold-soft: #2c2d31;
+  --color-gold-fg: #ffffff;
+  --color-money: #ecb22e;
+  /* Charts in dark: the one purple (buttons) for the main series, neutral
+     grays for everything else. */
+  --color-chart-1: #8a3ea3;
+  --color-chart-2: #8e8f93;
+  --color-chart-rest: #3a3c40;
+}
+/* Course without a cover: plum in light; neutral graphite in dark (purple
+   stays on chrome + buttons there). */
+.cover-fallback {
+  background: linear-gradient(135deg, var(--color-ink), var(--color-aubergine));
+}
+:root[data-theme="dark"] .cover-fallback {
+  background: linear-gradient(135deg, #2c2e33, #1d1f23);
+}
+:root[data-theme="dark"] [data-landing] {
+  --color-brand: #c98bea;
+  --color-accent-line: #5b3d6b;
+  --color-gold: #ecb22e;
+  --color-gold-deep: #8f6200;
+  --color-gold-soft: #3b3120;
+  --color-gold-fg: #ecb22e;
+}
+/* Tailwind inlines shadow values, so dark shadows can't come from variables.
+   Floating panels get a hairline instead, to separate from same-tone surfaces. */
+:root[data-theme="dark"] .shadow-pop {
+  outline: 1px solid var(--color-fog);
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+}
+
+/* Whole UI sits one step smaller (like browser zoom 90%) on tablet and up;
+   phones keep full size for readability. Tokens are literal px, so zoom is
+   the one knob that scales everything together. Viewport units get zoomed
+   too, so the full-height pieces are divided back out. */
+@media (min-width: 768px) {
+  html {
+    zoom: 0.9;
+  }
+  .min-h-screen {
+    min-height: calc(100vh / 0.9);
+  }
+  .h-screen,
+  .lg\:h-screen {
+    height: calc(100vh / 0.9);
+  }
+  .max-h-\[90vh\] {
+    max-height: calc(90vh / 0.9);
+  }
+}
+
+body {
+  background-color: var(--color-canvas);
+  color: var(--color-carbon);
+  font-family: var(--font-sans);
+  font-size: var(--text-body-sm);
+  line-height: var(--leading-body-sm);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: var(--color-gold-soft);
+  color: var(--color-strong);
+}
+
+/* Mouse cursor tells what is under it: hand on anything clickable, text
+   beam on text (browser default), arrow on empty space. Tailwind v4 leaves
+   buttons on the arrow, so it is set here. In the base layer so a
+   cursor-* utility can still override it. */
+@layer base {
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  [role="switch"],
+  [role="checkbox"],
+  [role="radio"],
+  a[href],
+  summary,
+  select,
+  label[for],
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="file"],
+  input[type="range"],
+  input[type="color"] {
+    cursor: pointer;
+  }
+  :disabled,
+  [aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+/* Numerals and money read in Space Grotesk (tabular) while Arabic stays Kufi. */
+.font-numeric,
+.tabular {
+  font-family: var(--font-numeric);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Inputs default to RTL so Arabic entry flips correctly. `:not([dir])` so an
+   explicit dir="ltr" (email, phone, codes, numbers, IDs) still wins — a plain
+   `input { direction: rtl }` silently overrode every dir attribute. */
+input:not([dir]),
+textarea:not([dir]),
+select:not([dir]) {
+  direction: rtl;
+}
+/* Isolate mixed-direction runs (emails, codes, "3 / 10") inside Arabic text. */
+.ltr {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
+/* Skeleton shimmer: calmer than a spinner, keeps layout stable while loading. */
+.skeleton {
+  background: linear-gradient(90deg, var(--color-fog) 0%, var(--color-soft-white) 50%, var(--color-fog) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+  border-radius: var(--radius-tags);
+}
+@keyframes shimmer {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+
+/* Horizontal scrollers (tables, tab rows). */
+.scroll-x {
+  overflow-x: auto;
+  /* overflow-x:auto turns overflow-y into auto too; a 1px spill would then
+     show a pointless vertical scrollbar. Horizontal-only containers. */
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Swipeable rows (tabs) that should never show a scrollbar. */
+.no-scrollbar {
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--color-info);
+  outline-offset: 2px;
+}
+
+/* ── Motion: soft, quick entrances. Disabled under reduced-motion. ── */
+@keyframes fade-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+@keyframes scale-in {
+  from { opacity: 0; transform: scale(0.96); }
+  to { opacity: 1; transform: scale(1); }
+}
+.animate-fade-in { animation: fade-in 0.25s ease-out both; }
+.animate-fade-in-up { animation: fade-in-up 0.32s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-scale-in { animation: scale-in 0.16s ease-out both; transform-origin: top; }
+/* Drawer entering from the inline-start edge (right in RTL). */
+@keyframes slide-in-start {
+  from { transform: translateX(100%); }
+  to { transform: translateX(0); }
+}
+[dir="ltr"] .animate-slide-in-start { animation-name: slide-in-start-ltr; }
+@keyframes slide-in-start-ltr {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(0); }
+}
+.animate-slide-in-start { animation: slide-in-start 0.28s cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* Courses page folder tabs: the active piece slides; its outer feet curve
+   into the strip so it reads as one tab melting into the page. */
+.folder-tab-active {
+  transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.folder-tab-active::before,
+.folder-tab-active::after {
+  content: "";
+  position: absolute;
+  bottom: 0;
+  width: 14px;
+  height: 14px;
+}
+.folder-tab-active::before {
+  right: 100%;
+  background: radial-gradient(circle at 0 0, transparent 13.5px, #ffffff 14px);
+}
+.folder-tab-active::after {
+  left: 100%;
+  background: radial-gradient(circle at 100% 0, transparent 13.5px, #ffffff 14px);
+}
+/* Tab panel entering from the side the student moved to (RTL: next = left). */
+@keyframes tab-next {
+  from { opacity: 0; transform: translateX(-28px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes tab-back {
+  from { opacity: 0; transform: translateX(28px); }
+  to { opacity: 1; transform: none; }
+}
+.animate-tab-next { animation: tab-next 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.animate-tab-back { animation: tab-back 0.42s cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* Idle float, soft pulse and ping (loader, birthday gift). */
+@keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes soft-pulse { 0%, 100% { opacity: 0.55; transform: scale(1); } 50% { opacity: 1; transform: scale(1.05); } }
+@keyframes ping-slow { 0% { transform: scale(1); opacity: 0.45; } 80%, 100% { transform: scale(2.4); opacity: 0; } }
+.animate-float { animation: float 5s ease-in-out infinite; }
+.animate-soft-pulse { animation: soft-pulse 3.2s ease-in-out infinite; }
+.animate-ping-slow { animation: ping-slow 2.4s cubic-bezier(0, 0, 0.2, 1) infinite; }
+/* Logo loader (<LogoFill/>, the Center app's idea): a faint face always on,
+   the full-colour face revealed under rising water with a rippling edge. */
+@keyframes loader-in { from { opacity: 0; transform: scale(0.94); } to { opacity: 1; transform: none; } }
+.animate-loader-in { animation: loader-in 0.3s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both; }
+.logofill { display: block; overflow: visible; }
+.logofill__ghost { opacity: 0.2; filter: grayscale(1); }
+.logofill__rise { animation: logo-rise 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; }
+.logofill__wave-a { animation: logo-wave-a 2.6s linear infinite; }
+.logofill__wave-b { animation: logo-wave-b 4s linear infinite; }
+@keyframes logo-rise { from { transform: translateY(540px); } to { transform: translateY(-40px); } }
+@keyframes logo-wave-a { to { transform: translateX(-256px); } }
+@keyframes logo-wave-b { to { transform: translateX(192px); } }
+/* Birthday gift box (<BirthdayGift/>): lid pops off with one small overshoot,
+   light glows out, confetti fans up then falls. */
+.gift-lid { transform-box: view-box; transform-origin: 60px 58px; transition: transform 0.5s cubic-bezier(0.34, 1.4, 0.64, 1); }
+.gift-lid--off { transform: translate(-10px, -30px) rotate(-18deg); }
+.gift-glow { opacity: 0; transition: opacity 0.5s ease-out 0.1s; }
+.gift-glow--on { opacity: 1; }
+.gift-art { transition: transform 0.45s cubic-bezier(0.22, 1, 0.36, 1), margin 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+.gift-art--small { transform: scale(0.72); margin-block: -18px -26px; }
+@keyframes confetti-burst {
+  0% { transform: translate(0, 0) rotate(0) scale(0.5); opacity: 0; }
+  8% { opacity: 1; }
+  55% { transform: translate(var(--x), var(--y)) rotate(calc(var(--r) * 0.6)) scale(1); opacity: 1; animation-timing-function: ease-in; }
+  100% { transform: translate(calc(var(--x) * 1.25), calc(var(--y) + 150px)) rotate(var(--r)) scale(1); opacity: 0; }
+}
+.confetti-piece { animation: confetti-burst 1.5s cubic-bezier(0.16, 0.8, 0.3, 1) var(--d) both; }
+/* Landing: reveal on scroll (class toggled by an IntersectionObserver). */
+.reveal { opacity: 0; transform: translateY(18px); transition: opacity 0.6s ease-out, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1); }
+.reveal.is-visible { opacity: 1; transform: none; }
+/* Transitions everywhere by default (user rule): every element, current and
+   future, eases its colour, background, border and shadow changes
+   (hover, focus, selected, theme switch) without adding a class. It lives in
+   the base layer, so a component's own `transition-*` / `duration-*`
+   utilities still win. Layout properties (width, height, transform) are left
+   out on purpose, and so is opacity: GSAP tweens it frame by frame on the
+   landing page and a CSS transition would make it lag. Animate those explicitly. */
+@layer base {
+  *,
+  *::before,
+  *::after {
+    transition-property: color, background-color, border-color, outline-color, text-decoration-color, fill, stroke, box-shadow;
+    transition-duration: 180ms;
+    transition-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ───────────────────── Form fields (Center-style) ─────────────────────
+   Filled surface, 12px radius, 46px tall; on focus the surface lightens, the
+   border takes the accent and a soft 2px ring appears OUTSIDE the box. The
+   label rests inside the field and floats onto the top border once the field
+   is focused or has a value. Layered as components so utilities still win. */
+@layer components {
+  .field {
+    position: relative;
+    /* Row above the box that the raised label moves into (no label background
+       needed: the text never crosses the border). */
+    padding-top: 20px;
+  }
+  .field-box {
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--color-field-line);
+    border-radius: 12px;
+    background-color: var(--color-field-bg);
+    color: var(--color-strong);
+    font-size: 15px;
+    line-height: 24px;
+    padding: 10px 16px;
+    outline: none;
+    transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
+  }
+  .field-box:hover {
+    border-color: var(--color-field-line-hover);
+  }
+  .field-box:focus,
+  .field-box:focus-within,
+  .field-box[data-open="true"] {
+    border-color: var(--color-field-focus);
+    background-color: var(--color-field-bg-focus);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-field-focus) 45%, transparent);
+  }
+  .field-box::placeholder {
+    color: var(--color-steel);
+  }
+  .field-box[aria-invalid="true"],
+  .field-box[data-invalid="true"] {
+    border-color: var(--color-danger);
+  }
+  .field-box[aria-invalid="true"]:focus,
+  .field-box[data-invalid="true"]:focus-within,
+  .field-box[data-invalid="true"][data-open="true"] {
+    border-color: var(--color-danger);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-danger) 30%, transparent);
+  }
+  /* Search keeps a plain focus border: no ring (user: no purple frame in search). */
+  .field-box.field-search:focus-within {
+    box-shadow: none;
+  }
+  textarea.field-box {
+    resize: vertical;
+  }
+
+  /* Floating label */
+  .field-label {
+    position: absolute;
+    inset-inline-start: 12px;
+    top: 43px; /* centre of the 46px box, below the 20px label row */
+    transform: translateY(-50%);
+    z-index: 1;
+    max-width: calc(100% - 48px);
+    overflow: hidden;
+    padding: 0 4px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.2;
+    color: var(--color-steel);
+    pointer-events: none;
+    transition: top 0.15s ease-out, font-size 0.15s ease-out, color 0.15s, inset-inline-start 0.15s ease-out;
+  }
+  .field[data-icon] .field-label {
+    inset-inline-start: 38px;
+  }
+  /* Up: focused, filled (data-filled or a typed value), or a textarea at rest. */
+  .field:focus-within > .field-label,
+  .field[data-filled="true"] > .field-label,
+  .field:has(> input.field-box:not(:placeholder-shown)) > .field-label,
+  .field:has(> textarea.field-box:not(:placeholder-shown)) > .field-label {
+    top: 8px;
+    inset-inline-start: 2px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-mid-gray);
+  }
+  .field:focus-within > .field-label {
+    color: var(--color-field-focus-fg);
+  }
+  .field[data-invalid="true"] > .field-label {
+    color: var(--color-danger-fg);
+  }
+  /* While the label rests inside, it IS the placeholder. */
+  .field:not(:focus-within) > .field-box::placeholder {
+    color: transparent;
+  }
+}
+
+/* No visible scrollbar anywhere (user rule): page, panels, tables, menus.
+   Scrolling still works by wheel, touch, keyboard and drag. New scrollers
+   inherit this automatically; never re-enable a visible scrollbar. With no
+   scrollbar lane the sticky header can't shift sideways between pages. */
+*,
+*::before,
+*::after {
+  scrollbar-width: none;
+}
+*::-webkit-scrollbar {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+/* Login + signup: one size up (bigger boxes, type and buttons) so the forms
+   read comfortably. The label's resting centre follows the taller box. */
+.auth-form .field-box {
+  font-size: 16px;
+  padding: 14px 18px;
+  border-radius: 14px;
+}
+/* Composite boxes (email + fixed domain) pad the inner input instead. */
+.auth-form .field-box > input {
+  padding-block: 14px;
+}
+/* Password box: keep room for the show/hide eye on the left. */
+.auth-form .field-box.pl-\[44px\] {
+  padding-left: 48px;
+}
+.auth-form .field-label {
+  top: 47px;
+  font-size: 15px;
+}
+.auth-form .field:focus-within > .field-label,
+.auth-form .field[data-filled="true"] > .field-label,
+.auth-form .field:has(> input.field-box:not(:placeholder-shown)) > .field-label,
+.auth-form .field:has(> textarea.field-box:not(:placeholder-shown)) > .field-label {
+  top: 8px;
+  font-size: 13px;
+}
+.auth-form h2 {
+  font-size: 30px;
+  line-height: 1.3;
+}
+.auth-form form button[type="submit"],
+.auth-form form button[type="button"]:not([aria-label]):not([role]) {
+  min-height: 52px;
+  font-size: 16px;
+}
+
+/* Inputs show focus via their own border + outer ring; no outline inside the
+   field. Kills the purple outline the user saw inside search boxes. */
+input:focus,
+input:focus-visible,
+textarea:focus,
+textarea:focus-visible {
+  outline: none;
+}
+
+/* Wavy divider (sidebar under the logo). The wave is a mask tile, so it
+   keeps its wavelength at any width and takes the text color. */
+.wave-rule {
+  height: 8px;
+  background-color: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8' viewBox='0 0 48 8'%3E%3Cpath d='M0 4 Q12 1.6 24 4 T48 4' fill='none' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E") repeat-x center / 48px 8px;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='48' height='8' viewBox='0 0 48 8'%3E%3Cpath d='M0 4 Q12 1.6 24 4 T48 4' fill='none' stroke='black' stroke-width='1.5'/%3E%3C/svg%3E") repeat-x center / 48px 8px;
+}
+
+/* Landing surfaces in the purple of the teacher's banner: the header's ink
+   warms into it down the hero. */
+.landing-dusk {
+  background: linear-gradient(to bottom, var(--color-ink), #6b2a86);
+}
+
+/* Landing footer: a ruled notebook sheet. One line every 48px, a red margin
+   on the reading side, and the bites its binding left along the top edge. */
+.notebook-page {
+  --rule: color-mix(in srgb, var(--color-brand) 20%, transparent);
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 46.5px, var(--rule) 46.5px 48px),
+    var(--color-pure-white);
+  -webkit-mask: radial-gradient(circle 8px at 50% 0, transparent 96%, #000) 50% 0 / 32px 100% repeat-x;
+  mask: radial-gradient(circle 8px at 50% 0, transparent 96%, #000) 50% 0 / 32px 100% repeat-x;
+}
+.notebook-margin::before {
+  content: "";
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: 24px;
+  width: 3px;
+  background: color-mix(in srgb, #e01e5a 60%, transparent);
+}
+
+/* The code card: a printed ticket, notched where the dashed line tears. */
+.code-ticket {
+  --notch: 14px;
+  --tear: 121px; /* the dashed line's distance from the top */
+  border-radius: 24px;
+  mask:
+    radial-gradient(circle var(--notch) at 100% var(--tear), transparent 97%, #000) right / 51% 100% no-repeat,
+    radial-gradient(circle var(--notch) at 0 var(--tear), transparent 97%, #000) left / 51% 100% no-repeat;
+}
+/* FAQ answers open smoothly where the browser can animate <details>. */
+@supports (interpolate-size: allow-keywords) {
+  .faq-row {
+    interpolate-size: allow-keywords;
+  }
+  .faq-row::details-content {
+    height: 0;
+    overflow: clip;
+    transition: height 0.32s cubic-bezier(0.22, 1, 0.36, 1), content-visibility 0.32s allow-discrete;
+  }
+  .faq-row[open]::details-content {
+    height: auto;
+  }
+}
+
+/* Video player volume slider: thin white track, filled up to --fill. */
+.player-range {
+  appearance: none;
+  height: 4px;
+  border-radius: 999px;
+  background: linear-gradient(to right, #fff var(--fill, 100%), rgb(255 255 255 / 0.3) var(--fill, 100%));
+  cursor: pointer;
+}
+.player-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  background: #fff;
+}
+.player-range::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border: 0;
+  border-radius: 999px;
+  background: #fff;
+}

@@ -1,0 +1,56 @@
+# Production profile overrides. NOT deployed yet (per owner: no publishing).
+# Kept here so a future `SPRING_PROFILES_ACTIVE=prod` boot is hardened by default.
+# Every secret/URL must come from a real environment variable - no dev fallbacks.
+
+server:
+  # Prod runs behind a reverse proxy. Trust its X-Forwarded-For / -Proto so the
+  # login and signup rate limiters see each client's own IP (not the proxy's,
+  # shared by everyone) and HTTPS requests count as secure (HSTS is sent).
+  # Tomcat only honours these headers from a private or loopback peer (its
+  # internal-proxies default), so the proxy must reach the app on such an
+  # address; from any other peer the headers are ignored.
+  forward-headers-strategy: native
+
+spring:
+  config:
+    # No .env import in prod; the host injects real environment variables.
+    import: ""
+
+  datasource:
+    url: ${DB_URL}
+    username: ${DB_USER}
+    password: ${DB_PASSWORD}
+
+  # Flyway still owns the schema; Hibernate never touches it.
+  jpa:
+    hibernate:
+      ddl-auto: none
+
+app:
+  cors:
+    # Must be set explicitly in prod (the public web origin[s]).
+    allowed-origins: ${CORS_ALLOWED_ORIGINS}
+
+# Swagger off in prod - do not expose the API surface.
+springdoc:
+  api-docs:
+    enabled: false
+  swagger-ui:
+    enabled: false
+
+# Actuator: health probes only, no metrics/info over the wire.
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
+  endpoint:
+    health:
+      show-details: never
+      probes:
+        enabled: true
+
+logging:
+  level:
+    root: warn
+    com.online: info

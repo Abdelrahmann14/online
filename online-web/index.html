@@ -1,0 +1,57 @@
+<!doctype html>
+<html dir="rtl" lang="ar">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>منصة الطالب</title>
+    <link rel="icon" type="image/png" href="/logo-face.png" />
+    <!-- Installable from Chrome/Edge/Safari as an app of its own (online only:
+         the service worker shows notifications and caches nothing). -->
+    <link rel="manifest" href="/manifest.json?v=4" />
+    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png?v=4" />
+    <meta name="application-name" content="منصة مستر تامر" />
+    <meta name="apple-mobile-web-app-title" content="منصة مستر تامر" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Noto+Kufi+Arabic:wght@400..800&family=Space+Grotesk:wght@400..700&display=swap"
+      rel="stylesheet"
+    />
+    <meta name="theme-color" content="#1a1d21" />
+    <!-- Theme before first paint (no light flash): saved choice, else dark.
+         Same key as src/lib/theme.ts. -->
+    <script>
+      (function () {
+        var t = "dark";
+        try {
+          var s = localStorage.getItem("online.theme");
+          if (s === "light" || s === "dark") t = s;
+        } catch (e) {}
+        document.documentElement.setAttribute("data-theme", t);
+        document.querySelector('meta[name="theme-color"]').setAttribute("content", t === "dark" ? "#1a1d21" : "#e6e3ea");
+      })();
+    </script>
+    <!-- First-paint loader (until React mounts): same logo-fill as <LogoFill/>. -->
+    <style>
+      html[data-theme="dark"] body { background: #1a1d21; }
+      html[data-theme="light"] body { background: #e6e3ea; }
+      .boot { position: fixed; inset: 0; display: grid; place-items: center; }
+      .boot svg { width: 120px; height: 120px; overflow: visible; }
+      .boot .g { opacity: 0.2; filter: grayscale(1); }
+      .boot .r { animation: logo-rise 2.4s cubic-bezier(0.45, 0, 0.55, 1) infinite alternate; }
+      .boot .a { animation: logo-wave-a 2.6s linear infinite; }
+      .boot .b { animation: logo-wave-b 4s linear infinite; }
+      @keyframes logo-rise { from { transform: translateY(540px); } to { transform: translateY(-40px); } }
+      @keyframes logo-wave-a { to { transform: translateX(-256px); } }
+      @keyframes logo-wave-b { to { transform: translateX(192px); } }
+      @media (prefers-reduced-motion: reduce) { .boot .r, .boot .a, .boot .b { animation: none; } }
+    </style>
+  </head>
+  <body>
+    <div id="root"><div class="boot" role="status" aria-label="جارٍ التحميل"><svg viewBox="0 0 512 512" aria-hidden="true"><defs><mask id="bootmask"><g class="r"><path class="a" fill="#fff" d="M-768 0c42.67 -16 85.33 -16 128 0c42.67 16 85.33 16 128 0c42.67 -16 85.33 -16 128 0c42.67 16 85.33 16 128 0c42.67 -16 85.33 -16 128 0c42.67 16 85.33 16 128 0c42.67 -16 85.33 -16 128 0c42.67 16 85.33 16 128 0c42.67 -16 85.33 -16 128 0c42.67 16 85.33 16 128 0c42.67 -16 85.33 -16 128 0c42.67 16 85.33 16 128 0L768 900L-768 900Z"/><path class="b" fill="#fff" d="M-576 0c32 -11 64 -11 96 0c32 11 64 11 96 0c32 -11 64 -11 96 0c32 11 64 11 96 0c32 -11 64 -11 96 0c32 11 64 11 96 0c32 -11 64 -11 96 0c32 11 64 11 96 0c32 -11 64 -11 96 0c32 11 64 11 96 0c32 -11 64 -11 96 0c32 11 64 11 96 0c32 -11 64 -11 96 0c32 11 64 11 96 0L768 900L-576 900Z"/></g></mask></defs><image class="g" href="/logo-face.png" width="512" height="512"/><image mask="url(#bootmask)" href="/logo-face.png" width="512" height="512"/></svg></div></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

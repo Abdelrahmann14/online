@@ -1,0 +1,82 @@
+/* The installed app's service worker (served as /sw.js, registered by src/lib/pwa.ts).
+ *
+ * Online only, on purpose: it caches nothing and never answers a request, so
+ * every page and every file comes from the server exactly as in a browser tab,
+ * and with no connection the app fails like any website. Its one job is
+ * device notifications: show what the server pushes (PushDispatcher) and open
+ * the right screen when one is tapped.
+ */
+
+/** A path on this site: "/x", never "//host" or "/\host" (another site). */
+const IN_APP = /^\/(?![/\\])/;
+
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+
+self.addEventListener("push", (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { body: event.data ? event.data.text() : "" };
+  }
+  event.waitUntil(notify(data));
+});
+
+async function notify(data) {
+  // The bell's count on the app icon, where the system shows one.
+  if (typeof data.unread === "number" && self.navigator.setAppBadge) {
+    try {
+      if (data.unread > 0) await self.navigator.setAppBadge(data.unread);
+      else await self.navigator.clearAppBadge();
+    } catch {
+      /* not supported here */
+    }
+  }
+  // An open window refreshes its bell now instead of on its next poll.
+  for (const c of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) {
+    c.postMessage({ type: "online:notification" });
+  }
+  // Always shown, even with the app in front: Safari withdraws the permission
+  // from a site that receives a push and shows nothing.
+  const link = typeof data.link === "string" && IN_APP.test(data.link) ? data.link : "/user";
+  await self.registration.showNotification(data.title || "منصة مستر تامر", {
+    body: data.body || "",
+    icon: "/icons/icon-192.png?v=4",
+    badge: "/icons/badge-96.png?v=4",
+    dir: "rtl",
+    lang: "ar",
+    // A newer message about the same thing replaces the older one in the tray.
+    tag: data.tag || undefined,
+    renotify: Boolean(data.tag),
+    timestamp: Date.now(),
+    data: { url: link, state: data.state || null },
+  });
+}
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const { url: link, state = null } = event.notification.data || {};
+  const url = typeof link === "string" && IN_APP.test(link) ? link : "/user";
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const win = windows.find((c) => new URL(c.url).origin === self.location.origin);
+      if (win) {
+        // Focus first: the click's permission to raise a window is short-lived.
+        await win.focus();
+        // The app moves itself there (no reload, nothing typed is lost).
+        win.postMessage({ type: "online:open", url, state });
+        return;
+      }
+      // A new window gets no state: a video's questions panel travels in the
+      // address instead (the lecture page reads ?questions= and drops it).
+      const itemId = state && state.questionsFor && state.questionsFor.itemId;
+      await self.clients.openWindow(
+        typeof itemId === "string" && itemId
+          ? `${url}${url.includes("?") ? "&" : "?"}questions=${encodeURIComponent(itemId)}`
+          : url,
+      );
+    })(),
+  );
+});

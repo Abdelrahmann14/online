@@ -1,0 +1,702 @@
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import toast from "react-hot-toast";
+import { useAuth } from "@/auth/AuthContext";
+import { useAdminHome } from "@/pages/AdminLayout";
+import type { SignupGrade, SignupOptions } from "@/auth/types";
+import { BackLink, Button, ErrorState, Field, FieldError, FloatField, Loader } from "@/components/ui";
+import { Check, ChevronLeft, Lock, LogIn } from "@/components/icons";
+import { api, ApiError, errorMessage } from "@/lib/api";
+import { groupByStage } from "@/lib/grades";
+import { AuthShell, PasswordInput } from "./AuthShell";
+import {
+  acceptPhone,
+  asciiDigits,
+  ChoiceButton,
+  DynamicField,
+  fieldDomId,
+  PhoneBoxes,
+  validateField,
+  type AnswerValue,
+  type Answers,
+  type FormField,
+} from "./dynamicFields";
+
+/* ───────────────────────────── form model ───────────────────────────── */
+
+/* Core account fields: fixed in code and ALWAYS required. Everything else the
+   teacher collects comes from the signup-form builder (`options.fields`). */
+type Core = {
+  /** One field: 3 to 5 Arabic names. Split into first/second name on submit. */
+  full_name: string;
+  /** Gmail username only; "@gmail.com" is fixed. */
+  email: string;
+  password: string;
+  confirm: string;
+  grade_id: string;
+  gender: "" | "male" | "female";
+  phone: string;
+  website: string;
+};
+type CoreKey = keyof Core;
+
+const EMPTY: Core = {
+  full_name: "",
+  email: "",
+  password: "",
+  confirm: "",
+  grade_id: "",
+  gender: "",
+  phone: "",
+  website: "",
+};
+
+const STEP1 = ["full_name", "email", "password", "confirm"];
+const STEP2_CORE = ["grade_id", "gender", "phone"];
+
+const STEPS = [
+  { n: 1 as const, label: "بيانات الحساب" },
+  { n: 2 as const, label: "بياناتك الدراسية" },
+];
+
+// Same rules as the server (SignupDtos) so most mistakes never leave the page.
+const MOBILE = /^01[0125][0-9]{8}$/;
+const GMAIL = "@gmail.com";
+/** Arabic letters only: no diacritics, tatweel, digits or Latin. */
+const AR = "ء-غف-ي";
+
+/** Name as typed: Arabic letters and single spaces only, never a leading space. */
+function cleanName(v: string): string {
+  return v
+    .replace(new RegExp(`[^${AR} ]`, "g"), "")
+    .replace(/ {2,}/g, " ")
+    .replace(/^ /, "");
+}
+
+/** Gmail username as typed: lowercase English letters, digits and dots only. */
+function cleanEmail(v: string): string {
+  const local = asciiDigits(v).split("@")[0];
+  return local
+    .toLowerCase()
+    .replace(/[^a-z0-9.]/g, "")
+    // "@gmail.com" is already written after the box: never let it be typed twice.
+    .replace(/gmail(\.com)?|\.com$/g, "")
+    .slice(0, 30);
+}
+
+function nameError(v: string): string | undefined {
+  const t = v.trim();
+  if (!t) return "الاسم مطلوب";
+  const words = t.split(/\s+/);
+  if (words.length < 3) return "اكتب اسمك ثلاثياً على الأقل";
+  if (words.length > 5) return "الاسم 5 أسماء كحد أقصى";
+  if (words.some((w) => w.length < 2)) return "كل اسم حرفان على الأقل";
+  return undefined;
+}
+
+function emailError(v: string): string | undefined {
+  if (!v) return "البريد الإلكتروني مطلوب";
+  if (!/[a-z]/.test(v)) return "ابدأ باسمك بالحروف الإنجليزية، مثل ahmed25";
+  if ((v.match(/\d/g) ?? []).length < 2) return "يجب أن يحتوي على رقمين على الأقل، مثل ahmed25";
+  if (v.length < 6) return "6 أحرف على الأقل قبل @gmail.com";
+  if (/^\.|\.$|\.\./.test(v)) return "النقطة لا تأتي في البداية أو النهاية أو مكررة";
+  return undefined;
+}
+
+function validate(f: Core, answers: Answers, fields: FormField[]): Record<string, string> {
+  const e: Record<string, string | undefined> = {};
+  e.full_name = nameError(f.full_name);
+  e.email = emailError(f.email);
+  if (!f.password) e.password = "كلمة المرور مطلوبة";
+  else if (f.password.length < 6) e.password = "كلمة المرور 6 أحرف على الأقل";
+  else if (f.password.length > 72) e.password = "كلمة المرور 72 حرفاً كحد أقصى";
+  if (!f.confirm) e.confirm = "أعد كتابة كلمة المرور";
+  else if (f.confirm !== f.password) e.confirm = "كلمتا المرور غير متطابقتين";
+  if (!f.grade_id) e.grade_id = "اختر صفك الدراسي";
+  if (!f.gender) e.gender = "اختر النوع";
+  if (!f.phone) e.phone = "رقم الموبايل مطلوب";
+  else if (f.phone.length < 11) e.phone = "رقم الموبايل 11 رقماً";
+  else if (!MOBILE.test(f.phone)) e.phone = "رقم الموبايل يبدأ بـ 010 أو 011 أو 012 أو 015";
+  for (const field of fields) e[field.key] = validateField(field, answers[field.key], f.phone);
+  const out: Record<string, string> = {};
+  for (const [k, v] of Object.entries(e)) if (v) out[k] = v;
+  return out;
+}
+
+function passwordStrength(p: string): { score: 0 | 1 | 2 | 3 | 4; label: string } {
+  if (!p) return { score: 0, label: "" };
+  let s = 0;
+  if (p.length >= 6) s++;
+  if (p.length >= 10) s++;
+  if (/[a-zA-Z]/.test(p) && /\d/.test(p)) s++;
+  if (/[^a-zA-Z0-9]/.test(p) || (/[a-z]/.test(p) && /[A-Z]/.test(p))) s++;
+  if (p.length < 6) s = 1;
+  const score = Math.min(4, Math.max(1, s)) as 1 | 2 | 3 | 4;
+  return { score, label: ["", "ضعيفة", "مقبولة", "جيدة", "قوية"][score] };
+}
+
+/* Draft survives a refresh or an accidental back. Passwords are never stored. */
+const DRAFT_KEY = "online.signup-draft";
+type Draft = { core: Core; answers: Answers };
+function loadDraft(): Draft {
+  try {
+    const raw = sessionStorage.getItem(DRAFT_KEY);
+    if (!raw) return { core: EMPTY, answers: {} };
+    const d = JSON.parse(raw) as Partial<{ core: Partial<Core>; answers: Answers }>;
+    const core = { ...EMPTY, ...(d.core ?? {}), password: "", confirm: "", website: "" };
+    // Drafts from the older form (first/second name, full email) fit the new rules.
+    core.full_name = cleanName(String(core.full_name ?? "")).trim();
+    core.email = cleanEmail(String(core.email ?? ""));
+    core.phone = acceptPhone("", String(core.phone ?? ""));
+    return {
+      core,
+      answers: d.answers && typeof d.answers === "object" ? d.answers : {},
+    };
+  } catch {
+    return { core: EMPTY, answers: {} };
+  }
+}
+function saveDraft(core: Core, answers: Answers) {
+  try {
+    const { password: _p, confirm: _c, website: _w, ...rest } = core;
+    sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ core: rest, answers }));
+  } catch {
+    /* storage unavailable: the form still works */
+  }
+}
+function clearDraft() {
+  try {
+    sessionStorage.removeItem(DRAFT_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Long inputs take the full row; short ones pair up on wider screens. */
+const WIDE_TYPES = new Set(["textarea", "radio", "multiselect", "checkbox", "phone"]);
+
+/* ─────────────────────────────── page ─────────────────────────────── */
+
+export function SignupPage() {
+  const { user, isAdmin, signup } = useAuth();
+  const adminHome = useAdminHome();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const from = (location.state as { from?: string } | null)?.from;
+
+  const optionsQ = useQuery({
+    queryKey: ["signup-options"],
+    queryFn: () => api.get<SignupOptions>("/auth/signup/options"),
+    staleTime: 60_000,
+  });
+  const fields = useMemo(() => optionsQ.data?.fields ?? [], [optionsQ.data]);
+
+  const [initial] = useState(loadDraft);
+  const [form, setForm] = useState<Core>(initial.core);
+  const [answers, setAnswers] = useState<Answers>(initial.answers);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [tried, setTried] = useState<{ 1: boolean; 2: boolean }>({ 1: false, 2: false });
+  const [serverErrors, setServerErrors] = useState<Record<string, string | undefined>>({});
+  const [formError, setFormError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  // Set when they try to type "@": the domain is fixed, so we say so.
+  const [atNotice, setAtNotice] = useState(false);
+  // Set right before the account exists, so the "already signed in" redirect
+  // below doesn't race our own navigation to the new student's grade.
+  const creating = useRef(false);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const firstRender = useRef(true);
+
+  useEffect(() => saveDraft(form, answers), [form, answers]);
+
+  // Move focus to the step heading when the step changes (screen readers +
+  // keyboard users land at the top of the new fields).
+  useEffect(() => {
+    if (firstRender.current) {
+      firstRender.current = false;
+      return;
+    }
+    headingRef.current?.focus();
+  }, [step]);
+
+  const clientErrors = useMemo(() => validate(form, answers, fields), [form, answers, fields]);
+  const step2Keys = useMemo(() => [...STEP2_CORE, ...fields.map((f) => f.key)], [fields]);
+
+  if (user && !creating.current) {
+    return <Navigate to={isAdmin ? adminHome : "/user"} replace />;
+  }
+
+  function clearServer(k: string) {
+    if (serverErrors[k]) setServerErrors((s) => ({ ...s, [k]: undefined }));
+    setFormError(null);
+  }
+  function set<K extends CoreKey>(k: K, v: Core[K]) {
+    setForm((f) => ({ ...f, [k]: v }));
+    clearServer(k);
+  }
+  function setAnswer(k: string, v: AnswerValue) {
+    setAnswers((a) => ({ ...a, [k]: v }));
+    clearServer(k);
+  }
+  const touch = (k: string) => setTouched((t) => (t[k] ? t : { ...t, [k]: true }));
+
+  function stepOf(k: string): 1 | 2 {
+    return STEP1.includes(k) ? 1 : 2;
+  }
+  /** Server message first; client message once the field was left or the step submitted. */
+  function errorFor(k: string): string | undefined {
+    if (serverErrors[k]) return serverErrors[k];
+    if (touched[k] || tried[stepOf(k)]) return clientErrors[k];
+    return undefined;
+  }
+
+  function focusField(key: string) {
+    requestAnimationFrame(() => {
+      const el = document.getElementById(fieldDomId(key));
+      el?.focus();
+      el?.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+  }
+
+  function next(e: FormEvent) {
+    e.preventDefault();
+    setTried((t) => ({ ...t, 1: true }));
+    const bad = STEP1.find((k) => clientErrors[k]);
+    if (bad) {
+      focusField(bad);
+      return;
+    }
+    setStep(2);
+  }
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setTried({ 1: true, 2: true });
+    if (STEP1.some((k) => clientErrors[k])) {
+      setStep(1);
+      return;
+    }
+    const bad = step2Keys.find((k) => clientErrors[k]);
+    if (bad) {
+      focusField(bad);
+      return;
+    }
+    setSubmitting(true);
+    setFormError(null);
+    creating.current = true;
+    try {
+      // Only the fields the teacher currently shows are sent.
+      const sent: Answers = {};
+      for (const f of fields) if (answers[f.key] !== undefined) sent[f.key] = answers[f.key];
+      const [first, ...rest] = form.full_name.trim().split(/\s+/);
+      const me = await signup({
+        first_name: first,
+        second_name: rest.join(" "),
+        email: form.email + GMAIL,
+        password: form.password,
+        phone: form.phone,
+        grade_id: form.grade_id,
+        gender: form.gender as "male" | "female",
+        answers: sent,
+        website: form.website,
+      });
+      clearDraft();
+      toast.success(`مرحبًا ${me.first_name}، تم إنشاء حسابك`);
+      // Straight to what they came for: a deep link, or their home (courses follow their grade).
+      navigate(from ?? "/user", { replace: true });
+    } catch (err) {
+      creating.current = false;
+      const fieldErrors: Record<string, string> = { ...(err instanceof ApiError ? err.errors : {}) };
+      // The server checks first/second name separately; both live in one field here.
+      const nameMsg = fieldErrors.first_name ?? fieldErrors.second_name;
+      delete fieldErrors.first_name;
+      delete fieldErrors.second_name;
+      if (nameMsg) fieldErrors.full_name = nameMsg;
+      const keys = Object.keys(fieldErrors);
+      if (keys.length) {
+        setServerErrors(fieldErrors);
+        if (keys.some((k) => stepOf(k) === 1)) setStep(1);
+        else focusField(keys[0]);
+      } else {
+        setFormError(errorMessage(err, "تعذّر إنشاء الحساب. حاول مرة أخرى"));
+      }
+      // The teacher may have changed the form meanwhile: pick up the latest.
+      optionsQ.refetch();
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const closed = optionsQ.data && !optionsQ.data.enabled;
+
+  return (
+    <AuthShell wide title="حسابك جاهز في دقيقة، وتبدأ المذاكرة فوراً" aside={<AfterSignup />}>
+      {closed ? (
+        <SignupClosed />
+      ) : (
+        <>
+          <div className="mb-24 flex flex-col gap-6">
+            <h2 className="text-subheading font-bold text-strong">إنشاء حساب طالب</h2>
+            <p className="text-body-sm text-mid-gray">
+              لديك حساب بالفعل؟{" "}
+              <Link to="/login" state={from ? { from } : undefined} className="font-bold text-brand hover:underline">
+                سجّل الدخول
+              </Link>
+            </p>
+          </div>
+
+          <Stepper step={step} onBack={() => setStep(1)} />
+
+          <h3 ref={headingRef} tabIndex={-1} className="sr-only">
+            الخطوة {step} من 2: {STEPS[step - 1].label}
+          </h3>
+
+          {step === 1 ? (
+            <form key="s1" onSubmit={next} className="flex animate-fade-in flex-col gap-16" noValidate>
+              <div className="flex flex-col gap-6">
+                <Field
+                  id={fieldDomId("full_name")}
+                  label="الاسم الكامل"
+                  autoComplete="name"
+                  lang="ar"
+                  value={form.full_name}
+                  onChange={(e) => set("full_name", cleanName(e.target.value))}
+                  onBlur={() => {
+                    set("full_name", form.full_name.trim());
+                    touch("full_name");
+                  }}
+                  error={errorFor("full_name")}
+                />
+                {!errorFor("full_name") && (
+                  <p className="text-caption text-mid-gray">بالحروف العربية، من 3 إلى 5 أسماء بينها مسافة واحدة.</p>
+                )}
+              </div>
+              <div className="flex flex-col gap-6">
+                <FloatField label="البريد الإلكتروني" htmlFor={fieldDomId("email")} filled invalid={!!errorFor("email")}>
+                  <div dir="ltr" data-invalid={errorFor("email") ? "true" : undefined} className="field-box flex items-center !py-0 !pe-16 !ps-0">
+                    <input
+                      id={fieldDomId("email")}
+                      name="email"
+                      type="text"
+                      inputMode="email"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      placeholder="ahmed25"
+                      value={form.email}
+                      onKeyDown={(e) => {
+                        if (e.key === "@") {
+                          e.preventDefault();
+                          setAtNotice(true);
+                        }
+                      }}
+                      onChange={(e) => {
+                        const next = cleanEmail(e.target.value);
+                        if (next.length < e.target.value.length && /@|gmail/i.test(e.target.value)) setAtNotice(true);
+                        set("email", next);
+                      }}
+                      onBlur={() => touch("email")}
+                      aria-invalid={errorFor("email") ? true : undefined}
+                      aria-describedby={`${fieldDomId("email")}-hint`}
+                      className="min-w-0 flex-1 bg-transparent py-10 ps-16 outline-none placeholder:text-steel"
+                    />
+                    <span className="select-none text-mid-gray">{GMAIL}</span>
+                  </div>
+                </FloatField>
+                {errorFor("email") ? (
+                  <FieldError message={errorFor("email")!} />
+                ) : (
+                  <p id={`${fieldDomId("email")}-hint`} aria-live="polite" className={`text-caption ${atNotice ? "font-semibold text-brand" : "text-mid-gray"}`}>
+                    {atNotice
+                      ? "اكتب اسم البريد فقط، ويُضاف @gmail.com تلقائيًا."
+                      : "حروف إنجليزية وأرقام فقط، ورقمان على الأقل."}
+                  </p>
+                )}
+              </div>
+              {serverErrors.email && (
+                <p className="-mt-8 text-caption text-mid-gray">
+                  إذا كان هذا بريدك،{" "}
+                  <Link to="/login" className="font-bold text-brand hover:underline">
+                    سجّل الدخول به
+                  </Link>
+                  .
+                </p>
+              )}
+              <PasswordInput
+                id={fieldDomId("password")}
+                label="كلمة المرور"
+                autoComplete="new-password"
+                value={form.password}
+                onChange={(v) => set("password", v)}
+                onBlur={() => touch("password")}
+                error={errorFor("password")}
+                hint={<StrengthMeter password={form.password} />}
+              />
+              <PasswordInput
+                id={fieldDomId("confirm")}
+                label="تأكيد كلمة المرور"
+                autoComplete="new-password"
+                value={form.confirm}
+                onChange={(v) => set("confirm", v)}
+                onBlur={() => touch("confirm")}
+                error={errorFor("confirm")}
+              />
+              <Button type="submit" className="mt-4 w-full">
+                التالي
+                <ChevronLeft className="size-[18px]" />
+              </Button>
+            </form>
+          ) : (
+            <form key="s2" onSubmit={submit} className="relative flex animate-fade-in flex-col gap-20" noValidate>
+              <Honeypot value={form.website} onChange={(v) => set("website", v)} />
+
+              <fieldset className="flex flex-col gap-10">
+                <legend className="mb-6 text-caption font-semibold text-charcoal">الصف الدراسي</legend>
+                {optionsQ.isLoading ? (
+                  <Loader />
+                ) : optionsQ.isError ? (
+                  <ErrorState message="تعذّر تحميل بيانات النموذج" error={optionsQ.error} onRetry={() => optionsQ.refetch()} />
+                ) : (
+                  <GradePicker
+                    grades={optionsQ.data?.grades ?? []}
+                    value={form.grade_id}
+                    onChange={(id) => {
+                      set("grade_id", id);
+                      touch("grade_id");
+                    }}
+                    invalid={!!errorFor("grade_id")}
+                  />
+                )}
+                {errorFor("grade_id") && <FieldError message={errorFor("grade_id")!} />}
+              </fieldset>
+
+              <div className="grid grid-cols-1 gap-16">
+                <fieldset className="flex flex-col gap-6">
+                  <legend className="mb-6 text-caption font-semibold text-charcoal">النوع</legend>
+                  <div id={fieldDomId("gender")} tabIndex={-1} role="radiogroup" className="grid grid-cols-2 gap-8 outline-none">
+                    {[
+                      { value: "male" as const, label: "طالب" },
+                      { value: "female" as const, label: "طالبة" },
+                    ].map((o) => (
+                      <ChoiceButton
+                        key={o.value}
+                        checked={form.gender === o.value}
+                        invalid={!!errorFor("gender")}
+                        onClick={() => {
+                          set("gender", o.value);
+                          touch("gender");
+                        }}
+                      >
+                        {o.label}
+                      </ChoiceButton>
+                    ))}
+                  </div>
+                  {errorFor("gender") && <FieldError message={errorFor("gender")!} />}
+                </fieldset>
+              </div>
+
+              <PhoneBoxes
+                id={fieldDomId("phone")}
+                label="رقم الموبايل"
+                autoComplete="tel-national"
+                value={form.phone}
+                onChange={(v) => set("phone", v)}
+                onBlur={() => touch("phone")}
+                error={errorFor("phone")}
+              />
+
+              {fields.length > 0 && (
+                <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
+                  {fields.map((f) => (
+                    <div key={f.key} className={WIDE_TYPES.has(f.type) ? "sm:col-span-2" : ""}>
+                      <DynamicField
+                        field={f}
+                        value={answers[f.key]}
+                        onChange={(v) => setAnswer(f.key, v)}
+                        onBlur={() => touch(f.key)}
+                        error={errorFor(f.key)}
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
+
+              {formError && (
+                <div role="alert" className="rounded-buttons bg-danger-soft px-12 py-10">
+                  <FieldError message={formError} />
+                </div>
+              )}
+
+              <div className="flex flex-col-reverse gap-12 sm:flex-row">
+                <BackLink label="رجوع" onClick={() => setStep(1)} disabled={submitting} className="h-auto self-stretch sm:self-auto" />
+                <Button type="submit" loading={submitting} className="flex-1">
+                  إنشاء الحساب
+                </Button>
+              </div>
+            </form>
+          )}
+        </>
+      )}
+    </AuthShell>
+  );
+}
+
+/* ───────────────────────────── pieces ───────────────────────────── */
+
+function Stepper({ step, onBack }: { step: 1 | 2; onBack: () => void }) {
+  return (
+    <ol className="mb-24 grid grid-cols-2 gap-8" aria-label="خطوات التسجيل">
+      {STEPS.map((s) => {
+        const done = step > s.n;
+        const current = step === s.n;
+        const content = (
+          <>
+            <span className={`h-[4px] w-full rounded-pills transition-colors duration-300 ${done || current ? "bg-aubergine" : "bg-fog"}`} />
+            <span className="flex items-center gap-6 text-caption font-semibold">
+              <span
+                className={`flex size-[20px] items-center justify-center rounded-pills text-[11px] font-bold ${
+                  done ? "bg-success text-white" : current ? "bg-aubergine text-white" : "bg-fog text-mid-gray"
+                }`}
+              >
+                {done ? <Check className="size-[12px]" /> : <span className="font-numeric">{s.n}</span>}
+              </span>
+              <span className={current ? "text-strong" : "text-mid-gray"}>{s.label}</span>
+            </span>
+          </>
+        );
+        return (
+          <li key={s.n} aria-current={current ? "step" : undefined}>
+            {done ? (
+              <button type="button" onClick={onBack} className="flex w-full flex-col items-start gap-8 rounded-tags text-start hover:opacity-80">
+                {content}
+              </button>
+            ) : (
+              <div className="flex flex-col items-start gap-8">{content}</div>
+            )}
+          </li>
+        );
+      })}
+    </ol>
+  );
+}
+
+function StrengthMeter({ password }: { password: string }) {
+  const { score, label } = passwordStrength(password);
+  const color = ["bg-fog", "bg-danger", "bg-gold", "bg-info", "bg-success"][score];
+  const text = ["text-mid-gray", "text-danger-fg", "text-gold-fg", "text-info-fg", "text-success-fg"][score];
+  return (
+    <div className="flex flex-col gap-6">
+      <div className="grid grid-cols-4 gap-4" aria-hidden>
+        {[1, 2, 3, 4].map((i) => (
+          <span key={i} className={`h-[4px] rounded-pills transition-colors duration-200 ${i <= score ? color : "bg-fog"}`} />
+        ))}
+      </div>
+      <p className="text-caption text-mid-gray" aria-live="polite">
+        {score ? (
+          <>
+            قوة كلمة المرور: <span className={`font-bold ${text}`}>{label}</span>
+            {score < 3 && " · أضف أرقاماً وحروفاً واجعلها أطول"}
+          </>
+        ) : (
+          "6 أحرف على الأقل، ويفضل الجمع بين الحروف والأرقام."
+        )}
+      </p>
+    </div>
+  );
+}
+
+function GradePicker({
+  grades,
+  value,
+  onChange,
+  invalid,
+}: {
+  grades: SignupGrade[];
+  value: string;
+  onChange: (id: string) => void;
+  invalid: boolean;
+}) {
+  if (grades.length === 0) {
+    return <p className="rounded-buttons bg-canvas px-12 py-10 text-caption text-mid-gray">لا توجد صفوف متاحة للتسجيل حالياً.</p>;
+  }
+  return (
+    <div id={fieldDomId("grade_id")} tabIndex={-1} className="flex flex-col gap-12 outline-none">
+      {groupByStage(grades, (g) => g.stage).map((grp) => {
+        const list = grp.items;
+        return (
+          <div key={grp.stage ?? "-"} className="flex flex-col gap-6">
+            {grp.stage && <span className="text-[12px] font-semibold text-steel">{grp.stage}</span>}
+            <div role="radiogroup" aria-label={grp.stage ?? "الصف الدراسي"} className="grid grid-cols-2 gap-8 sm:grid-cols-3">
+              {list.map((g) => (
+                <ChoiceButton key={g.id} checked={value === g.id} onClick={() => onChange(g.id)} invalid={invalid}>
+                  {g.label}
+                </ChoiceButton>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Invisible to people and screen readers; naive bots fill it and get rejected. */
+function Honeypot({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+  return (
+    <div aria-hidden className="pointer-events-none absolute -start-[9999px] top-0 h-0 w-0 overflow-hidden">
+      <label>
+        Website
+        <input tabIndex={-1} autoComplete="off" name="website" value={value} onChange={(e) => onChange(e.target.value)} />
+      </label>
+    </div>
+  );
+}
+
+/** Desktop brand panel: what really happens after signup (the actual student flow). */
+function AfterSignup() {
+  const steps = [
+    { t: "أنشئ حسابك", d: "أدخل بياناتك وصفّك الدراسي، وابدأ مباشرة." },
+    { t: "جرّب مجاناً", d: "أول عنصر في كل محاضرة مفتوح قبل التفعيل." },
+    { t: "فعّل بكود", d: "كود المحاضرة أو العرض يفتح المحتوى فوراً." },
+  ];
+  return (
+    <ol className="flex flex-col gap-16">
+      {steps.map((s, i) => (
+        <li key={s.t} className="flex gap-12">
+          <span className="flex size-[28px] shrink-0 items-center justify-center rounded-pills border border-ink-line bg-ink-soft font-numeric text-caption font-bold text-gold">
+            {i + 1}
+          </span>
+          <span className="flex flex-col gap-4">
+            <span className="text-body-sm font-bold text-white">{s.t}</span>
+            <span className="text-caption text-lavender-mist">{s.d}</span>
+          </span>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function SignupClosed() {
+  return (
+    <div className="flex flex-col items-start gap-16 rounded-cards border border-fog bg-pure-white p-24 shadow-card">
+      <span className="flex size-[44px] items-center justify-center rounded-pills bg-gold-soft text-gold-fg">
+        <Lock className="size-5" />
+      </span>
+      <div className="flex flex-col gap-6">
+        <h2 className="text-body font-bold text-strong">التسجيل متوقف حالياً</h2>
+        <p className="text-body-sm text-mid-gray">
+          يُنشئ فريق المنصة الحسابات الجديدة حاليًا. إذا كان لديك حساب، سجّل الدخول به.
+        </p>
+      </div>
+      <Link
+        to="/login"
+        className="inline-flex items-center gap-8 rounded-buttons bg-aubergine px-20 py-10 text-body-sm font-bold text-white hover:bg-plum-shadow"
+      >
+        <LogIn className="size-[16px]" />
+        تسجيل الدخول
+      </Link>
+    </div>
+  );
+}

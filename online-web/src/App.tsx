@@ -1,0 +1,147 @@
+import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
+import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
+import { useAuth } from "@/auth/AuthContext";
+import { Protected, RequireAdmin } from "@/auth/guards";
+import { RequirePermission } from "@/auth/RequirePermission";
+import { DeviceSync } from "@/components/DeviceSetup";
+import { Loader } from "@/components/ui";
+import { PublicLayout } from "@/pages/PublicLayout";
+import { LoginPage } from "@/modules/auth/LoginPage";
+import { HomePage } from "@/modules/public/HomePage";
+
+/* Only the landing page and sign-in ship up front; every other page is its
+   own chunk, fetched the first time it is opened. */
+const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
+  lazy(() => load().then((m) => ({ default: m[name] })));
+const AdminLayout = page(() => import("@/pages/AdminLayout"), "AdminLayout");
+const StudentLayout = page(() => import("@/pages/StudentLayout"), "StudentLayout");
+const SignupPage = page(() => import("@/modules/auth/SignupPage"), "SignupPage");
+const DashboardPage = page(() => import("@/modules/admin/DashboardPage"), "DashboardPage");
+const MembersPage = page(() => import("@/modules/admin/MembersPage"), "MembersPage");
+const RolesPage = page(() => import("@/modules/admin/RolesPage"), "RolesPage");
+const CoursesPage = page(() => import("@/modules/admin/CoursesPage"), "CoursesPage");
+const CourseLecturesPage = page(() => import("@/modules/admin/CourseLecturesPage"), "CourseLecturesPage");
+const LectureContentPage = page(() => import("@/modules/admin/LectureContentPage"), "LectureContentPage");
+const QuestionsBuilderPage = page(() => import("@/modules/admin/QuestionsBuilderPage"), "QuestionsBuilderPage");
+const OffersPage = page(() => import("@/modules/admin/OffersPage"), "OffersPage");
+const VouchersPage = page(() => import("@/modules/admin/VouchersPage"), "VouchersPage");
+const SignupFormPage = page(() => import("@/modules/admin/SignupFormPage"), "SignupFormPage");
+const GradesPage = page(() => import("@/modules/admin/GradesPage"), "GradesPage");
+const CommentsPage = page(() => import("@/modules/admin/CommentsPage"), "CommentsPage");
+const StudentHome = page(() => import("@/modules/student/StudentHome"), "StudentHome");
+const ProfilePage = page(() => import("@/modules/student/ProfilePage"), "ProfilePage");
+const StudentCourseDetailPage = page(() => import("@/modules/student/StudentCourseDetailPage"), "StudentCourseDetailPage");
+const StudentLecturePage = page(() => import("@/modules/student/StudentLecturePage"), "StudentLecturePage");
+const StatsPage = page(() => import("@/modules/student/StatsPage"), "StatsPage");
+const ExamTakePage = page(() => import("@/modules/student/ExamTakePage"), "ExamTakePage");
+const QuizResultsPage = page(() => import("@/modules/student/QuizResultsPage"), "QuizResultsPage");
+const ExamReviewPage = page(() => import("@/modules/student/ExamReview"), "ExamReviewPage");
+const RedeemPage = page(() => import("@/modules/student/RedeemPage"), "RedeemPage");
+const StudentOffersPage = page(() => import("@/modules/student/StudentOffersPage"), "StudentOffersPage");
+const MyLecturesPage = page(() => import("@/modules/student/MyLecturesPage"), "MyLecturesPage");
+
+/** Signing in always lands on the student home (/user), for staff too: the
+ *  header there links on to the admin panel. */
+function LoginRoute() {
+  const { user } = useAuth();
+  if (user) return <Navigate to="/user" replace />;
+  return <LoginPage />;
+}
+
+/** An admin page behind the permission its sidebar link needs (AdminLayout GROUPS). */
+const gate = (perm: string | string[], el: ReactNode) => <RequirePermission perm={perm}>{el}</RequirePermission>;
+const GRADES_PERMS = ["create:grades", "update:grades", "delete:grades"];
+
+/** /admin itself: the first back-office page this staff member may open. */
+const AdminIndex = lazy(() =>
+  import("@/pages/AdminLayout").then((m) => ({
+    default: function AdminIndex() {
+      return <Navigate to={m.useAdminHome()} replace />;
+    },
+  })),
+);
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <DeviceSync />
+      <Suspense fallback={<Loader />}>
+      <Routes>
+        <Route path="/login" element={<LoginRoute />} />
+        {/* Signed-in visitors are redirected inside the page (it must not race its own post-signup navigation). */}
+        <Route path="/signup" element={<SignupPage />} />
+
+        {/* Public / marketing */}
+        <Route element={<PublicLayout />}>
+          <Route index element={<HomePage />} />
+        </Route>
+
+        {/* Exam: full screen, no student chrome (nothing that leaves the page). */}
+        <Route
+          path="/user/exams/:itemId"
+          element={
+            <Protected>
+              <ExamTakePage />
+            </Protected>
+          }
+        />
+
+        {/* Student area */}
+        <Route
+          path="/user"
+          element={
+            <Protected>
+              <StudentLayout />
+            </Protected>
+          }
+        >
+          <Route index element={<StudentHome />} />
+          <Route path="profile" element={<ProfilePage />} />
+          {/* Old grade-picker links: courses now follow the student's own grade. */}
+          <Route path="grades/:gradeId/courses" element={<Navigate to="/user" replace />} />
+          <Route path="courses/:id" element={<StudentCourseDetailPage />} />
+          <Route path="lectures/:id" element={<StudentLecturePage />} />
+          <Route path="my-lectures" element={<MyLecturesPage />} />
+          <Route path="redeem" element={<RedeemPage />} />
+          <Route path="offers" element={<StudentOffersPage />} />
+          <Route path="redeem/:lectureId" element={<RedeemPage />} />
+          <Route path="quizzesResults" element={<QuizResultsPage />} />
+          <Route path="attempts/:attemptId/review" element={<ExamReviewPage />} />
+          <Route path="stats" element={<StatsPage />} />
+        </Route>
+
+        {/* Admin back-office */}
+        <Route
+          path="/admin"
+          element={
+            <RequireAdmin>
+              <AdminLayout />
+            </RequireAdmin>
+          }
+        >
+          <Route index element={<AdminIndex />} />
+          <Route path="dashboard" element={gate("read:dashboard", <DashboardPage />)} />
+          <Route path="members" element={gate("read:users", <MembersPage />)} />
+          <Route path="signup-form" element={gate("read:signup:fields", <SignupFormPage />)} />
+          <Route path="grades" element={gate(GRADES_PERMS, <GradesPage />)} />
+          <Route path="courses" element={gate("read:courses", <CoursesPage />)} />
+          <Route path="courses/:courseId/lectures" element={gate("read:courses", <CourseLecturesPage />)} />
+          <Route path="courses/:courseId/lectures/:lectureId" element={gate("read:courses", <LectureContentPage />)} />
+          <Route
+            path="courses/:courseId/lectures/:lectureId/items/:itemId/questions"
+            element={gate("read:courses", <QuestionsBuilderPage />)}
+          />
+          <Route path="offers" element={gate("read:offers", <OffersPage />)} />
+          <Route path="vouchers" element={gate("read:vouchers", <VouchersPage />)} />
+          <Route path="comments" element={gate("read:comments", <CommentsPage />)} />
+          <Route path="roles" element={gate(["read:roles", "read:permissions"], <RolesPage />)} />
+          {/* Account assignment is now a tab of the roles page. */}
+          <Route path="permissions" element={<Navigate to="/admin/roles?tab=perms" replace />} />
+        </Route>
+
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+      </Suspense>
+    </BrowserRouter>
+  );
+}

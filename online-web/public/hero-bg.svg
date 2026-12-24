@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <radialGradient id="a" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#d17dfe" stop-opacity=".95"/>
+      <stop offset="1" stop-color="#d17dfe" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="b" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#f2994a" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#f2994a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="c" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#ecb22e" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#ecb22e" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="d" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#e01e5a" stop-opacity=".8"/>
+      <stop offset="1" stop-color="#e01e5a" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="e" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#8a3ea3" stop-opacity="1"/>
+      <stop offset="1" stop-color="#8a3ea3" stop-opacity="0"/>
+    </radialGradient>
+    <!-- Eight-point star lattice (khatam), the classic Arabic geometric tile -->
+    <pattern id="star" width="120" height="120" patternUnits="userSpaceOnUse">
+      <g fill="none" stroke="#fff" stroke-width="1.2" stroke-opacity=".09">
+        <rect x="32" y="32" width="56" height="56"/>
+        <rect x="32" y="32" width="56" height="56" transform="rotate(45 60 60)"/>
+        <path d="M0 0L32 32M120 0L88 32M0 120L32 88M120 120L88 88"/>
+      </g>
+    </pattern>
+  </defs>
+  <rect width="1600" height="900" fill="#1c1522"/>
+  <circle cx="220" cy="140" r="520" fill="url(#e)"/>
+  <circle cx="1380" cy="760" r="560" fill="url(#e)"/>
+  <circle cx="1250" cy="170" r="380" fill="url(#a)"/>
+  <circle cx="330" cy="780" r="360" fill="url(#b)"/>
+  <circle cx="820" cy="470" r="260" fill="url(#d)" opacity=".55"/>
+  <circle cx="1500" cy="520" r="230" fill="url(#c)" opacity=".7"/>
+  <circle cx="90" cy="460" r="200" fill="url(#c)" opacity=".45"/>
+  <rect width="1600" height="900" fill="url(#star)"/>
+  <!-- Large arcs, like the sweep of a calligrapher's stroke -->
+  <g fill="none" stroke="#fff" stroke-linecap="round">
+    <path d="M-80 640C260 420 620 820 980 560S1500 260 1700 380" stroke-width="2" stroke-opacity=".16"/>
+    <path d="M-80 700C300 500 640 880 1000 630S1520 330 1700 450" stroke-width="1" stroke-opacity=".1"/>
+  </g>
+</svg>
