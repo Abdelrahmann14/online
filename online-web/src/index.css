@@ -655,12 +655,12 @@ textarea:focus-visible {
 
 /* The same wave lying down: the bottom edge of the landing hero. */
 .wave-bottom {
-  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='40'%3E%3Cpath d='M0 20C36 40 64 40 100 20C136 0 164 0 200 20V2H0Z'/%3E%3C/svg%3E");
+  --cut: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='40' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cpath d='M0 20C36 40 64 40 100 20C136 0 164 0 200 20V2H0Z'/%3E%3C/svg%3E");
   -webkit-mask: var(--cut) left bottom / 200px 40px repeat-x, linear-gradient(#000, #000) top / 100% calc(100% - 36px) no-repeat;
   mask: var(--cut) left bottom / 200px 40px repeat-x, linear-gradient(#000, #000) top / 100% calc(100% - 36px) no-repeat;
 }
 .wave-bottom::after {
-  --line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='40'%3E%3Cpath d='M-20 8.9L0 20C36 40 64 40 100 20C136 0 164 0 200 20L220 31.1' fill='none' stroke='%23000' stroke-width='8'/%3E%3C/svg%3E");
+  --line: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='40' viewBox='0 0 200 40' preserveAspectRatio='none'%3E%3Cpath d='M-20 8.9L0 20C36 40 64 40 100 20C136 0 164 0 200 20L220 31.1' fill='none' stroke='%23000' stroke-width='8'/%3E%3C/svg%3E");
   content: "";
   position: absolute;
   inset-inline: 0;
@@ -669,6 +669,20 @@ textarea:focus-visible {
   background: var(--color-gold);
   -webkit-mask: var(--line) left top / 200px 40px repeat-x;
   mask: var(--line) left top / 200px 40px repeat-x;
+}
+/* Text above the photo (phones, tablets): the name written on the photo reaches
+   almost to its foot, so the wave is lower and its dip sits under the name. */
+@media (max-width: 1023px) {
+  .wave-bottom {
+    --at: calc(50% + 60px) bottom;
+    -webkit-mask: var(--cut) var(--at) / 240px 28px repeat-x, linear-gradient(#000, #000) top / 100% calc(100% - 25px) no-repeat;
+    mask: var(--cut) var(--at) / 240px 28px repeat-x, linear-gradient(#000, #000) top / 100% calc(100% - 25px) no-repeat;
+  }
+  .wave-bottom::after {
+    height: 28px;
+    -webkit-mask: var(--line) calc(50% + 60px) top / 240px 28px repeat-x;
+    mask: var(--line) calc(50% + 60px) top / 240px 28px repeat-x;
+  }
 }
 
 /* The «shamsa» behind the teacher on login/signup. Each layer is one colour cut
