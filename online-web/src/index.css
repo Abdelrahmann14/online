@@ -735,9 +735,9 @@ textarea:focus-visible {
   aspect-ratio: 1732 / 740;
   background: var(--color-brand);
   opacity: 0.2;
-  /* Fades out upwards: the drawing is cut straight at its top, and text sits there.
+  /* Fades out upwards and at its left end, where the drawing is cut straight.
      Pushed a little past the right edge, where the drawing has a border line. */
-  --fade: linear-gradient(to top, #000 45%, transparent 96%);
+  --fade: linear-gradient(to top, #000 45%, transparent 96%), linear-gradient(to left, #000 80%, transparent 99%);
   -webkit-mask: url("/calligraphy.webp") right -8px bottom / 100% 100% no-repeat, var(--fade);
   mask: url("/calligraphy.webp") right -8px bottom / 100% 100% no-repeat, var(--fade);
   -webkit-mask-composite: source-in;
