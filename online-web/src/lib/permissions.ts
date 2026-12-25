@@ -21,6 +21,7 @@ const RESOURCES: [string, string][] = [
   ["roles:permissions", "صلاحيات الأدوار"],
   ["permissions", "الصلاحيات"],
   ["signup:fields", "نموذج التسجيل"],
+  ["team", "فريق العمل"],
   ["comments", "أسئلة الطلاب على الفيديوهات"],
 ];
 const RESOURCE_LABEL = new Map(RESOURCES);
@@ -56,6 +57,9 @@ const FULL: Record<string, string> = {
   "revoke:enrollments": "إلغاء اشتراكات الطلاب",
   "void:vouchers": "إبطال الأكواد",
   "reorder:lecture:items": "ترتيب الفيديوهات والاختبارات",
+  "create:team": "إضافة أشخاص لفريق العمل",
+  "update:team": "تعديل بيانات فريق العمل وترتيبه",
+  "delete:team": "حذف أشخاص من فريق العمل",
   "read:comments": "عرض أسئلة الطلاب على الفيديوهات",
   "reply:comments": "الرد على أسئلة الطلاب",
 };

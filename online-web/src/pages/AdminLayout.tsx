@@ -16,6 +16,7 @@ import {
   Tag,
   Ticket,
   Users,
+  UsersRound,
   X,
 } from "@/components/icons";
 import { Avatar, useAvatarUrl } from "@/components/Avatar";
@@ -53,6 +54,12 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
       { to: "/admin/courses", label: "الكورسات", icon: BookOpen, perm: "read:courses" },
       { to: "/admin/offers", label: "العروض", icon: Tag, perm: "read:offers" },
       { to: "/admin/vouchers", label: "الأكواد", icon: Ticket, perm: "read:vouchers" },
+      {
+        to: "/admin/team",
+        label: "فريق العمل",
+        icon: UsersRound,
+        perm: ["create:team", "update:team", "delete:team"],
+      },
     ],
   },
   {

@@ -19,6 +19,7 @@ import type {
   VoucherAudit,
   SignupFieldAdmin,
   GradeAdmin,
+  TeamMemberAdmin,
 } from "./types";
 import type { Answers, FieldType } from "@/modules/auth/dynamicFields";
 
@@ -285,3 +286,14 @@ export const createGrade = (body: GradeBody) => api.post<Grade>("/grades", body)
 export const updateGrade = (id: string, body: GradeBody) => api.put<Grade>(`/grades/${id}`, body);
 export const deleteGrade = (id: string) => api.del<void>(`/grades/${id}`);
 export const reorderGrades = (ids: string[]) => api.put<GradeAdmin[]>("/grades/order", { ids });
+
+/* ── Team (landing page) ── */
+
+export type TeamBody = { name: string; job: string | null; bio: string; active: boolean };
+
+export const listTeam = () => api.get<TeamMemberAdmin[]>("/team");
+export const createTeamMember = (body: TeamBody) => api.post<TeamMemberAdmin>("/team", body);
+export const updateTeamMember = (id: string, body: TeamBody) => api.put<TeamMemberAdmin>(`/team/${id}`, body);
+export const deleteTeamMember = (id: string) => api.del<void>(`/team/${id}`);
+export const reorderTeam = (ids: string[]) => api.put<TeamMemberAdmin[]>("/team/order", { ids });
+export const uploadTeamPhoto = (id: string, file: Blob) => api.upload<{ photo_version: number }>(`/team/${id}/photo`, file);

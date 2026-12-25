@@ -26,6 +26,7 @@ const QuestionsBuilderPage = page(() => import("@/modules/admin/QuestionsBuilder
 const OffersPage = page(() => import("@/modules/admin/OffersPage"), "OffersPage");
 const VouchersPage = page(() => import("@/modules/admin/VouchersPage"), "VouchersPage");
 const SignupFormPage = page(() => import("@/modules/admin/SignupFormPage"), "SignupFormPage");
+const TeamPage = page(() => import("@/modules/admin/TeamPage"), "TeamPage");
 const GradesPage = page(() => import("@/modules/admin/GradesPage"), "GradesPage");
 const CommentsPage = page(() => import("@/modules/admin/CommentsPage"), "CommentsPage");
 const StudentHome = page(() => import("@/modules/student/StudentHome"), "StudentHome");
@@ -53,6 +54,7 @@ function LoginRoute() {
 /** An admin page behind the permission its sidebar link needs (AdminLayout GROUPS). */
 const gate = (perm: string | string[], el: ReactNode) => <RequirePermission perm={perm}>{el}</RequirePermission>;
 const GRADES_PERMS = ["create:grades", "update:grades", "delete:grades"];
+const TEAM_PERMS = ["create:team", "update:team", "delete:team"];
 
 /** /admin itself: the first back-office page this staff member may open. */
 const AdminIndex = lazy(() =>
@@ -126,6 +128,7 @@ export default function App() {
           <Route path="members" element={gate("read:users", <MembersPage />)} />
           <Route path="signup-form" element={gate("read:signup:fields", <SignupFormPage />)} />
           <Route path="grades" element={gate(GRADES_PERMS, <GradesPage />)} />
+          <Route path="team" element={gate(TEAM_PERMS, <TeamPage />)} />
           <Route path="courses" element={gate("read:courses", <CoursesPage />)} />
           <Route path="courses/:courseId/lectures" element={gate("read:courses", <CourseLecturesPage />)} />
           <Route path="courses/:courseId/lectures/:lectureId" element={gate("read:courses", <LectureContentPage />)} />

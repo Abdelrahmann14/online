@@ -229,3 +229,16 @@ export type SignupFieldAdmin = FormField & {
 
 /** One signup field on a member profile: definition + raw answer + readable text. */
 export type ExtraField = { field: FormField; value: AnswerValue | null; display: string | null };
+
+/* ── Team ── */
+
+/** Someone on the teacher's team. `photo_version` null = no photo yet, so the
+ *  landing page leaves them out. */
+export type TeamMemberAdmin = {
+  id: string;
+  name: string;
+  job: string | null;
+  bio: string;
+  active: boolean;
+  photo_version: number | null;
+};

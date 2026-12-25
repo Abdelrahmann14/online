@@ -4,6 +4,7 @@ import { Inside } from "./landing/Inside";
 import { Latest } from "./landing/Latest";
 import { Stages } from "./landing/Stages";
 import { Teacher } from "./landing/Teacher";
+import { Team } from "./landing/Team";
 import { appear, draw, gsap, MOTION_OK, penTimeline, ScrollTrigger, useGSAP, write } from "./motion";
 
 /* Every statement on this page maps to a real capability of the platform:
@@ -80,6 +81,7 @@ export function HomePage() {
       <Latest />
       <Inside />
       <Teacher />
+      <Team />
       {/* Faint calligraphy rising to the right, standing on the footer. */}
       <div aria-hidden className="calligraphy pointer-events-none absolute bottom-0 right-0 -z-10" />
     </div>

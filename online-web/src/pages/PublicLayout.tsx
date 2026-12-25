@@ -5,6 +5,7 @@ import { BrandMark } from "@/components/Brand";
 import { Footer } from "@/modules/public/landing/Footer";
 import { usePublicOverview } from "@/modules/public/landing/overview";
 import { WRAP } from "@/modules/public/landing/shared";
+import { useTeam } from "@/modules/public/landing/teamApi";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LogIn } from "@/components/icons";
 
@@ -12,6 +13,7 @@ const LINKS = [
   { href: "#stages", label: "الصفوف" },
   { href: "#latest", label: "آخر المحاضرات" },
   { href: "#inside", label: "داخل المنصة" },
+  { href: "#team", label: "فريق العمل" },
 ];
 
 /** Section links glide there; the address keeps the hash like a normal link. */
@@ -31,6 +33,7 @@ export function PublicLayout() {
   // «آخر المحاضرات» is left out of the page when there is nothing to show.
   const overview = usePublicOverview();
   const hasLatest = overview.isPending || !!overview.data?.grades.some((g) => g.latest.length > 0);
+  const hasTeam = !!useTeam().data?.length;
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -50,7 +53,7 @@ export function PublicLayout() {
         <div className={`${WRAP} flex h-[64px] items-center justify-between gap-8 px-16 sm:gap-16 sm:px-24`}>
           <BrandMark to="/" />
           <nav className="hidden items-center md:flex lg:gap-4" aria-label="أقسام الصفحة">
-            {LINKS.filter((l) => hasLatest || l.href !== "#latest").map((l) => (
+            {LINKS.filter((l) => (hasLatest || l.href !== "#latest") && (hasTeam || l.href !== "#team")).map((l) => (
               <a
                 key={l.href}
                 href={l.href}

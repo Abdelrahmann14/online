@@ -7,6 +7,7 @@ export {
   Moon,
   LayoutDashboard,
   Users,
+  UsersRound,
   BookOpen,
   GraduationCap,
   Ticket,
