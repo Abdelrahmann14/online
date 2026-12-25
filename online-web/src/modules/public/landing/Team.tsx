@@ -58,7 +58,7 @@ function Arcade({ people }: { people: TeamMember[] }) {
       el.style.zIndex = String(100 - Math.round(far * 10));
       // RTL: the next person stands on the left.
       el.style.transform = `translateX(${-x * open * 100}%) scale(${1 - 0.15 * Math.min(far, 4)})`;
-      el.style.setProperty("--veil", String(Math.min(0.72, far * 0.5)));
+      el.style.setProperty("--veil", String(Math.min(0.6, far * 0.32)));
       el.style.setProperty("--line", String(1.02 * Math.min(1, far * 1.6)));
     });
     const now = ((Math.round(pos) % n) + n) % n;
@@ -209,14 +209,12 @@ function Arcade({ people }: { people: TeamMember[] }) {
   };
 
   return (
-    <section id="team" ref={root} aria-label="فريق العمل" className="mt-[7rem] scroll-mt-[56px]">
-      {/* The band's top edge: the wave of its bottom edge, turned over. */}
-      <div aria-hidden className="wave-bottom relative -mb-px h-[56px] -scale-y-100 bg-ink" />
-      <div className="wave-bottom landing-dusk relative isolate overflow-hidden text-on-ink">
-        <h2 className="px-16 pt-24 text-center text-subheading font-extrabold text-white sm:text-heading">
+    <section id="team" ref={root} aria-label="فريق العمل" className="scroll-mt-[-24px] pt-[7rem]">
+      <div className="relative isolate overflow-hidden">
+        <h2 className="px-16 text-center text-subheading font-extrabold text-strong sm:text-heading">
           <Words text="الفريق اللي" />{" "}
           <PenMark kind="underline">
-            <Words text="معاك" />
+            <Words text="معاك" className="text-brand" />
           </PenMark>
         </h2>
 
@@ -232,6 +230,8 @@ function Arcade({ people }: { people: TeamMember[] }) {
             n > 1 ? "cursor-grab active:cursor-grabbing" : ""
           } ${n === 2 ? "max-sm:[--arch:42vw]" : ""}`}
         >
+          {/* One straight line they all stand on, fading out at both ends. */}
+          <span className="pointer-events-none absolute bottom-0 left-1/2 z-[200] h-[2px] w-[min(100%,90rem)] -translate-x-1/2 bg-[linear-gradient(to_right,transparent,var(--color-gold)_20%,var(--color-gold)_80%,transparent)]" />
           {people.map((m, i) => (
             <div
               key={m.id}
@@ -255,7 +255,7 @@ function Arcade({ people }: { people: TeamMember[] }) {
                   style={{ strokeDashoffset: "var(--line)" }}
                 />
               </svg>
-              <div className="relative overflow-hidden bg-ink" style={{ borderRadius: TEAM_ARCH }}>
+              <div className="relative overflow-hidden bg-canvas" style={{ borderRadius: TEAM_ARCH }}>
                 <img
                   src={teamPhotoUrl(m.id, m.photo_version)!}
                   alt=""
@@ -266,8 +266,8 @@ function Arcade({ people }: { people: TeamMember[] }) {
                   draggable={false}
                   className="block aspect-[4/5] w-full object-cover"
                 />
-                {/* Those further back stand in the dusk. */}
-                <span className="absolute inset-0 bg-ink" style={{ opacity: "var(--veil)" }} />
+                {/* Those further back fade into the page. */}
+                <span className="absolute inset-0 bg-canvas" style={{ opacity: "var(--veil)" }} />
               </div>
             </div>
           ))}
