@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { ChevronLeft, ChevronRight } from "@/components/icons";
-import { appear, draw, gsap, MOTION_OK, PEN, PenMark, penTimeline, ScrollTrigger, useGSAP, Words, write } from "../motion";
+import { appear, draw, gsap, MOTION_OK, PEN, PenMark, penTimeline, useGSAP, Words, write } from "../motion";
 import { WRAP } from "./shared";
 import { TEAM_ARCH, teamPhotoUrl, useTeam, type TeamMember } from "./teamApi";
 
@@ -92,20 +92,37 @@ function Arcade({ people }: { people: TeamMember[] }) {
         draw(tl, heading!.querySelectorAll("[data-pen]"), ">-0.1");
 
         // The row opens as the visitor scrolls to it, and is fully open by the
-        // time all of it is on the screen.
-        gsap.fromTo(
-          row.current,
-          { open: 0 },
-          {
-            open: 1,
-            ease: "power1.out",
+        // time all of it is on the screen. Measured on every scroll, never kept:
+        // the page above gets longer or shorter as it loads.
+        const el = stage.current!;
+        let last = -1;
+        const follow = () => {
+          const { top, height } = el.getBoundingClientRect();
+          const from = window.innerHeight * 0.95;
+          const to = Math.min(window.innerHeight - height, from - 80);
+          const at = gsap.utils.clamp(0, 1, (from - top) / (from - to));
+          if (at === last) return;
+          last = at;
+          gsap.to(row.current, {
+            open: 1 - (1 - at) ** 2,
+            duration: 0.3,
+            ease: "power2.out",
+            overwrite: "auto",
             onUpdate: paint,
-            overwrite: false,
-            scrollTrigger: { trigger: stage.current, start: "top 95%", end: "bottom 100%", scrub: 0.3 },
-          },
-        );
-        ScrollTrigger.refresh();
+          });
+        };
+        row.current.open = 0;
+        paint();
+        follow();
+        const ro = new ResizeObserver(follow);
+        ro.observe(document.body);
+        window.addEventListener("scroll", follow, { passive: true });
+        window.addEventListener("resize", follow);
         return () => {
+          ro.disconnect();
+          window.removeEventListener("scroll", follow);
+          window.removeEventListener("resize", follow);
+          gsap.killTweensOf(row.current, "open");
           row.current.open = 1;
           paint();
         };

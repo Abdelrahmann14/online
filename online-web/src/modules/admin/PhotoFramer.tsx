@@ -7,9 +7,17 @@ const HEIGHT = 900;
 const SHAPE = WIDTH / HEIGHT;
 const MAX_ZOOM = 3;
 
+/** What stands behind a person cut out of their background, top to bottom. */
+const BACKDROPS = {
+  gold: { label: "ذهبي", from: "#f0c14e", to: "#d18a1f" },
+  purple: { label: "بنفسجي", from: "#cfa6e6", to: "#8a3ea3" },
+};
+type Backdrop = keyof typeof BACKDROPS;
+
 /** A picked picture and the part of it that shows in the arch. `x`, `y`: the
- *  middle of that part, in pixels of the picture. */
-export type Framed = { file: Blob; w: number; h: number; zoom: number; x: number; y: number };
+ *  middle of that part, in pixels of the picture. `backdrop` is set only for a
+ *  picture without a background. */
+export type Framed = { file: Blob; w: number; h: number; zoom: number; x: number; y: number; backdrop: Backdrop | null };
 
 /** The largest 4:5 part of the picture, over the zoom. */
 function part(f: Framed) {
@@ -23,12 +31,27 @@ function keepInside(f: Framed): Framed {
   return { ...f, x: clamp(f.x, w / 2, f.w), y: clamp(f.y, h / 2, f.h) };
 }
 
+const css = (b: Backdrop) => `linear-gradient(${BACKDROPS[b].from}, ${BACKDROPS[b].to})`;
+
 export async function framePicture(file: Blob): Promise<Framed> {
   const bitmap = await createImageBitmap(file);
   const { width: w, height: h } = bitmap;
+  const cutOut = seeThrough(bitmap);
   bitmap.close();
-  // Faces are usually above the middle of a picture.
-  return keepInside({ file, w, h, zoom: 1, x: w / 2, y: h * 0.4 });
+  // Faces are usually above the middle of a picture; a cut-out person starts at the head.
+  return keepInside({ file, w, h, zoom: 1, x: w / 2, y: cutOut ? 0 : h * 0.4, backdrop: cutOut ? "gold" : null });
+}
+
+/** True for a picture without a background: a good part of it is empty. */
+function seeThrough(bitmap: ImageBitmap): boolean {
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 64;
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(bitmap, 0, 0, 64, 64);
+  const { data } = ctx.getImageData(0, 0, 64, 64);
+  let empty = 0;
+  for (let i = 3; i < data.length; i += 4) if (data[i] < 128) empty++;
+  return empty > 64 * 64 * 0.05;
 }
 
 export async function framedJpeg(f: Framed): Promise<Blob> {
@@ -38,7 +61,11 @@ export async function framedJpeg(f: Framed): Promise<Blob> {
   canvas.width = WIDTH;
   canvas.height = HEIGHT;
   const ctx = canvas.getContext("2d")!;
-  ctx.fillStyle = "#ffffff"; // transparent PNGs get a white backdrop
+  const { from, to } = f.backdrop ? BACKDROPS[f.backdrop] : { from: "#ffffff", to: "#ffffff" };
+  const paint = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+  paint.addColorStop(0, from);
+  paint.addColorStop(1, to);
+  ctx.fillStyle = paint;
   ctx.fillRect(0, 0, WIDTH, HEIGHT);
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(bitmap, f.x - w / 2, f.y - h / 2, w, h, 0, 0, WIDTH, HEIGHT);
@@ -91,7 +118,7 @@ export function PhotoFramer({ value: f, onChange }: { value: Framed; onChange: (
         onPointerCancel={onUp}
         onKeyDown={onKeyDown}
         className="relative aspect-[4/5] w-full cursor-grab touch-none select-none overflow-hidden bg-fog focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 active:cursor-grabbing"
-        style={{ borderRadius: TEAM_ARCH }}
+        style={{ borderRadius: TEAM_ARCH, background: f.backdrop ? css(f.backdrop) : undefined }}
       >
         <img
           src={url}
@@ -117,6 +144,26 @@ export function PhotoFramer({ value: f, onChange }: { value: Framed; onChange: (
           className="min-w-0 flex-1 cursor-pointer accent-aubergine"
         />
       </label>
+      {f.backdrop && (
+        <div role="radiogroup" aria-label="لون الخلفية" className="flex items-center gap-10 text-caption font-semibold text-charcoal">
+          لون الخلفية
+          {(Object.keys(BACKDROPS) as Backdrop[]).map((b) => (
+            <button
+              key={b}
+              type="button"
+              role="radio"
+              aria-checked={f.backdrop === b}
+              aria-label={BACKDROPS[b].label}
+              title={BACKDROPS[b].label}
+              onClick={() => onChange({ ...f, backdrop: b })}
+              className={`size-[28px] rounded-pills ring-2 ring-offset-2 ring-offset-pure-white focus-visible:outline-none focus-visible:ring-aubergine ${
+                f.backdrop === b ? "ring-strong" : "ring-transparent hover:ring-fog"
+              }`}
+              style={{ background: css(b) }}
+            />
+          ))}
+        </div>
+      )}
     </div>
   );
 }
