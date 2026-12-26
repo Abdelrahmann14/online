@@ -82,6 +82,7 @@ public class SignupRequestController {
     }
 
     private Settings view(Rules r) {
-        return new Settings(r.verify_whatsapp(), r.review_requests(), whatsapp.status().connected(), service.waiting());
+        WhatsAppClient.Status number = whatsapp.status();
+        return new Settings(r.verify_whatsapp(), r.review_requests(), number.checking(), number.resting_until(), service.waiting());
     }
 }

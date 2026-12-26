@@ -9,8 +9,8 @@
     },
     {
       "name": "whatsapp",
-      "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "online-whatsapp", "start"],
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", ".claude\\run-whatsapp.cmd"],
       "port": 8011
     },
     {

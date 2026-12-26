@@ -5,6 +5,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { AlertCircle } from "@/components/icons";
 import { Card, ErrorState, Skeleton, Switch } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
+import { formatDateTime } from "@/lib/format";
 import { getSignupSettings, setSignupSettings, type SignupRules as Rules, type SignupSettings } from "./requestsApi";
 
 const KEY = ["signup-settings"];
@@ -54,8 +55,14 @@ export function SignupRules() {
         <div role="alert" className="flex items-start gap-10 rounded-buttons bg-danger-soft px-12 py-10 text-body-sm text-danger-fg">
           <AlertCircle className="mt-[3px] size-[18px] shrink-0" aria-hidden />
           <p>
-            <b>التسجيل متوقف الآن.</b> تأكيد الأرقام مفعّل ورقم الواتساب غير متصل، فلا يستطيع أي طالب إنشاء حساب. {linkHint} أو أوقف
-            تأكيد الأرقام.
+            <b>التسجيل متوقف الآن.</b>{" "}
+            {s.resting_until ? (
+              <>
+                طلب واتساب إيقاف فحص الأرقام حتى {formatDateTime(s.resting_until)}. لتستمر التسجيلات الآن، أوقف تأكيد الأرقام.
+              </>
+            ) : (
+              <>تأكيد الأرقام مفعّل ورقم الواتساب غير متصل، فلا يستطيع أي طالب إنشاء حساب. {linkHint} أو أوقف تأكيد الأرقام.</>
+            )}
           </p>
         </div>
       )}

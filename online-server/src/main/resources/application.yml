@@ -141,7 +141,7 @@ app:
     subject: ${PUSH_SUBJECT:}
 
   whatsapp:
-    # The local service holding the linked number (online-whatsapp). The same key
+    # The bridge holding the linked number (online-whatsapp). The same key
     # is set on both sides; blank = no WhatsApp (messages wait, numbers can't be checked).
     url: ${WHATSAPP_URL:http://127.0.0.1:8011}
     key: ${WHATSAPP_KEY:}

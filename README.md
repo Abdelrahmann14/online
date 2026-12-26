@@ -9,7 +9,7 @@ system, text rules, and open-question decisions.
 
 ```
 online-server/   Spring Boot 3.4 / Java 21 (auth, RBAC, Flyway schema, health)
-online-whatsapp/ Node service holding the linked WhatsApp number (codes, messages)
+online-whatsapp/ Go bridge holding the linked WhatsApp number (checks, codes, messages)
 online-web/      React 19 + Vite + TS + Tailwind 4 (workspaces; design-tokens pkg)
 docs/            DESIGN_SYSTEM.md, TEXT_RULES.md, DECISIONS.md
 ```
@@ -34,17 +34,24 @@ Login: `POST /api/auth/login {email,password}` → `{ token, user }`.
 ## WhatsApp
 
 ```bash
-cd online-whatsapp
-npm install
-npm start                 # http://127.0.0.1:8011, for online-server only
+cd online-whatsapp        # Go 1.26+
+go run ./cmd/bridge       # http://127.0.0.1:8011, for online-server only
 ```
 
-It needs `WHATSAPP_KEY` (16+ random characters) in `online-server/.env`; the API
-reads the same line. Link the number from the dashboard: «الواتساب», then scan the
-code from the phone's linked devices. The session is kept in
-`~/.online-whatsapp`, outside the project: whoever has it can use the number.
-Staff switch the number check and the review of new accounts on and off from
-«طلبات التسجيل». To try everything with no number, run `test/fake-server.js`.
+The bridge holds the one linked number: it says whether a number is on WhatsApp and
+sends the codes and approval messages (whatsmeow). Its rules keep the number in good
+standing: one question at a time, 1.5 to 3.5 seconds apart, 100 numbers an hour, known
+numbers never asked again, and a 12-hour rest when WhatsApp says to slow down.
+
+It must run on the owner's computer, on their home internet. If the platform moves to a
+server, the bridge stays here and the server reaches it through a tunnel the computer opens.
+
+It needs `WHATSAPP_KEY` (16+ random characters) in `online-server/.env`; the API reads
+the same line. Link the number from the dashboard: «الواتساب», then scan the code from the
+phone's linked devices. Everything it keeps is in `~/.online-whatsapp`, outside the
+project: whoever has it can use the number. Staff switch the number check and the review
+of new accounts on and off from «طلبات التسجيل». Tests: `go test ./...`. To try the whole
+platform with no number, run `go run ./cmd/fake`.
 
 ## Frontend
 

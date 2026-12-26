@@ -3,7 +3,7 @@ package com.online.whatsapp;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
 /**
- * The local WhatsApp service (online-whatsapp), which holds the linked number.
+ * The WhatsApp bridge on this machine (online-whatsapp), which holds the linked number.
  * A blank key = no WhatsApp: numbers can't be checked and messages wait.
  *
  * @param siteName how messages sign off, so a student knows who is writing

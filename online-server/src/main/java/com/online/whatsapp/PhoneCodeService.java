@@ -84,11 +84,14 @@ public class PhoneCodeService {
         try {
             found = whatsapp.check(new LinkedHashSet<>(numbers.values()));
         } catch (WhatsAppException e) {
-            throw unavailable("تعذّر التأكد من رقمك على واتساب الآن. حاول بعد قليل");
+            throw unavailable(e.reason() == Reason.BUSY
+                    ? "عدد المسجّلين الآن كبير. حاول مرة أخرى بعد قليل"
+                    : "تعذّر التأكد من رقمك على واتساب الآن. حاول بعد قليل");
         }
         Map<String, String> errors = new LinkedHashMap<>();
         numbers.forEach((field, n) -> {
-            if (!found.get(n)) errors.put(field, "هذا الرقم غير مسجّل على واتساب. اكتب رقمًا عليه واتساب");
+            // No word about a number is not a "no": the student's own still has to answer the code.
+            if (Boolean.FALSE.equals(found.get(n))) errors.put(field, "هذا الرقم غير مسجّل على واتساب. اكتب رقمًا عليه واتساب");
         });
         if (!errors.isEmpty()) throw new FieldValidationException(HttpStatus.UNPROCESSABLE_ENTITY, errors);
     }

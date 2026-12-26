@@ -14,10 +14,8 @@ const PROBLEMS: Record<NonNullable<WhatsAppStatus["problem"]>, string> = {
   qr_expired: "انتهت مدة رمز الربط قبل مسحه. اطلب رمزًا جديدًا.",
   logged_out: "تم فصل الرقم من الهاتف (الأجهزة المرتبطة). اربطه من جديد.",
   replaced: "يستخدم برنامج آخر الربط نفسه. أوقفه ثم أعد الاتصال.",
-  locked: "أوقف واتساب هذا الرقم مؤقتًا. افتح واتساب على الهاتف لمعرفة المطلوب.",
+  locked: "أوقف واتساب هذا الرقم. افتح واتساب على الهاتف لمعرفة المطلوب، ثم اربطه من جديد أو اربط رقمًا آخر.",
   banned: "حظر واتساب هذا الرقم. افتح واتساب على الهاتف لمعرفة التفاصيل، أو اربط رقمًا آخر.",
-  outdated: "تحتاج خدمة الواتساب إلى تحديث لتعمل مع إصدار واتساب الحالي.",
-  passkey: "يطلب واتساب تأكيد الربط بمفتاح مرور لا تدعمه المنصة. جرّب رقمًا آخر.",
   failed: "تعذّر الاتصال بواتساب. تأكد من الإنترنت على الخادم وحاول مرة أخرى.",
 };
 
@@ -67,7 +65,7 @@ export function WhatsAppPage() {
         <Loader />
       ) : q.isError || !s ? (
         <ErrorState message="تعذّر تحميل حالة الواتساب" error={q.error} onRetry={() => q.refetch()} />
-      ) : s.state === "connected" || (s.state === "reconnecting" && s.phone) ? (
+      ) : ["connected", "reconnecting", "resting"].includes(s.state) ? (
         <Card className="flex flex-col gap-20 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-16">
             <span className="flex size-[48px] shrink-0 items-center justify-center rounded-pills bg-success-soft text-success-fg">
@@ -78,7 +76,11 @@ export function WhatsAppPage() {
                 <span dir="ltr" className="font-numeric text-body font-bold text-strong">
                   {s.phone}
                 </span>
-                {s.state === "connected" ? <Badge tone="success">متصل</Badge> : <Badge tone="warning">يعيد الاتصال</Badge>}
+                {s.state === "connected" ? (
+                  <Badge tone="success">متصل</Badge>
+                ) : (
+                  <Badge tone="warning">{s.state === "resting" ? "متوقف مؤقتًا" : "يعيد الاتصال"}</Badge>
+                )}
               </p>
               <p className="text-body-sm text-mid-gray">
                 {[s.name, s.since && s.state === "connected" ? `متصل منذ ${formatDateTime(s.since)}` : null]
@@ -86,6 +88,15 @@ export function WhatsAppPage() {
                   .join(" · ")}
               </p>
               {s.problem && <Problem text={PROBLEMS[s.problem]} />}
+              {s.resting_until && (
+                <Problem
+                  text={`طلب واتساب ${s.state === "resting" ? "إيقاف الرقم" : "إيقاف فحص الأرقام الجديدة"} حتى ${formatDateTime(s.resting_until)}، وسيعود بعدها تلقائيًا.`}
+                />
+              )}
+              <p className="text-body-sm text-mid-gray">
+                أرقام تم فحصها في آخر ساعة: <span className="font-numeric font-bold text-strong">{s.used_hour}</span> من{" "}
+                <span className="font-numeric">{s.cap_hour}</span>
+              </p>
               <p className="max-w-[36rem] text-body-sm text-charcoal">
                 تُرسل من هذا الرقم أكواد تأكيد الأرقام ورسائل الموافقة على الطلبات. لا تقرأ المنصة الرسائل الواردة إليه.
               </p>
@@ -114,7 +125,7 @@ export function WhatsAppPage() {
             ) : (
               s.problem && <Problem text={PROBLEMS[s.problem]} />
             )}
-            <p className="text-caption text-mid-gray">استخدم رقمًا مخصّصًا للمنصة، وأبقِ هاتفه متصلًا بالإنترنت من وقت لآخر.</p>
+            <p className="text-caption text-mid-gray">استخدم رقمًا مخصّصًا للمنصة وغير مرتبط ببرنامج آخر، وأبقِ هاتفه متصلًا بالإنترنت من وقت لآخر.</p>
           </div>
 
           {/* White only under the code: a phone's camera needs that contrast in dark mode too. */}
@@ -125,14 +136,14 @@ export function WhatsAppPage() {
           >
             {s.state === "qr" && s.qr ? (
               <img src={s.qr} alt="رمز ربط الواتساب" className="size-full" />
-            ) : s.state === "starting" || s.state === "reconnecting" || link.isPending ? (
+            ) : s.state === "starting" || link.isPending ? (
               <span role="status" className="flex flex-col items-center gap-10 text-caption text-mid-gray">
                 <RefreshCw className="size-[24px] animate-spin" aria-hidden />
-                {s.state === "reconnecting" ? "جارٍ الاتصال" : "جارٍ تجهيز الرمز"}
+                جارٍ تجهيز الرمز
               </span>
             ) : (
               <Button onClick={() => link.mutate()} disabled={s.state === "down"}>
-                {s.problem === "replaced" || s.problem === "locked" ? "إعادة الاتصال" : "إظهار رمز الربط"}
+                إظهار رمز الربط
               </Button>
             )}
           </div>

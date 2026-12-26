@@ -102,20 +102,19 @@ public class WhatsAppOutbox {
             client.send((String) m.get("phone"), (String) m.get("body"));
             jdbc.update("update whatsapp_message set status = 'sent', sent_at = now(), error = null where id = :id", id);
         } catch (WhatsAppException e) {
-            switch (e.reason()) {
-                case NOT_CONNECTED -> {
-                    // Not this message's fault: it keeps its turn and its tries.
-                    jdbc.update("""
-                            update whatsapp_message set attempts = attempts - 1, next_try_at = now(), error = 'not_connected'
-                             where id = :id""", id);
-                    return false;
-                }
-                case NOT_ON_WHATSAPP -> fail(id, "not_on_whatsapp");
-                default -> {
-                    String error = e.reason().name().toLowerCase();
-                    if (((Number) m.get("attempts")).intValue() >= MAX_ATTEMPTS) fail(id, error);
-                    else jdbc.update("update whatsapp_message set error = :e where id = :id", id.addValue("e", error));
-                }
+            String error = e.reason().name().toLowerCase();
+            if (e.reason().passes()) {
+                // Not this message's fault: it keeps its turn and its tries.
+                jdbc.update("""
+                        update whatsapp_message set attempts = attempts - 1, next_try_at = now(), error = :e
+                         where id = :id""", id.addValue("e", error));
+                return false;
+            }
+            if (e.reason() == WhatsAppException.Reason.NOT_ON_WHATSAPP
+                    || ((Number) m.get("attempts")).intValue() >= MAX_ATTEMPTS) {
+                fail(id, error);
+            } else {
+                jdbc.update("update whatsapp_message set error = :e where id = :id", id.addValue("e", error));
             }
         }
         return true;

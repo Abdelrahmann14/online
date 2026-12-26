@@ -28,7 +28,7 @@ public final class SignupRequestDtos {
             String reason,
             /* The approval message: queued | sent | failed; null = none. */
             String message_status,
-            /* not_connected | not_on_whatsapp | refused | failed; null = fine. */
+            /* not_connected | resting | busy | not_on_whatsapp | refused | failed; null = fine. */
             String message_error
     ) {}
 
@@ -38,6 +38,11 @@ public final class SignupRequestDtos {
 
     public record Reject(@Size(max = 300, message = "السبب طويل جدًا (300 حرف كحد أقصى)") String reason) {}
 
-    /** {@code waiting}: requests nobody decided on yet. */
-    public record Settings(boolean verify_whatsapp, boolean review_requests, boolean whatsapp_connected, long waiting) {}
+    /**
+     * @param whatsapp_connected numbers can be checked now
+     * @param resting_until      WhatsApp asked the number to rest until then; null = no
+     * @param waiting            requests nobody decided on yet
+     */
+    public record Settings(boolean verify_whatsapp, boolean review_requests, boolean whatsapp_connected,
+                           String resting_until, long waiting) {}
 }

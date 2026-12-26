@@ -34,7 +34,7 @@ public class SignupSettings {
     }
 
     public Rules set(Rules next) {
-        if (next.verify_whatsapp() && !get().verify_whatsapp() && !whatsapp.status().connected()) {
+        if (next.verify_whatsapp() && !get().verify_whatsapp() && !whatsapp.status().checking()) {
             throw new BusinessRuleException("اربط رقم واتساب المنصة أولًا، ثم فعّل تأكيد الأرقام");
         }
         jdbc.update("""

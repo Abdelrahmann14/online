@@ -298,7 +298,7 @@ function MessageState({ request: r }: { request: SignupRequestRow }) {
   if (r.message_status === "queued") {
     return (
       <Badge tone="warning">
-        {r.message_error === "not_connected" ? "الرسالة تنتظر ربط الواتساب" : "الرسالة في انتظار الإرسال"}
+        {r.message_error === "not_connected" ? "الرسالة تنتظر اتصال الواتساب" : "الرسالة في انتظار الإرسال"}
       </Badge>
     );
   }

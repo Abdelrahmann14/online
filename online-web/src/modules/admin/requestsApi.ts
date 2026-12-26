@@ -20,11 +20,17 @@ export type SignupRequestRow = {
   reason: string | null;
   /** The approval message on WhatsApp; null = none. */
   message_status: "queued" | "sent" | "failed" | null;
-  message_error: "not_connected" | "not_on_whatsapp" | "refused" | "failed" | null;
+  message_error: "not_connected" | "resting" | "busy" | "not_on_whatsapp" | "refused" | "failed" | null;
 };
 
 export type SignupRules = { verify_whatsapp: boolean; review_requests: boolean };
-export type SignupSettings = SignupRules & { whatsapp_connected: boolean; waiting: number };
+export type SignupSettings = SignupRules & {
+  /** Numbers can be checked now. */
+  whatsapp_connected: boolean;
+  /** WhatsApp asked the number to rest until then. */
+  resting_until: string | null;
+  waiting: number;
+};
 
 export const listRequests = (status: RequestStatus, q: string, page: number, size: number) =>
   api.get<Page<SignupRequestRow>>(
@@ -40,23 +46,19 @@ export const setSignupSettings = (rules: SignupRules) => api.put<SignupSettings>
 /* ── The platform's WhatsApp number ── */
 
 export type WhatsAppStatus = {
-  /** "down" = the WhatsApp service itself does not answer. */
-  state: "off" | "starting" | "qr" | "connected" | "reconnecting" | "down";
-  problem:
-    | "qr_expired"
-    | "logged_out"
-    | "replaced"
-    | "locked"
-    | "banned"
-    | "outdated"
-    | "passkey"
-    | "failed"
-    | null;
+  /** "resting" = WhatsApp restricted the number for a while; "down" = the bridge itself does not answer. */
+  state: "off" | "starting" | "qr" | "connected" | "reconnecting" | "resting" | "down";
+  problem: "qr_expired" | "logged_out" | "replaced" | "locked" | "banned" | "failed" | null;
   /** The code to scan, as a data: image. */
   qr: string | null;
   phone: string | null;
   name: string | null;
   since: string | null;
+  /** No number is checked before this time (WhatsApp said to slow down). */
+  resting_until: string | null;
+  /** Numbers checked in the last hour, and the most allowed. */
+  used_hour: number;
+  cap_hour: number;
 };
 
 export const getWhatsApp = () => api.get<WhatsAppStatus>("/whatsapp");
