@@ -11,7 +11,7 @@ import { api, API_BASE_URL, ApiError, setUnauthorizedHandler } from "@/lib/api";
 import { dropPush } from "@/lib/push";
 import { queryClient } from "@/lib/queryClient";
 import { getToken, setToken } from "@/lib/session";
-import type { AuthUser, LoginResponse, SignupBody } from "./types";
+import type { AuthUser, LoginResponse } from "./types";
 
 type AuthState = {
   user: AuthUser | null;
@@ -21,8 +21,8 @@ type AuthState = {
   restoreError: unknown;
   retryRestore: () => void;
   login: (email: string, password: string) => Promise<void>;
-  /** Creates a student account and signs it in (same response as login). */
-  signup: (body: SignupBody) => Promise<AuthUser>;
+  /** Switches to a session the server just issued (signup, new password). */
+  adopt: (session: LoginResponse) => void;
   /** Signs out: push unsubscribe, server-side token revoke, then local drop. */
   logout: () => Promise<void>;
   /** Re-reads /auth/me (roles / permissions changed); keeps the session on failure. */
@@ -122,20 +122,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("online", retryRestore);
   }, [restoreError, retryRestore]);
 
-  const login = useCallback(async (email: string, password: string) => {
-    const res = await api.post<LoginResponse>("/auth/login", { email, password });
-    setToken(res.token);
-    setUser(res.user);
+  const adopt = useCallback((session: LoginResponse) => {
+    setToken(session.token);
+    setUser(session.user);
     setRestoreError(null);
   }, []);
 
-  const signup = useCallback(async (body: SignupBody) => {
-    const res = await api.post<LoginResponse>("/auth/signup", body);
-    setToken(res.token);
-    setUser(res.user);
-    setRestoreError(null);
-    return res.user;
-  }, []);
+  const login = useCallback(
+    async (email: string, password: string) => adopt(await api.post<LoginResponse>("/auth/login", { email, password })),
+    [adopt],
+  );
 
   const refreshMe = useCallback(async () => {
     if (getToken() == null) return;
@@ -159,7 +155,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       restoreError,
       retryRestore,
       login,
-      signup,
+      adopt,
       logout,
       refreshMe,
       updateUser,
@@ -168,7 +164,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // Staff = any non-student role (custom roles included) or any permission.
       isAdmin: [...roles].some((r) => r !== "STUDENT") || perms.size > 0,
     };
-  }, [user, loading, restoreError, retryRestore, login, signup, logout, refreshMe, updateUser]);
+  }, [user, loading, restoreError, retryRestore, login, adopt, logout, refreshMe, updateUser]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

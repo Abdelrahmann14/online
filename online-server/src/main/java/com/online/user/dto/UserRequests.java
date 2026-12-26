@@ -79,6 +79,23 @@ public final class UserRequests {
         }
     }
 
+    /** All a student may change about themselves here; their mobile goes through
+     *  {@link ChangePhone} and the rest is staff's to change. */
+    public record StudentProfile(
+            @jakarta.validation.constraints.NotNull(message = "اختر صفك الدراسي") UUID grade_id,
+            /* null = leave as is. */
+            String school
+    ) {}
+
+    public record ChangePhone(
+            @NotBlank(message = "رقم الموبايل مطلوب")
+            @Pattern(regexp = PhoneNumbers.MOBILE, message = "رقم الموبايل غير صحيح (11 رقماً يبدأ بـ 01)") String phone
+    ) {
+        public ChangePhone {
+            phone = PhoneNumbers.normalize(phone);
+        }
+    }
+
     public record ChangePassword(
             @NotBlank(message = "كلمة المرور الحالية مطلوبة") String current_password,
             @NotBlank(message = "كلمة المرور الجديدة مطلوبة") @Size(min = 6, message = "كلمة المرور 6 أحرف على الأقل")

@@ -98,18 +98,91 @@ export function acceptPhone(prev: string, raw: string): string {
 }
 
 /**
- * Egyptian mobile as 11 digit boxes. One real (invisible) input sits on top,
- * so typing, backspace, paste and autofill all behave natively; the boxes
- * only draw its value. Arabic digits become Latin; the "01" start is enforced.
+ * A number of fixed length as digit boxes. One real (invisible) input sits on
+ * top, so typing, backspace, paste and autofill all behave natively; the boxes
+ * only draw its value.
  */
-export function PhoneBoxes({
+export function DigitBoxes({
   id,
   label,
+  length,
   value,
   onChange,
   onBlur,
   error,
   autoComplete = "off",
+  type = "tel",
+  readOnly = false,
+  disabled = false,
+  autoFocus = false,
+}: {
+  id: string;
+  label: ReactNode;
+  length: 6 | 11;
+  value: string;
+  /** Raw text of the input: the caller keeps what it accepts. */
+  onChange: (raw: string) => void;
+  onBlur?: () => void;
+  error?: string;
+  autoComplete?: string;
+  type?: "tel" | "text";
+  readOnly?: boolean;
+  disabled?: boolean;
+  autoFocus?: boolean;
+}) {
+  const [focused, setFocused] = useState(false);
+  const active = Math.min(value.length, length - 1);
+  return (
+    <div className="flex flex-col gap-6">
+      <FloatField label={label} htmlFor={id} filled invalid={!!error}>
+        <div
+          dir="ltr"
+          className={`relative grid gap-4 transition-opacity sm:gap-6 ${length === 11 ? "grid-cols-11" : "grid-cols-6"} ${disabled ? "opacity-50" : ""}`}
+        >
+          {Array.from({ length }, (_, i) => (
+            <span
+              key={i}
+              aria-hidden
+              data-open={focused && i === active ? "true" : undefined}
+              data-invalid={error ? "true" : undefined}
+              className={`field-box flex items-center justify-center !px-0 !py-0 font-numeric font-bold ${
+                length === 11 ? "h-[46px] text-[17px]" : "h-[56px] text-[22px]"
+              }`}
+            >
+              {value[i] ?? ""}
+            </span>
+          ))}
+          <input
+            id={id}
+            name={id}
+            type={type}
+            inputMode="numeric"
+            autoComplete={autoComplete}
+            autoFocus={autoFocus}
+            maxLength={16}
+            value={value}
+            readOnly={readOnly}
+            disabled={disabled}
+            onChange={(e) => onChange(e.target.value)}
+            onFocus={() => setFocused(true)}
+            onBlur={() => {
+              setFocused(false);
+              onBlur?.();
+            }}
+            aria-invalid={error ? true : undefined}
+            className="absolute inset-0 size-full cursor-text text-[16px] opacity-0 disabled:cursor-not-allowed"
+          />
+        </div>
+      </FloatField>
+      {error && <FieldError message={error} />}
+    </div>
+  );
+}
+
+/** Egyptian mobile. Arabic digits become Latin; the "01" start is enforced. */
+export function PhoneBoxes({
+  onChange,
+  ...rest
 }: {
   id: string;
   label: ReactNode;
@@ -118,46 +191,9 @@ export function PhoneBoxes({
   onBlur?: () => void;
   error?: string;
   autoComplete?: string;
+  autoFocus?: boolean;
 }) {
-  const [focused, setFocused] = useState(false);
-  const active = Math.min(value.length, 10);
-  return (
-    <div className="flex flex-col gap-6">
-      <FloatField label={label} htmlFor={id} filled invalid={!!error}>
-        <div dir="ltr" className="relative grid grid-cols-11 gap-4 sm:gap-6">
-          {Array.from({ length: 11 }, (_, i) => (
-            <span
-              key={i}
-              aria-hidden
-              data-open={focused && i === active ? "true" : undefined}
-              data-invalid={error ? "true" : undefined}
-              className="field-box flex h-[46px] items-center justify-center !px-0 !py-0 font-numeric text-[17px] font-bold"
-            >
-              {value[i] ?? ""}
-            </span>
-          ))}
-          <input
-            id={id}
-            name={id}
-            type="tel"
-            inputMode="numeric"
-            autoComplete={autoComplete}
-            maxLength={16}
-            value={value}
-            onChange={(e) => onChange(acceptPhone(value, e.target.value))}
-            onFocus={() => setFocused(true)}
-            onBlur={() => {
-              setFocused(false);
-              onBlur?.();
-            }}
-            aria-invalid={error ? true : undefined}
-            className="absolute inset-0 size-full cursor-text text-[16px] opacity-0"
-          />
-        </div>
-      </FloatField>
-      {error && <FieldError message={error} />}
-    </div>
-  );
+  return <DigitBoxes {...rest} length={11} onChange={(raw) => onChange(acceptPhone(rest.value, raw))} />;
 }
 
 function isEmpty(v: AnswerValue | undefined): boolean {

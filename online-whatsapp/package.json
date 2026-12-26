@@ -1,0 +1,19 @@
+{
+  "name": "online-whatsapp",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Links the platform's WhatsApp number (QR scan) and sends the students' messages. Local service, called by online-server only.",
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test test/link.test.js"
+  },
+  "dependencies": {
+    "baileys": "7.3.0",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4"
+  }
+}

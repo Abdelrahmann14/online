@@ -1,8 +1,10 @@
 package com.online.auth.signup;
 
+import com.online.auth.dto.LoginResponse;
 import com.online.auth.security.MaxPasswordBytes;
 import com.online.common.util.PhoneNumbers;
 import com.online.signupform.SignupFieldDtos.FieldView;
+import com.online.whatsapp.PhoneCodeService.CodeSent;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -65,8 +67,29 @@ public final class SignupDtos {
 
     public record SignupGrade(UUID id, String label, String stage) {}
 
-    /** What the public form needs before the user types anything. */
-    public record SignupOptions(boolean enabled, List<SignupGrade> grades, List<FieldView> fields) {}
+    /** What the public form needs before the user types anything.
+     *  {@code verify_whatsapp}: numbers must be on WhatsApp and a code follows. */
+    public record SignupOptions(boolean enabled, List<SignupGrade> grades, List<FieldView> fields,
+                                boolean verify_whatsapp) {}
+
+    /**
+     * How far a signup got. {@code step}: "code" = type the code just sent
+     * ({@code code} is set), "review" = the account waits for staff,
+     * "done" = signed in ({@code session}, same shape as a login).
+     */
+    public record SignupResult(String step, CodeSent code, LoginResponse session) {
+        static SignupResult code(CodeSent sent) {
+            return new SignupResult("code", sent, null);
+        }
+    }
+
+    public record CodeBody(
+            @NotBlank(message = "اكتب الكود المكوّن من 6 أرقام")
+            @Pattern(regexp = "[0-9]{6}", message = "الكود 6 أرقام") String code) {
+        public CodeBody {
+            code = code == null ? null : PhoneNumbers.asciiDigits(code).replaceAll("\\s", "");
+        }
+    }
 
     /** Collapse whitespace; blank becomes null. */
     public static String clean(String s) {

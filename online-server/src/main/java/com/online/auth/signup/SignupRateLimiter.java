@@ -45,6 +45,16 @@ public class SignupRateLimiter {
         return true;
     }
 
+    /** Counts one submission only (no account): changing a number, for one. */
+    public boolean tryAttempt(String key) {
+        return take(tried, key, maxTried, Instant.now());
+    }
+
+    /** An account whose slot was given back while its number was being confirmed. */
+    public void countCreated(String ip) {
+        take(created, ip, maxCreated, Instant.now());
+    }
+
     /** The reserved account was not created (bad input, email taken, error). */
     public void releaseCreated(String ip) {
         give(created, ip);

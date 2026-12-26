@@ -1,0 +1,160 @@
+package com.online.auth.signup;
+
+import com.online.auth.security.PermissionService;
+import com.online.auth.signup.SignupRequestDtos.RequestRow;
+import com.online.common.exception.BusinessRuleException;
+import com.online.common.util.PhoneNumbers;
+import com.online.signupform.SignupFieldDtos.Answer;
+import com.online.signupform.SignupFormService;
+import com.online.whatsapp.WhatsAppOutbox;
+import com.online.whatsapp.WhatsAppProperties;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.Pageable;
+import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
+import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.sql.Timestamp;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+/**
+ * New accounts waiting for staff. The account exists from the moment the
+ * student finishes the form, with status "pending", which no sign-in accepts;
+ * approving it makes it an ordinary active account and tells the student on
+ * WhatsApp.
+ */
+@Service
+public class SignupRequestService {
+
+    private static final String WAITING = "r.decision is null and u.status = 'pending'";
+
+    private final NamedParameterJdbcTemplate jdbc;
+    private final SignupFormService form;
+    private final PermissionService permissionCache;
+    private final WhatsAppOutbox outbox;
+    private final WhatsAppProperties props;
+
+    public SignupRequestService(NamedParameterJdbcTemplate jdbc, SignupFormService form,
+                                PermissionService permissionCache, WhatsAppOutbox outbox, WhatsAppProperties props) {
+        this.jdbc = jdbc;
+        this.form = form;
+        this.permissionCache = permissionCache;
+        this.outbox = outbox;
+        this.props = props;
+    }
+
+    /** Called with the account's own insert, in its transaction. */
+    void open(UUID userId) {
+        jdbc.update("insert into signup_request (user_id) values (:u)", new MapSqlParameterSource("u", userId));
+    }
+
+    @Transactional(readOnly = true)
+    public long waiting() {
+        Long n = jdbc.queryForObject("select count(*) from signup_request r join app_user u on u.id = r.user_id where "
+                + WAITING, Map.of(), Long.class);
+        return n == null ? 0 : n;
+    }
+
+    /** @param status pending (longest waiting first) | approved | rejected (latest first) */
+    @Transactional(readOnly = true)
+    public Page<RequestRow> list(String status, String q, Pageable page) {
+        boolean pending = !"approved".equals(status) && !"rejected".equals(status);
+        MapSqlParameterSource p = new MapSqlParameterSource("limit", page.getPageSize())
+                .addValue("offset", page.getOffset());
+        String where = " where " + (pending ? WAITING : "r.decision = :status");
+        if (!pending) p.addValue("status", status);
+        if (q != null && !q.isBlank()) {
+            where += " and " + """
+                    (u.first_name || ' ' || u.second_name ilike :q or u.email ilike :q or u.phone like :digits
+                     or exists (select 1 from user_field_value v where v.user_id = u.id and v.value ilike :q))""";
+            String term = q.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+            p.addValue("q", "%" + term + "%").addValue("digits", "%" + PhoneNumbers.asciiDigits(term) + "%");
+        }
+        String from = " from signup_request r join app_user u on u.id = r.user_id";
+        Long total = jdbc.queryForObject("select count(*)" + from + where, p, Long.class);
+        List<RequestRow> rows = jdbc.query("""
+                select u.id, trim(u.first_name || ' ' || u.second_name) as name, u.email, u.phone, u.gender,
+                       u.phone_verified_at is not null as verified, g.label_ar, r.created_at, r.decided_at, r.reason,
+                       trim(d.first_name || ' ' || d.second_name) as decided_by, m.status as m_status, m.error as m_error"""
+                + from + "\n" + """
+                left join grade g on g.id = u.grade_id
+                left join app_user d on d.id = r.decided_by
+                left join lateral (select status, error from whatsapp_message
+                                    where user_id = u.id and kind = 'approved' order by created_at desc limit 1) m on true"""
+                + where + " order by " + (pending ? "r.created_at, u.id" : "r.decided_at desc, u.id")
+                + " limit :limit offset :offset", p,
+                (rs, i) -> new RequestRow(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("email"),
+                        rs.getString("phone"), rs.getBoolean("verified"), rs.getString("gender"),
+                        rs.getString("label_ar"), List.of(), rs.getTimestamp("created_at").toInstant(),
+                        instant(rs.getTimestamp("decided_at")), rs.getString("decided_by"), rs.getString("reason"),
+                        rs.getString("m_status"), rs.getString("m_error")));
+        Map<UUID, List<Answer>> answers = form.answersOf(rows.stream().map(RequestRow::id).toList());
+        return new PageImpl<>(rows.stream().map(r -> new RequestRow(r.id(), r.name(), r.email(), r.phone(),
+                r.phone_verified(), r.gender(), r.grade_label(), answers.getOrDefault(r.id(), List.of()), r.created_at(),
+                r.decided_at(), r.decided_by(), r.reason(), r.message_status(), r.message_error())).toList(),
+                page, total == null ? 0 : total);
+    }
+
+    /** Requests someone else decided on meanwhile are skipped. Returns how many
+     *  were approved now. A rejected request may be approved after all. */
+    @Transactional
+    public int approve(List<UUID> ids, UUID staff) {
+        List<Map<String, Object>> done = jdbc.queryForList("""
+                update app_user set status = 'active', updated_at = now(), version = version + 1
+                 where id in (:ids) and status in ('pending', 'rejected')
+                   and exists (select 1 from signup_request r where r.user_id = app_user.id)
+                returning id, first_name, email, phone""", new MapSqlParameterSource("ids", ids));
+        for (Map<String, Object> u : done) {
+            UUID id = (UUID) u.get("id");
+            decide(id, "approved", null, staff);
+            permissionCache.evict(id);
+            if (u.get("phone") != null) {
+                outbox.add(id, (String) u.get("phone"), "approved",
+                        approvedText((String) u.get("first_name"), (String) u.get("email")));
+            }
+        }
+        return done.size();
+    }
+
+    @Transactional
+    public void reject(UUID id, String reason, UUID staff) {
+        int n = jdbc.update("""
+                update app_user set status = 'rejected', updated_at = now(), version = version + 1
+                 where id = :id and status = 'pending'""", new MapSqlParameterSource("id", id));
+        if (n == 0) throw new BusinessRuleException("تمت مراجعة هذا الطلب من قبل. حدّث الصفحة");
+        decide(id, "rejected", SignupDtos.clean(reason), staff);
+    }
+
+    /** Why the account can't sign in, in words for its owner. */
+    @Transactional(readOnly = true)
+    public String whyClosed(UUID userId, String status) {
+        if ("pending".equals(status)) {
+            return "طلبك قيد المراجعة من فريق المنصة. يمكنك تسجيل الدخول بعد الموافقة عليه";
+        }
+        List<String> reason = jdbc.queryForList("select reason from signup_request where user_id = :u and reason is not null",
+                new MapSqlParameterSource("u", userId), String.class);
+        return "لم تتم الموافقة على طلبك" + (reason.isEmpty() ? "" : ": " + reason.get(0))
+                + ". يمكنك إرسال طلب جديد ببيانات صحيحة";
+    }
+
+    String approvedText(String firstName, String email) {
+        return "مرحبًا " + firstName + "، تمت الموافقة على طلبك في " + props.siteName() + ".\n\n"
+                + "يمكنك الآن تسجيل الدخول بالبريد " + email + " وكلمة المرور التي اخترتها."
+                + (props.siteUrl().isBlank() ? "" : "\n" + props.siteUrl());
+    }
+
+    private void decide(UUID id, String decision, String reason, UUID staff) {
+        jdbc.update("""
+                update signup_request set decision = :d, reason = :reason, decided_by = :by, decided_at = now()
+                 where user_id = :id""", new MapSqlParameterSource("id", id).addValue("d", decision)
+                .addValue("reason", reason).addValue("by", staff));
+    }
+
+    private static java.time.Instant instant(Timestamp t) {
+        return t == null ? null : t.toInstant();
+    }
+}

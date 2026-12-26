@@ -1,11 +1,15 @@
 package com.online.user;
 
 import com.online.auth.dto.LoginResponse;
+import com.online.auth.signup.SignupDtos.CodeBody;
 import com.online.user.dto.UserDetail;
 import com.online.user.dto.UserRequests.ChangePassword;
+import com.online.user.dto.UserRequests.ChangePhone;
+import com.online.user.dto.UserRequests.StudentProfile;
 import com.online.user.dto.UserRequests.UpdateProfile;
 import jakarta.validation.Valid;
 import com.online.user.entity.UserAvatar;
+import com.online.whatsapp.PhoneCodeService.CodeSent;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -15,6 +19,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -30,10 +36,12 @@ public class ProfileController {
 
     private final UserService service;
     private final AvatarService avatars;
+    private final OwnPhoneService phones;
 
-    public ProfileController(UserService service, AvatarService avatars) {
+    public ProfileController(UserService service, AvatarService avatars, OwnPhoneService phones) {
         this.service = service;
         this.avatars = avatars;
+        this.phones = phones;
     }
 
     @GetMapping
@@ -44,6 +52,32 @@ public class ProfileController {
     @PutMapping
     public UserDetail update(@AuthenticationPrincipal String userId, @Valid @RequestBody UpdateProfile req) {
         return service.updateProfile(UUID.fromString(userId), req);
+    }
+
+    /** The two things a student edits directly. */
+    @PutMapping("/student")
+    public UserDetail updateStudent(@AuthenticationPrincipal String userId, @Valid @RequestBody StudentProfile req) {
+        return service.updateOwnStudentProfile(UUID.fromString(userId), req);
+    }
+
+    /** What to do next about a new mobile: {@code code} null = already changed. */
+    public record PhoneChange(CodeSent code) {}
+
+    @PostMapping("/phone")
+    public PhoneChange changePhone(@AuthenticationPrincipal String userId, @Valid @RequestBody ChangePhone req) {
+        return new PhoneChange(phones.change(UUID.fromString(userId), req.phone()));
+    }
+
+    @PostMapping("/phone/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void confirmPhone(@AuthenticationPrincipal String userId, @PathVariable UUID id,
+                             @Valid @RequestBody CodeBody body) {
+        phones.confirm(UUID.fromString(userId), id, body.code());
+    }
+
+    @PostMapping("/phone/{id}/resend")
+    public CodeSent resendPhoneCode(@AuthenticationPrincipal String userId, @PathVariable UUID id) {
+        return phones.resend(UUID.fromString(userId), id);
     }
 
     /** Every other device is signed out; the answer is a fresh session (same

@@ -11,10 +11,12 @@ import {
   BarChart3,
   LogOut,
   Menu,
+  MessageCircle,
   MessagesSquare,
   ShieldCheck,
   Tag,
   Ticket,
+  UserPlus,
   Users,
   UsersRound,
   X,
@@ -26,6 +28,7 @@ import { ThemeToggle } from "@/components/ThemeToggle";
 import { useLogoutConfirm } from "@/components/LogoutConfirm";
 import { setDeviceBadge } from "@/lib/push";
 import { unreadComments } from "@/modules/admin/commentsApi";
+import { waitingRequests } from "@/modules/admin/requestsApi";
 
 /** `perm` gates the item; an array means "any of these". */
 type NavItem = { to: string; label: string; icon: typeof Users; perm?: string | string[] };
@@ -65,8 +68,10 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
   {
     title: "الحسابات والصلاحيات",
     items: [
+      { to: "/admin/requests", label: "طلبات التسجيل", icon: UserPlus, perm: "read:signup:requests" },
       { to: "/admin/members", label: "الطلاب", icon: Users, perm: "read:users" },
       { to: "/admin/signup-form", label: "نموذج التسجيل", icon: FormInput, perm: "read:signup:fields" },
+      { to: "/admin/whatsapp", label: "الواتساب", icon: MessageCircle, perm: "update:whatsapp" },
       { to: "/admin/roles", label: "الأدوار والصلاحيات", icon: ShieldCheck, perm: ["read:roles", "read:permissions"] },
     ],
   },
@@ -101,6 +106,18 @@ function useUnreadComments(): number | null {
   return q.data ? q.data.count : null;
 }
 
+/** Signup requests nobody decided on yet, checked as often as the questions. */
+function useWaitingRequests(): number | null {
+  const { hasPermission } = useAuth();
+  const q = useQuery({
+    queryKey: ["signup-requests", "waiting"],
+    queryFn: waitingRequests,
+    enabled: hasPermission("read:signup:requests"),
+    refetchInterval: 30_000,
+  });
+  return q.data ? q.data.count : null;
+}
+
 export function AdminLayout() {
   const location = useLocation();
   const [drawer, setDrawer] = useState(false);
@@ -117,6 +134,16 @@ export function AdminLayout() {
     }
     lastUnread.current = unread;
   }, [unread, location.pathname]);
+  const waiting = useWaitingRequests();
+  const lastWaiting = useRef<number | null>(null);
+  useEffect(() => {
+    if (waiting == null) return;
+    if (lastWaiting.current != null && waiting > lastWaiting.current && !location.pathname.startsWith("/admin/requests")) {
+      toast("وصل طلب تسجيل جديد", { icon: <UserPlus className="size-[18px] text-aubergine" /> });
+    }
+    lastWaiting.current = waiting;
+  }, [waiting, location.pathname]);
+
   // The installed app's icon carries the unanswered-questions count here.
   useEffect(() => {
     setDeviceBadge(unread ?? 0);
@@ -205,7 +232,10 @@ export function AdminLayout() {
 function SidebarContent() {
   const { user, hasPermission } = useAuth();
   const signOut = useLogoutConfirm();
-  const unread = useUnreadComments();
+  const badges: Record<string, { count: number | null; what: string }> = {
+    "/admin/comments": { count: useUnreadComments(), what: "سؤال جديد" },
+    "/admin/requests": { count: useWaitingRequests(), what: "طلب في الانتظار" },
+  };
   const avatar = useAvatarUrl("/profile/avatar", user?.avatar_version);
   return (
     <div className="flex h-full flex-col justify-between">
@@ -230,12 +260,12 @@ function SidebarContent() {
                           className={`size-[22px] ${isActive ? "text-nav-active-fg" : "text-lavender-mist/70 group-hover:text-nav-hover-fg"}`}
                         />
                         {label}
-                        {to === "/admin/comments" && unread != null && unread > 0 && (
+                        {!!badges[to]?.count && (
                           <span
-                            aria-label={`${unread} سؤال جديد`}
+                            aria-label={`${badges[to].count} ${badges[to].what}`}
                             className="ms-auto flex h-[20px] min-w-[20px] items-center justify-center rounded-pills bg-white px-6 font-numeric text-[11px] font-bold text-aubergine ring-2 ring-aubergine/30"
                           >
-                            {unread > 99 ? "99+" : unread}
+                            {badges[to].count > 99 ? "99+" : badges[to].count}
                           </span>
                         )}
                       </>

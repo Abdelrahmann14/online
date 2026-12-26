@@ -21,5 +21,7 @@ public record UserDetail(
         /* The teacher's signup fields with this member's answers, in form order. */
         List<com.online.signupform.SignupFieldDtos.ExtraField> extra_fields,
         /* Profile-picture version (epoch ms); null = no picture. */
-        Long avatar_version
+        Long avatar_version,
+        /* The phone answered with the code sent to it on WhatsApp. */
+        boolean phone_verified
 ) {}

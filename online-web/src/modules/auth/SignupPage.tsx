@@ -4,12 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useAuth } from "@/auth/AuthContext";
 import { useAdminHome } from "@/pages/AdminLayout";
-import type { SignupGrade, SignupOptions } from "@/auth/types";
+import type { CodeSent, SignupBody, SignupGrade, SignupOptions, SignupResult } from "@/auth/types";
 import { BackLink, Button, ErrorState, Field, FieldError, FloatField, Loader } from "@/components/ui";
 import { Check, ChevronLeft, Lock, LogIn } from "@/components/icons";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { groupByStage } from "@/lib/grades";
 import { AuthShell, PasswordInput } from "./AuthShell";
+import { CodeStep } from "./CodeStep";
 import {
   acceptPhone,
   asciiDigits,
@@ -55,10 +56,13 @@ const EMPTY: Core = {
 const STEP1 = ["full_name", "email", "password", "confirm"];
 const STEP2_CORE = ["grade_id", "gender", "phone"];
 
-const STEPS = [
-  { n: 1 as const, label: "بيانات الحساب" },
-  { n: 2 as const, label: "بياناتك الدراسية" },
+type Step = 1 | 2 | 3;
+const STEPS: { n: Step; label: string }[] = [
+  { n: 1, label: "بيانات الحساب" },
+  { n: 2, label: "بياناتك الدراسية" },
 ];
+/** Only when staff ask for numbers confirmed on WhatsApp. */
+const CODE_STEP = { n: 3 as const, label: "تأكيد الرقم" };
 
 // Same rules as the server (SignupDtos) so most mistakes never leave the page.
 const MOBILE = /^01[0125][0-9]{8}$/;
@@ -173,13 +177,32 @@ function clearDraft() {
   }
 }
 
+/* The code being waited for. A phone may drop this page while WhatsApp is open
+   on top of it: coming back lands on the same code, not on an empty form. */
+const CODE_KEY = "online.signup-code";
+function savedCodeId(): string | null {
+  try {
+    return sessionStorage.getItem(CODE_KEY);
+  } catch {
+    return null;
+  }
+}
+function saveCodeId(id: string | null) {
+  try {
+    if (id) sessionStorage.setItem(CODE_KEY, id);
+    else sessionStorage.removeItem(CODE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
 /** Long inputs take the full row; short ones pair up on wider screens. */
 const WIDE_TYPES = new Set(["textarea", "radio", "multiselect", "checkbox", "phone"]);
 
 /* ─────────────────────────────── page ─────────────────────────────── */
 
 export function SignupPage() {
-  const { user, isAdmin, signup } = useAuth();
+  const { user, isAdmin, adopt } = useAuth();
   const adminHome = useAdminHome();
   const navigate = useNavigate();
   const location = useLocation();
@@ -196,7 +219,11 @@ export function SignupPage() {
   const [initial] = useState(loadDraft);
   const [form, setForm] = useState<Core>(initial.core);
   const [answers, setAnswers] = useState<Answers>(initial.answers);
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<Step>(1);
+  const [code, setCode] = useState<CodeSent | null>(null);
+  const [resuming, setResuming] = useState(() => savedCodeId() != null);
+  // The account waits for staff: nothing more to do here.
+  const [inReview, setInReview] = useState(false);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [tried, setTried] = useState<{ 1: boolean; 2: boolean }>({ 1: false, 2: false });
   const [serverErrors, setServerErrors] = useState<Record<string, string | undefined>>({});
@@ -212,6 +239,24 @@ export function SignupPage() {
 
   useEffect(() => saveDraft(form, answers), [form, answers]);
 
+  useEffect(() => {
+    const id = savedCodeId();
+    if (!id) return;
+    let gone = false;
+    api
+      .get<CodeSent>(`/auth/signup/codes/${id}`)
+      .then((c) => {
+        if (gone) return;
+        setCode(c);
+        setStep(3);
+      })
+      .catch(() => saveCodeId(null)) // half an hour passed: start over
+      .finally(() => !gone && setResuming(false));
+    return () => {
+      gone = true;
+    };
+  }, []);
+
   // Move focus to the step heading when the step changes (screen readers +
   // keyboard users land at the top of the new fields).
   useEffect(() => {
@@ -219,7 +264,8 @@ export function SignupPage() {
       firstRender.current = false;
       return;
     }
-    headingRef.current?.focus();
+    // The code step focuses its own boxes.
+    if (step !== 3) headingRef.current?.focus();
   }, [step]);
 
   const clientErrors = useMemo(() => validate(form, answers, fields), [form, answers, fields]);
@@ -272,6 +318,65 @@ export function SignupPage() {
     setStep(2);
   }
 
+  /** The server's answer to the form, or to the code. */
+  function proceed(res: SignupResult) {
+    if (res.step === "code") {
+      saveCodeId(res.code.id);
+      setCode(res.code);
+      setStep(3);
+      return;
+    }
+    saveCodeId(null);
+    clearDraft();
+    if (res.step === "review") {
+      setInReview(true);
+      return;
+    }
+    creating.current = true;
+    adopt(res.session);
+    toast.success(`مرحبًا ${res.session.user.first_name}، تم إنشاء حسابك`);
+    // Straight to what they came for: a deep link, or their home (courses follow their grade).
+    navigate(open ?? "/user", { replace: true });
+  }
+
+  /** Refused with field messages: back to the form, each under its field. */
+  function showFieldErrors(err: unknown): boolean {
+    const fieldErrors: Record<string, string> = { ...(err instanceof ApiError ? err.errors : {}) };
+    // The server checks first/second name separately; both live in one field here.
+    const nameMsg = fieldErrors.first_name ?? fieldErrors.second_name;
+    delete fieldErrors.first_name;
+    delete fieldErrors.second_name;
+    if (nameMsg) fieldErrors.full_name = nameMsg;
+    const keys = Object.keys(fieldErrors);
+    if (!keys.length) return false;
+    setServerErrors(fieldErrors);
+    if (keys.some((k) => stepOf(k) === 1)) setStep(1);
+    else {
+      setStep(2);
+      focusField(keys[0]);
+    }
+    return true;
+  }
+
+  async function confirmCode(typed: string) {
+    try {
+      proceed(await api.post<SignupResult>(`/auth/signup/codes/${code!.id}`, { code: typed }));
+    } catch (err) {
+      if (err instanceof ApiError && !err.errors.code) {
+        // Too late, or the form itself is no longer accepted (email taken meanwhile).
+        const back = showFieldErrors(err);
+        if (back || err.status === 404) {
+          saveCodeId(null);
+          if (!back) {
+            setFormError(err.detail);
+            setStep(2);
+          }
+        }
+      }
+      throw err;
+    }
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setTried({ 1: true, 2: true });
@@ -286,13 +391,12 @@ export function SignupPage() {
     }
     setSubmitting(true);
     setFormError(null);
-    creating.current = true;
     try {
       // Only the fields the teacher currently shows are sent.
       const sent: Answers = {};
       for (const f of fields) if (answers[f.key] !== undefined) sent[f.key] = answers[f.key];
       const [first, ...rest] = form.full_name.trim().split(/\s+/);
-      const me = await signup({
+      const body: SignupBody = {
         first_name: first,
         second_name: rest.join(" "),
         email: form.email + GMAIL,
@@ -302,27 +406,10 @@ export function SignupPage() {
         gender: form.gender as "male" | "female",
         answers: sent,
         website: form.website,
-      });
-      clearDraft();
-      toast.success(`مرحبًا ${me.first_name}، تم إنشاء حسابك`);
-      // Straight to what they came for: a deep link, or their home (courses follow their grade).
-      navigate(open ?? "/user", { replace: true });
+      };
+      proceed(await api.post<SignupResult>("/auth/signup", body));
     } catch (err) {
-      creating.current = false;
-      const fieldErrors: Record<string, string> = { ...(err instanceof ApiError ? err.errors : {}) };
-      // The server checks first/second name separately; both live in one field here.
-      const nameMsg = fieldErrors.first_name ?? fieldErrors.second_name;
-      delete fieldErrors.first_name;
-      delete fieldErrors.second_name;
-      if (nameMsg) fieldErrors.full_name = nameMsg;
-      const keys = Object.keys(fieldErrors);
-      if (keys.length) {
-        setServerErrors(fieldErrors);
-        if (keys.some((k) => stepOf(k) === 1)) setStep(1);
-        else focusField(keys[0]);
-      } else {
-        setFormError(errorMessage(err, "تعذّر إنشاء الحساب. حاول مرة أخرى"));
-      }
+      if (!showFieldErrors(err)) setFormError(errorMessage(err, "تعذّر إنشاء الحساب. حاول مرة أخرى"));
       // The teacher may have changed the form meanwhile: pick up the latest.
       optionsQ.refetch();
     } finally {
@@ -331,6 +418,23 @@ export function SignupPage() {
   }
 
   const closed = optionsQ.data && !optionsQ.data.enabled;
+  const verify = !!optionsQ.data?.verify_whatsapp;
+  const steps = verify || step === 3 ? [...STEPS, CODE_STEP] : STEPS;
+
+  if (inReview) {
+    return (
+      <AuthShell wide>
+        <InReview />
+      </AuthShell>
+    );
+  }
+  if (resuming) {
+    return (
+      <AuthShell wide>
+        <Loader />
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell wide>
@@ -348,13 +452,27 @@ export function SignupPage() {
             </p>
           </div>
 
-          <Stepper step={step} onBack={() => setStep(1)} />
+          <Stepper steps={steps} step={step} onBack={setStep} />
 
           <h3 ref={headingRef} tabIndex={-1} className="sr-only">
-            الخطوة {step} من 2: {STEPS[step - 1].label}
+            الخطوة {step} من {steps.length}: {steps[step - 1].label}
           </h3>
 
-          {step === 1 ? (
+          {step === 3 && code ? (
+            <div className="animate-fade-in">
+              <CodeStep
+                key={code.id}
+                sent={code}
+                onConfirm={confirmCode}
+                onResend={() => api.post<CodeSent>(`/auth/signup/codes/${code.id}/resend`)}
+                onEdit={() => {
+                  saveCodeId(null);
+                  setStep(2);
+                }}
+                editLabel="تعديل البيانات"
+              />
+            </div>
+          ) : step === 1 ? (
             <form key="s1" onSubmit={next} className="flex animate-fade-in flex-col gap-16" noValidate>
               <div className="flex flex-col gap-6">
                 <Field
@@ -498,15 +616,22 @@ export function SignupPage() {
                 </fieldset>
               </div>
 
-              <PhoneBoxes
-                id={fieldDomId("phone")}
-                label="رقم الموبايل"
-                autoComplete="tel-national"
-                value={form.phone}
-                onChange={(v) => set("phone", v)}
-                onBlur={() => touch("phone")}
-                error={errorFor("phone")}
-              />
+              <div className="flex flex-col gap-6">
+                <PhoneBoxes
+                  id={fieldDomId("phone")}
+                  label="رقم الموبايل"
+                  autoComplete="tel-national"
+                  value={form.phone}
+                  onChange={(v) => set("phone", v)}
+                  onBlur={() => touch("phone")}
+                  error={errorFor("phone")}
+                />
+                {verify && !errorFor("phone") && (
+                  <p className="text-caption text-mid-gray">
+                    رقمك ورقم ولي الأمر يجب أن يكون عليهما واتساب. سنرسل كودًا إلى رقمك لتأكيده.
+                  </p>
+                )}
+              </div>
 
               {fields.length > 0 && (
                 <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
@@ -533,7 +658,7 @@ export function SignupPage() {
               <div className="flex flex-col-reverse gap-12 sm:flex-row">
                 <BackLink label="رجوع" onClick={() => setStep(1)} disabled={submitting} className="h-auto self-stretch sm:self-auto" />
                 <Button type="submit" loading={submitting} className="flex-1">
-                  إنشاء الحساب
+                  {verify ? "إرسال كود التأكيد" : "إنشاء الحساب"}
                 </Button>
               </div>
             </form>
@@ -546,10 +671,10 @@ export function SignupPage() {
 
 /* ───────────────────────────── pieces ───────────────────────────── */
 
-function Stepper({ step, onBack }: { step: 1 | 2; onBack: () => void }) {
+function Stepper({ steps, step, onBack }: { steps: typeof STEPS; step: Step; onBack: (to: Step) => void }) {
   return (
-    <ol className="mb-24 grid grid-cols-2 gap-8" aria-label="خطوات التسجيل">
-      {STEPS.map((s) => {
+    <ol className={`mb-24 grid gap-8 ${steps.length === 3 ? "grid-cols-3" : "grid-cols-2"}`} aria-label="خطوات التسجيل">
+      {steps.map((s) => {
         const done = step > s.n;
         const current = step === s.n;
         const content = (
@@ -569,8 +694,8 @@ function Stepper({ step, onBack }: { step: 1 | 2; onBack: () => void }) {
         );
         return (
           <li key={s.n} aria-current={current ? "step" : undefined}>
-            {done ? (
-              <button type="button" onClick={onBack} className="flex w-full flex-col items-start gap-8 rounded-tags text-start hover:opacity-80">
+            {done && step !== 3 ? (
+              <button type="button" onClick={() => onBack(s.n)} className="flex w-full flex-col items-start gap-8 rounded-tags text-start hover:opacity-80">
                 {content}
               </button>
             ) : (
@@ -651,6 +776,30 @@ function Honeypot({ value, onChange }: { value: string; onChange: (v: string) =>
         Website
         <input tabIndex={-1} autoComplete="off" name="website" value={value} onChange={(e) => onChange(e.target.value)} />
       </label>
+    </div>
+  );
+}
+
+/** The form is in; staff look at it before the account opens. */
+function InReview() {
+  return (
+    <div className="flex animate-fade-in-up flex-col items-start gap-16 rounded-cards border border-fog bg-pure-white p-24 shadow-card">
+      <span className="flex size-[44px] items-center justify-center rounded-pills bg-success-soft text-success-fg">
+        <Check className="size-5" />
+      </span>
+      <div className="flex flex-col gap-6">
+        <h1 className="text-body font-bold text-strong">وصلنا طلبك</h1>
+        <p className="text-body-sm text-mid-gray">
+          يراجع فريق المنصة بياناتك الآن. ستصلك رسالة على واتساب عند الموافقة، وبعدها يمكنك تسجيل الدخول بالبريد وكلمة المرور
+          اللذين اخترتهما.
+        </p>
+      </div>
+      <Link
+        to="/"
+        className="inline-flex items-center gap-8 rounded-buttons bg-aubergine px-20 py-10 text-body-sm font-bold text-white hover:bg-plum-shadow"
+      >
+        الصفحة الرئيسية
+      </Link>
     </div>
   );
 }

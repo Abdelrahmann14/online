@@ -216,6 +216,8 @@ export type UserDetail = {
   signup_source: "admin" | "self";
   /** The teacher's signup fields with this member's answers, in form order. */
   extra_fields: ExtraField[];
+  /** The phone answered with the code sent to it on WhatsApp. */
+  phone_verified: boolean;
 };
 
 /* ── Signup form builder ── */

@@ -43,8 +43,9 @@ public class DashboardService {
     private static final int LOW_CODE_STOCK = 10;
 
     private static final String IS_STUDENT = """
-            exists (select 1 from user_role ur join role r on r.id = ur.role_id
-                    where ur.user_id = u.id and r.name = 'STUDENT')""";
+            (exists (select 1 from user_role ur join role r on r.id = ur.role_id
+                     where ur.user_id = u.id and r.name = 'STUDENT')
+             and u.status in ('active', 'inactive'))""";
     private static final String NAME = """
             coalesce(nullif(trim(coalesce(u.first_name, '') || ' ' || coalesce(u.second_name, '')), ''), u.phone)""";
     private static final String BIRTH_DATE = """

@@ -70,4 +70,7 @@ public final class SignupFieldDtos {
      * ready-to-read display string.
      */
     public record ExtraField(FieldView field, Object value, String display) {}
+
+    /** One answer as a readable line. */
+    public record Answer(String label, String value) {}
 }

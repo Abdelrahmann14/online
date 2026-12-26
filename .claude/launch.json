@@ -8,6 +8,12 @@
       "port": 8001
     },
     {
+      "name": "whatsapp",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "online-whatsapp", "start"],
+      "port": 8011
+    },
+    {
       "name": "web",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["--prefix", "online-web", "run", "dev", "--", "--port", "5174", "--strictPort"],

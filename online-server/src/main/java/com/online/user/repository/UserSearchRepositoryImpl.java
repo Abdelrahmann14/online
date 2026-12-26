@@ -67,6 +67,9 @@ public class UserSearchRepositoryImpl implements UserSearchRepository {
         if (notBlank(status)) {
             where.append(" and u.status = :status");
             params.put("status", status);
+        } else {
+            // Signups waiting for (or refused by) staff are requests, not members yet.
+            where.append(" and u.status in ('active', 'inactive')");
         }
         if (notBlank(source)) {
             where.append(" and u.signup_source = :source");

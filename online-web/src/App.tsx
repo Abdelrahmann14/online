@@ -26,6 +26,8 @@ const QuestionsBuilderPage = page(() => import("@/modules/admin/QuestionsBuilder
 const OffersPage = page(() => import("@/modules/admin/OffersPage"), "OffersPage");
 const VouchersPage = page(() => import("@/modules/admin/VouchersPage"), "VouchersPage");
 const SignupFormPage = page(() => import("@/modules/admin/SignupFormPage"), "SignupFormPage");
+const RequestsPage = page(() => import("@/modules/admin/RequestsPage"), "RequestsPage");
+const WhatsAppPage = page(() => import("@/modules/admin/WhatsAppPage"), "WhatsAppPage");
 const TeamPage = page(() => import("@/modules/admin/TeamPage"), "TeamPage");
 const GradesPage = page(() => import("@/modules/admin/GradesPage"), "GradesPage");
 const CommentsPage = page(() => import("@/modules/admin/CommentsPage"), "CommentsPage");
@@ -126,6 +128,8 @@ export default function App() {
           <Route index element={<AdminIndex />} />
           <Route path="dashboard" element={gate("read:dashboard", <DashboardPage />)} />
           <Route path="members" element={gate("read:users", <MembersPage />)} />
+          <Route path="requests" element={gate("read:signup:requests", <RequestsPage />)} />
+          <Route path="whatsapp" element={gate("update:whatsapp", <WhatsAppPage />)} />
           <Route path="signup-form" element={gate("read:signup:fields", <SignupFormPage />)} />
           <Route path="grades" element={gate(GRADES_PERMS, <GradesPage />)} />
           <Route path="team" element={gate(TEAM_PERMS, <TeamPage />)} />

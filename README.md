@@ -9,6 +9,7 @@ system, text rules, and open-question decisions.
 
 ```
 online-server/   Spring Boot 3.4 / Java 21 (auth, RBAC, Flyway schema, health)
+online-whatsapp/ Node service holding the linked WhatsApp number (codes, messages)
 online-web/      React 19 + Vite + TS + Tailwind 4 (workspaces; design-tokens pkg)
 docs/            DESIGN_SYSTEM.md, TEXT_RULES.md, DECISIONS.md
 ```
@@ -29,6 +30,21 @@ cp .env.example .env      # then fill DB_*, JWT_SECRET (>=32), SEED_ADMIN_*
 
 Health: `GET /api/health` (liveness, no DB) · `GET /api/health/ready` (readiness, DB).
 Login: `POST /api/auth/login {email,password}` → `{ token, user }`.
+
+## WhatsApp
+
+```bash
+cd online-whatsapp
+npm install
+npm start                 # http://127.0.0.1:8011, for online-server only
+```
+
+It needs `WHATSAPP_KEY` (16+ random characters) in `online-server/.env`; the API
+reads the same line. Link the number from the dashboard: «الواتساب», then scan the
+code from the phone's linked devices. The session is kept in
+`~/.online-whatsapp`, outside the project: whoever has it can use the number.
+Staff switch the number check and the review of new accounts on and off from
+«طلبات التسجيل». To try everything with no number, run `test/fake-server.js`.
 
 ## Frontend
 

@@ -18,6 +18,7 @@ import com.online.signupform.SignupFormService;
 import com.online.user.dto.UserDetail;
 import com.online.user.dto.UserRequests.ChangePassword;
 import com.online.user.dto.UserRequests.CreateUser;
+import com.online.user.dto.UserRequests.StudentProfile;
 import com.online.user.dto.UserRequests.UpdateProfile;
 import com.online.user.dto.UserRequests.UpdateUser;
 import com.online.user.dto.UserSummary;
@@ -137,7 +138,7 @@ public class UserService {
         u.setFirstName(req.first_name());
         u.setSecondName(req.second_name());
         u.setEmail(req.email().trim().toLowerCase());
-        u.setPhone(req.phone());
+        setPhone(u, req.phone());
         u.setGender(req.gender());
         u.setGradeId(req.grade_id());
         AppUser saved = users.save(u);
@@ -149,6 +150,9 @@ public class UserService {
     public UserDetail changeStatus(UUID id, String status) {
         AppUser u = load(id);
         guard.checkCanManage(u);
+        if ("pending".equals(u.getStatus()) || "rejected".equals(u.getStatus())) {
+            throw new BusinessRuleException("هذا الحساب طلب تسجيل. راجعه من صفحة طلبات التسجيل");
+        }
         if (!"active".equals(status)) {
             if (id.equals(guard.callerUuid())) {
                 throw new BusinessRuleException(HttpStatus.FORBIDDEN, "لا يمكنك إيقاف حسابك");
@@ -248,17 +252,42 @@ public class UserService {
 
     // ── self-service (profile) ────────────────────────────────────────────────
 
+    /** Staff on their own account. A student has {@link #updateOwnStudentProfile}. */
     @Transactional
     public UserDetail updateProfile(UUID id, UpdateProfile req) {
         AppUser u = load(id);
+        if (isStudentOnly(u)) {
+            throw new BusinessRuleException(HttpStatus.FORBIDDEN,
+                    "لا يمكنك تعديل هذه البيانات. تواصل مع فريق المنصة لتغييرها");
+        }
         validateProfile(u, req);
         u.setFirstName(req.first_name());
         u.setSecondName(req.second_name());
-        u.setPhone(req.phone());
+        setPhone(u, req.phone());
         u.setGender(req.gender());
         u.setGradeId(req.grade_id());
         AppUser saved = users.save(u);
         signupForm.updateAnswers(saved, req.answers());
+        return toDetail(saved, gradeLabelMap());
+    }
+
+    /**
+     * What a student may change once the account is ready: the grade and the
+     * school (the mobile and the password have their own steps). Everything
+     * else, the parent's number included, only staff change.
+     */
+    @Transactional
+    public UserDetail updateOwnStudentProfile(UUID id, StudentProfile req) {
+        AppUser u = load(id);
+        if (!req.grade_id().equals(u.getGradeId())
+                && grades.findById(req.grade_id()).filter(Grade::isActive).isEmpty()) {
+            throw new FieldValidationException(HttpStatus.BAD_REQUEST, "grade_id", "الصف الدراسي المختار غير متاح");
+        }
+        u.setGradeId(req.grade_id());
+        AppUser saved = users.save(u);
+        if (req.school() != null) {
+            signupForm.updateAnswers(saved, Map.of(SignupFormService.SCHOOL, req.school()));
+        }
         return toDetail(saved, gradeLabelMap());
     }
 
@@ -297,6 +326,18 @@ public class UserService {
                 select exists (select 1 from enrollment where user_id = :u)
                     or exists (select 1 from voucher where redeemed_by = :u)""",
                 new MapSqlParameterSource("u", userId), Boolean.class));
+    }
+
+    /** No staff role and no permission of their own (the web app's «isAdmin», reversed). */
+    private static boolean isStudentOnly(AppUser u) {
+        return u.getDirectPermissions().isEmpty()
+                && u.getRoles().stream().allMatch(r -> GrantGuard.STUDENT.equals(r.getName()));
+    }
+
+    /** A number typed by hand has not answered a code. */
+    private static void setPhone(AppUser u, String phone) {
+        if (!java.util.Objects.equals(u.getPhone(), phone)) u.setPhoneVerifiedAt(null);
+        u.setPhone(phone);
     }
 
     private AppUser load(UUID id) {
@@ -353,7 +394,8 @@ public class UserService {
                 u.getGradeId(), gradeLabels.get(u.getGradeId()), u.getStatus(),
                 roleNames(u), directPerms, u.getCreatedAt(), u.getSignupSource(),
                 signupForm.extraFields(u.getId()),
-                u.getAvatarUpdatedAt() == null ? null : u.getAvatarUpdatedAt().toEpochMilli());
+                u.getAvatarUpdatedAt() == null ? null : u.getAvatarUpdatedAt().toEpochMilli(),
+                u.getPhoneVerifiedAt() != null);
     }
 
     private List<String> roleNames(AppUser u) {

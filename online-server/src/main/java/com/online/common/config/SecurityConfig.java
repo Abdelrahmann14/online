@@ -61,7 +61,7 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/api/auth/login", "/api/auth/logout").permitAll()
                 // Public student self-registration (rate-limited, STUDENT role only).
-                .requestMatchers("/api/auth/signup", "/api/auth/signup/options").permitAll()
+                .requestMatchers("/api/auth/signup", "/api/auth/signup/**").permitAll()
                 .requestMatchers("/api/health", "/api/health/**").permitAll()
                 // Landing-page catalog snapshot (names + counts, read-only).
                 .requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()

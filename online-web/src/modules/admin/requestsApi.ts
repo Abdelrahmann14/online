@@ -1,0 +1,64 @@
+import { api, type Page } from "@/lib/api";
+
+/* ── New accounts waiting for staff ── */
+
+export type RequestStatus = "pending" | "approved" | "rejected";
+
+export type SignupRequestRow = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  /** The number answered with the code sent to it on WhatsApp. */
+  phone_verified: boolean;
+  gender: "male" | "female" | null;
+  grade_label: string | null;
+  answers: { label: string; value: string }[];
+  created_at: string;
+  decided_at: string | null;
+  decided_by: string | null;
+  reason: string | null;
+  /** The approval message on WhatsApp; null = none. */
+  message_status: "queued" | "sent" | "failed" | null;
+  message_error: "not_connected" | "not_on_whatsapp" | "refused" | "failed" | null;
+};
+
+export type SignupRules = { verify_whatsapp: boolean; review_requests: boolean };
+export type SignupSettings = SignupRules & { whatsapp_connected: boolean; waiting: number };
+
+export const listRequests = (status: RequestStatus, q: string, page: number, size: number) =>
+  api.get<Page<SignupRequestRow>>(
+    `/signup-requests?${new URLSearchParams({ status, q, page: String(page), size: String(size) })}`,
+  );
+export const waitingRequests = () => api.get<{ count: number }>("/signup-requests/count");
+export const approveRequests = (ids: string[]) => api.post<{ approved: number }>("/signup-requests/approve", { ids });
+export const rejectRequest = (id: string, reason: string) =>
+  api.post<void>(`/signup-requests/${id}/reject`, { reason: reason || null });
+export const getSignupSettings = () => api.get<SignupSettings>("/signup-requests/settings");
+export const setSignupSettings = (rules: SignupRules) => api.put<SignupSettings>("/signup-requests/settings", rules);
+
+/* ── The platform's WhatsApp number ── */
+
+export type WhatsAppStatus = {
+  /** "down" = the WhatsApp service itself does not answer. */
+  state: "off" | "starting" | "qr" | "connected" | "reconnecting" | "down";
+  problem:
+    | "qr_expired"
+    | "logged_out"
+    | "replaced"
+    | "locked"
+    | "banned"
+    | "outdated"
+    | "passkey"
+    | "failed"
+    | null;
+  /** The code to scan, as a data: image. */
+  qr: string | null;
+  phone: string | null;
+  name: string | null;
+  since: string | null;
+};
+
+export const getWhatsApp = () => api.get<WhatsAppStatus>("/whatsapp");
+export const linkWhatsApp = () => api.post<WhatsAppStatus>("/whatsapp/link");
+export const unlinkWhatsApp = () => api.post<WhatsAppStatus>("/whatsapp/unlink");

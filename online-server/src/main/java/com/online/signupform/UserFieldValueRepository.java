@@ -10,6 +10,8 @@ public interface UserFieldValueRepository extends JpaRepository<UserFieldValue, 
 
     List<UserFieldValue> findByUserId(UUID userId);
 
+    List<UserFieldValue> findByUserIdIn(java.util.Collection<UUID> userIds);
+
     long countByFieldId(UUID fieldId);
 
     /** [fieldId, count] per field: how many students answered it. */

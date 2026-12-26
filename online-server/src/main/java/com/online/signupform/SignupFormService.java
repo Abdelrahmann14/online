@@ -7,6 +7,7 @@ import com.online.common.exception.BusinessRuleException;
 import com.online.common.exception.FieldValidationException;
 import com.online.common.exception.ResourceNotFoundException;
 import com.online.common.util.PhoneNumbers;
+import com.online.signupform.SignupFieldDtos.Answer;
 import com.online.signupform.SignupFieldDtos.ExtraField;
 import com.online.signupform.SignupFieldDtos.FieldAdmin;
 import com.online.signupform.SignupFieldDtos.FieldBody;
@@ -39,6 +40,11 @@ import java.util.stream.Collectors;
  */
 @Service
 public class SignupFormService {
+
+    /** Seeded fields the rules know by key (V6): the parent's number must be
+     *  another number, and the school is the one answer a student may change. */
+    public static final String PARENT_PHONE = "parent_phone";
+    public static final String SCHOOL = "school";
 
     static final int MAX_CUSTOM_FIELDS = 30;
     static final int MAX_OPTIONS = 30;
@@ -87,7 +93,7 @@ public class SignupFormService {
                     }
                     continue;
                 }
-                if ("parent_phone".equals(f.getFieldKey()) && v.equals(studentPhone)) {
+                if (PARENT_PHONE.equals(f.getFieldKey()) && v.equals(studentPhone)) {
                     throw new Invalid("رقم ولي الأمر يجب أن يختلف عن رقمك");
                 }
                 out.put(f, v);
@@ -131,6 +137,29 @@ public class SignupFormService {
                 .toList();
     }
 
+    /** The member's parent's mobile, or null. */
+    @Transactional(readOnly = true)
+    public String parentPhone(UUID userId) {
+        return values.findByUserId(userId).stream()
+                .filter(v -> fields.findById(v.getFieldId()).filter(f -> PARENT_PHONE.equals(f.getFieldKey())).isPresent())
+                .map(UserFieldValue::getValue).findFirst().orElse(null);
+    }
+
+    /** Several members' answers as readable lines, in form order. */
+    @Transactional(readOnly = true)
+    public Map<UUID, List<Answer>> answersOf(Collection<UUID> userIds) {
+        if (userIds.isEmpty()) return Map.of();
+        Map<UUID, Map<UUID, String>> byUser = values.findByUserIdIn(userIds).stream().collect(Collectors.groupingBy(
+                UserFieldValue::getUserId, Collectors.toMap(UserFieldValue::getFieldId, UserFieldValue::getValue)));
+        List<SignupField> order = fields.findAllByOrderBySortOrderAscCreatedAtAsc();
+        Map<UUID, List<Answer>> out = new HashMap<>();
+        byUser.forEach((user, answers) -> out.put(user, order.stream()
+                .filter(f -> answers.containsKey(f.getId()))
+                .map(f -> new Answer(f.getLabel(), display(f, answers.get(f.getId()))))
+                .toList()));
+        return out;
+    }
+
     /**
      * Edits an existing member's answers (admin or the student themselves).
      * Only keys present in {@code answers} change; an empty value clears the
@@ -163,7 +192,7 @@ public class SignupFormService {
                     if (answered) clear.add(f);
                     return;
                 }
-                if ("parent_phone".equals(f.getFieldKey()) && v.equals(user.getPhone())) {
+                if (PARENT_PHONE.equals(f.getFieldKey()) && v.equals(user.getPhone())) {
                     throw new Invalid("رقم ولي الأمر يجب أن يختلف عن رقم الطالب");
                 }
                 set.put(f, v);

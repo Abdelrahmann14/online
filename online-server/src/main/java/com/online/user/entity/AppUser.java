@@ -42,8 +42,14 @@ public class AppUser extends BaseEntity {
     @Column(name = "grade_id")
     private java.util.UUID gradeId;
 
+    /** active | inactive (suspended) | pending (signup waiting for staff) | rejected (V40).
+     *  Only an active account signs in. */
     @Column(nullable = false)
     private String status = "active";
+
+    /** When {@link #phone} answered with the code sent to it on WhatsApp; null = never. */
+    @Column(name = "phone_verified_at")
+    private java.time.Instant phoneVerifiedAt;
 
     @Column(name = "password_hash")
     private String passwordHash;

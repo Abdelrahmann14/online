@@ -50,7 +50,9 @@ public class GradeService {
     public List<GradeAdmin> list() {
         Map<UUID, Long> courses = counts("select grade_id, count(*) from course group by grade_id");
         Map<UUID, Long> offers = counts("select grade_id, count(*) from offer group by grade_id");
-        Map<UUID, Long> students = counts("select grade_id, count(*) from app_user where grade_id is not null group by grade_id");
+        Map<UUID, Long> students = counts("""
+                select grade_id, count(*) from app_user
+                where grade_id is not null and status in ('active', 'inactive') group by grade_id""");
         return grades.findAllByOrderBySortOrderAsc().stream()
                 .map(g -> new GradeAdmin(g.getId(), g.getLabelAr(), g.getStage(), g.getSortOrder(), g.isActive(),
                         courses.getOrDefault(g.getId(), 0L), offers.getOrDefault(g.getId(), 0L),

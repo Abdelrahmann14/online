@@ -3,8 +3,11 @@ package com.online.auth;
 import com.online.auth.dto.AuthUser;
 import com.online.auth.dto.LoginResponse;
 import com.online.auth.security.JwtService;
+import com.online.auth.signup.SignupRequestService;
+import com.online.common.exception.BusinessRuleException;
 import com.online.user.entity.AppUser;
 import com.online.user.repository.UserRepository;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -21,12 +24,15 @@ public class AuthService {
     private final UserRepository users;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final SignupRequestService signupRequests;
     /** Checked when there is no real hash, so an unknown email costs the same
      *  bcrypt time as a known one (the response time can't reveal who is registered).
      *  Made by the same encoder, so it has the same cost factor. */
     private final String dummyHash;
 
-    public AuthService(UserRepository users, PasswordEncoder passwordEncoder, JwtService jwtService) {
+    public AuthService(UserRepository users, PasswordEncoder passwordEncoder, JwtService jwtService,
+                       SignupRequestService signupRequests) {
+        this.signupRequests = signupRequests;
         this.users = users;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
@@ -41,6 +47,11 @@ public class AuthService {
         boolean matches = passwordEncoder.matches(password, hash == null ? dummyHash : hash);
         if (hash == null || !matches) {
             throw new BadCredentialsException("invalid");
+        }
+        if ("pending".equals(user.getStatus()) || "rejected".equals(user.getStatus())) {
+            // The password was right, so this is the owner: say where the request stands.
+            throw new BusinessRuleException(HttpStatus.FORBIDDEN,
+                    signupRequests.whyClosed(user.getId(), user.getStatus()));
         }
         if (!"active".equals(user.getStatus())) {
             throw new BadCredentialsException("inactive");

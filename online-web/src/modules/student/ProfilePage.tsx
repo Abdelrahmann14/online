@@ -9,11 +9,12 @@ import { useAuth } from "@/auth/AuthContext";
 import { Avatar, useAvatarUrl } from "@/components/Avatar";
 import { Camera, Trash2 } from "@/components/icons";
 import { toJpeg } from "@/lib/image";
+import { StudentInfo } from "./StudentInfo";
 import { changePassword, getProfile, removeAvatar, updateProfile, uploadAvatar, type ProfileBody } from "./api";
 
 export function ProfilePage() {
   const qc = useQueryClient();
-  const { updateUser } = useAuth();
+  const { updateUser, isAdmin, adopt } = useAuth();
   const [tab, setTab] = useState("info");
   const profileQ = useQuery({ queryKey: ["profile"], queryFn: getProfile });
   const gradesQ = useQuery({ queryKey: ["grades", "active"], queryFn: () => listGrades(true) });
@@ -73,7 +74,8 @@ export function ProfilePage() {
 
   const savePassword = useMutation({
     mutationFn: () => changePassword(current, next),
-    onSuccess: () => {
+    onSuccess: (session) => {
+      adopt(session);
       toast.success("تم تغيير كلمة المرور");
       setCurrent("");
       setNext("");
@@ -119,7 +121,17 @@ export function ProfilePage() {
         />
         <TabPanel tabs={[{ id: "info" }, { id: "password" }]} active={tab}>
 
-        {tab === "info" && (
+        {tab === "info" && !isAdmin && profileQ.data && (
+          // Starts over from what was saved, never on a mere refetch: that would
+          // close the code box when the student comes back from WhatsApp.
+          <StudentInfo
+            key={JSON.stringify([profileQ.data.grade_id, profileQ.data.extra_fields.map((x) => x.value)])}
+            me={profileQ.data}
+            grades={gradeOptions}
+          />
+        )}
+
+        {tab === "info" && isAdmin && (
           <div className="mt-20 grid grid-cols-1 gap-16 sm:grid-cols-2">
             <Field label="الاسم الأول" value={form.first_name} onChange={(e) => set("first_name", e.target.value)} />
             <Field label="الاسم الثاني" value={form.second_name} onChange={(e) => set("second_name", e.target.value)} />

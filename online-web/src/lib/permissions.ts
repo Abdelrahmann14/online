@@ -20,7 +20,10 @@ const RESOURCES: [string, string][] = [
   ["roles", "الأدوار"],
   ["roles:permissions", "صلاحيات الأدوار"],
   ["permissions", "الصلاحيات"],
+  ["signup:requests", "طلبات التسجيل"],
+  ["signup:settings", "شروط التسجيل"],
   ["signup:fields", "نموذج التسجيل"],
+  ["whatsapp", "الواتساب"],
   ["team", "فريق العمل"],
   ["comments", "أسئلة الطلاب على الفيديوهات"],
 ];
@@ -38,6 +41,7 @@ const ACTIONS: Record<string, string> = {
   revoke: "إلغاء",
   void: "إبطال",
   reply: "الرد على",
+  approve: "الموافقة على",
 };
 
 /** Within a group: view, add, edit, delete, then the special verbs. */
@@ -60,6 +64,9 @@ const FULL: Record<string, string> = {
   "create:team": "إضافة أشخاص لفريق العمل",
   "update:team": "تعديل بيانات فريق العمل وترتيبه",
   "delete:team": "حذف أشخاص من فريق العمل",
+  "approve:signup:requests": "الموافقة على طلبات التسجيل ورفضها",
+  "update:signup:settings": "تشغيل وإيقاف مراجعة الطلبات وتأكيد الأرقام",
+  "update:whatsapp": "ربط رقم الواتساب وفصله",
   "read:comments": "عرض أسئلة الطلاب على الفيديوهات",
   "reply:comments": "الرد على أسئلة الطلاب",
 };
