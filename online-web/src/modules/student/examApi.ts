@@ -14,14 +14,13 @@ export type ExamInfo = {
   locked: boolean;
   /** An unfinished attempt is still open: starting resumes it. */
   resumable: boolean;
-  /** An earlier video/exam in the lecture isn't done yet. */
+  /** An earlier exam in the lecture isn't taken yet. */
   blocked?: boolean;
   question_count: number;
   total_points: number;
   result_mode: ResultMode;
   result_at: string | null;
-  /** Not in the contract yet; used for the back link when present. */
-  lecture_id?: string | null;
+  lecture_id: string;
 };
 
 export type StudentChoice = { id: string; text: string };
@@ -71,6 +70,8 @@ export type AttemptResult = {
   answered: number;
   exam_item_id: string;
   lecture_id: string;
+  /** The attempt's own pass mark; missing from a server not restarted since. */
+  pass_percentage?: number;
 };
 
 export type ReviewChoice = { id: string; text: string; is_correct: boolean };
@@ -122,17 +123,20 @@ export type QuizResultRow = {
   total_points: number | null;
   time_spent_seconds: number | null;
   duration_minutes: number;
-  /** Newer server only; absent before the backend restart. */
-  pass_percentage?: number | null;
-  lecture_name?: string | null;
+  /** The attempt's own pass mark: the teacher may have changed the exam's since. */
+  pass_percentage: number | null;
+  lecture_name: string | null;
 };
 
 export const getExamInfo = (itemId: string) => api.get<ExamInfo>(`/student/exams/${itemId}`);
-export const startAttempt = (itemId: string) => api.post<AttemptStart>(`/student/exams/${itemId}/attempts`);
+/** `resume`: go on with the unfinished attempt; 409 if it is over by now (never begins another). */
+export const startAttempt = (itemId: string, resume: boolean) =>
+  api.post<AttemptStart>(`/student/exams/${itemId}/attempts${resume ? "?resume=true" : ""}`);
 /** PUT { choice_ids } here saves one answer (also sent with keepalive as the page closes). */
 export const answerPath = (attemptId: string, questionId: string) => `/student/attempts/${attemptId}/answers/${questionId}`;
 export const saveAnswer = (attemptId: string, questionId: string, choiceIds: string[]) =>
   api.put<void>(answerPath(attemptId, questionId), { choice_ids: choiceIds });
+/** `answers`: only those the server hasn't got yet; it already holds the rest. */
 export const submitAttempt = (attemptId: string, answers: SavedAnswer[]) =>
   api.post<AttemptResult>(`/student/attempts/${attemptId}/submit`, { answers });
 export const getAttemptReview = (attemptId: string) => api.get<AttemptReview>(`/student/attempts/${attemptId}/review`);

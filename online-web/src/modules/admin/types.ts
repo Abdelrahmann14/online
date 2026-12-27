@@ -105,6 +105,8 @@ export type AdminQuestion = {
   /** Image version (epoch ms); null = no image. */
   image_version?: number | null;
   choices: AdminChoice[];
+  /** Moves on every edit; sent back with one, so it never overwrites somebody else's. */
+  version?: number;
 };
 
 export type Material = {
@@ -165,7 +167,6 @@ export type VoucherBatch = {
   created_at: string;
 };
 
-export type VoucherRow = { code: string; status: string; redeemed_at: string | null };
 /** One code's whole story: generated (who/when) → used (who/when/on which lecture). */
 export type VoucherAudit = {
   id: string;
@@ -198,6 +199,10 @@ export type MemberLecture = {
   source: string;
   status: string;
   created_at: string;
+  /** Staff who gave it by hand / last took it back, and when (null before this was recorded). */
+  granted_by_name?: string | null;
+  revoked_by_name?: string | null;
+  revoked_at?: string | null;
 };
 
 export type UserDetail = {

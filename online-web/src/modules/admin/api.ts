@@ -121,7 +121,7 @@ export const deleteOfferImage = (id: string) => api.del<void>(`/offers/${id}/ima
 
 /* ── Vouchers ── */
 
-export type GenerateBody = { target_type: string; lecture_id?: string; offer_id?: string; grade_id?: string; amount: number };
+export type GenerateBody = { target_type: "grade" | "offer"; offer_id?: string; grade_id?: string; amount: number };
 export const generateVouchers = (body: GenerateBody) => api.post<GenerateResult>("/vouchers/generate", body);
 export const listBatches = (page = 0, size = 20) =>
   api.get<Page<VoucherBatch>>(`/vouchers/batches?page=${page}&size=${size}`);
@@ -232,7 +232,13 @@ export const deleteMaterial = (id: string) => api.del<void>(`/materials/${id}`);
 /* ── Exam question builder ── */
 
 /** A choice's `id` (when editing) keeps that choice in place, so answers students already saved on it stay linked; no id = new choice. */
-export type QuestionBody = { text: string; points: number; choices: { id?: string; text: string; is_correct: boolean }[] };
+export type QuestionBody = {
+  text: string;
+  points: number;
+  choices: { id?: string; text: string; is_correct: boolean }[];
+  /** The version an edit started from: 409 if the question changed since. */
+  version?: number;
+};
 
 export const listQuestions = (examItemId: string) => api.get<AdminQuestion[]>(`/exams/${examItemId}/questions`);
 export const createQuestion = (examItemId: string, body: QuestionBody) =>

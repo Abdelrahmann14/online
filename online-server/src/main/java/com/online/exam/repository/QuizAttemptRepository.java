@@ -24,6 +24,13 @@ public interface QuizAttemptRepository extends JpaRepository<QuizAttempt, UUID> 
 
     List<QuizAttempt> findByUserIdAndStatusOrderByStartedAtDesc(UUID userId, String status);
 
+    boolean existsByExamItemId(UUID examItemId);
+
+    /** Held to the end of the transaction: two starts of one exam by one student
+     *  (a double click, two tabs) run one after the other. */
+    @Query(value = "select 1 from pg_advisory_xact_lock(hashtext(:key))", nativeQuery = true)
+    Integer lockStart(@Param("key") String key);
+
     // distinct exams with at least one finished attempt (submitted or timed out)
     @Query("select count(distinct a.examItemId) from QuizAttempt a where a.userId = :userId and a.status in ('submitted', 'expired')")
     long countCompletedExams(@Param("userId") UUID userId);

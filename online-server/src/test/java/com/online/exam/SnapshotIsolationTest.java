@@ -108,7 +108,7 @@ class SnapshotIsolationTest {
     }
 
     private QuizAttempt startAndTrack() {
-        AttemptStart start = service.start(user, item.getId());
+        AttemptStart start = service.start(user, item.getId(), false);
         QuizAttempt a = history.isEmpty() ? null : history.get(0);
         // the service saved a new attempt: find it through the save mock's argument
         org.mockito.ArgumentCaptor<QuizAttempt> captor = org.mockito.ArgumentCaptor.forClass(QuizAttempt.class);
@@ -181,7 +181,7 @@ class SnapshotIsolationTest {
     @Test
     void anExamWithNoQuestionsCannotBeStarted() {
         when(questions.findByExamItemIdOrderBySortOrderAsc(item.getId())).thenReturn(List.of());
-        assertThatThrownBy(() -> service.start(user, item.getId()))
+        assertThatThrownBy(() -> service.start(user, item.getId(), false))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("لا يحتوي على أسئلة");
     }
@@ -189,7 +189,7 @@ class SnapshotIsolationTest {
     @Test
     void aDraftCannotBeStarted() {
         item.setPublishedAt(null);
-        assertThatThrownBy(() -> service.start(user, item.getId()))
+        assertThatThrownBy(() -> service.start(user, item.getId(), false))
                 .isInstanceOf(com.online.common.exception.ResourceNotFoundException.class);
     }
 

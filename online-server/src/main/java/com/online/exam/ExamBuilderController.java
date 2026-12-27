@@ -81,10 +81,12 @@ public class ExamBuilderController {
         return service.removeImage(id);
     }
 
-    // Any authenticated user: staff (read:exams) always; students when they
-    // have an attempt on the exam or an active enrollment (checked in service).
+    // Any authenticated user: staff (read:exams) always; students once they
+    // have an attempt on the exam (checked in service). v = the picture's version:
+    // an attempt keeps showing the picture it started with after it is replaced.
     @GetMapping("/questions/{id}/image")
-    public ResponseEntity<byte[]> image(@PathVariable UUID id, Authentication auth) {
+    public ResponseEntity<byte[]> image(@PathVariable UUID id, @RequestParam(required = false) Long v,
+                                        Authentication auth) {
         boolean staff = auth.getAuthorities().stream()
                 .anyMatch(a -> "PERM_read:exams".equals(a.getAuthority()));
         UUID userId;
@@ -93,8 +95,11 @@ public class ExamBuilderController {
         } catch (IllegalArgumentException e) {
             userId = null;
         }
-        ExamBuilderService.Image img = service.image(id, userId, staff);
+        ExamBuilderService.Image img = service.image(id, v, userId, staff);
+        // Always asked for again (the permission may be gone), but an unchanged
+        // picture is answered 304, not sent a second time over a slow line.
         return ResponseEntity.ok()
+                .eTag("\"" + id + "-" + img.version() + "\"")
                 .contentType(MediaType.parseMediaType(img.contentType()))
                 .cacheControl(CacheControl.noCache().cachePrivate())
                 .header("X-Content-Type-Options", "nosniff")

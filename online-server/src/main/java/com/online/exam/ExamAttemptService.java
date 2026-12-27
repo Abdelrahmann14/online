@@ -7,6 +7,7 @@ import com.online.catalog.item.LectureItem;
 import com.online.catalog.item.LectureItemRepository;
 import com.online.catalog.lecture.Lecture;
 import com.online.catalog.lecture.LectureRepository;
+import com.online.common.exception.ApplicationException;
 import com.online.common.exception.BusinessRuleException;
 import com.online.common.exception.ResourceNotFoundException;
 import com.online.enrollment.EnrollmentRepository;
@@ -110,8 +111,8 @@ public class ExamAttemptService {
         Exam exam = requireExamConfig(examItemId);
         List<QuizAttempt> history = attempts.findByUserIdAndExamItemIdOrderByAttemptNoDesc(userId, examItemId);
         QuizAttempt open = openAttempt(history);
-        if (open != null && isOverdue(open, exam)) {
-            finalizeLoaded(open, exam);
+        if (open != null && isOverdue(open)) {
+            finalizeLoaded(open);
             open = openAttempt(history);
         }
         // A draft does not exist for students, except to finish an attempt
@@ -119,11 +120,12 @@ public class ExamAttemptService {
         if (!item.isPublished() && open == null) {
             throw new ResourceNotFoundException("الامتحان غير موجود");
         }
-        boolean locked = !hasAccess(userId, item);
-        boolean blocked = !locked && sequence.blocker(userId, item) != null;
+        boolean locked = !hasAccess(userId, item.getLectureId());
         long used = history.size();
         boolean resumable = !locked && open != null;
-        List<Question> qs = questions.findByExamItemIdOrderBySortOrderAsc(examItemId);
+        // A running attempt is finished whatever moved in front of it since.
+        boolean blocked = !locked && !resumable && sequence.blocker(userId, item) != null;
+        List<Question> qs = askable(examItemId);
         boolean canAttempt = !locked && !blocked && (resumable
                 || (item.isPublished() && !qs.isEmpty()
                     && (exam.getMaxAttempts() == null || used < exam.getMaxAttempts())));
@@ -142,21 +144,29 @@ public class ExamAttemptService {
      * deadline, same questions, saved answers). An overdue unfinished attempt
      * is first graded from its saved answers and closed as expired. A new
      * attempt freezes the exam as it is now (see {@link ExamSnapshot}).
+     * <p>
+     * {@code resumeOnly}: the student asked to go on with the unfinished one. If
+     * it is over by now, that is said (409) instead of quietly using up another
+     * attempt; closing it is committed all the same (noRollbackFor).
      */
-    @Transactional
-    public AttemptStart start(UUID userId, UUID examItemId) {
+    @Transactional(noRollbackFor = ApplicationException.class)
+    public AttemptStart start(UUID userId, UUID examItemId, boolean resumeOnly) {
         LectureItem item = requireExamItem(examItemId);
         Exam exam = requireExamConfig(examItemId);
-        if (!hasAccess(userId, item)) {
+        if (!hasAccess(userId, item.getLectureId())) {
             throw new BusinessRuleException(HttpStatus.FORBIDDEN, "أنت غير مشترك في هذه المحاضرة");
         }
+        attempts.lockStart("exam-start:" + userId + ":" + examItemId);
         List<QuizAttempt> history = attempts.findByUserIdAndExamItemIdOrderByAttemptNoDesc(userId, examItemId);
         QuizAttempt open = openAttempt(history);
         if (open != null) {
-            if (!isOverdue(open, exam)) {
+            if (!isOverdue(open)) {
                 return toStart(open, exam, item, true);
             }
-            finalizeLoaded(open, exam);
+            finalizeLoaded(open);
+        }
+        if (resumeOnly) {
+            throw new BusinessRuleException("انتهت محاولتك السابقة وتم تسليمها بإجاباتك المسجلة");
         }
         if (!item.isPublished()) {
             throw new ResourceNotFoundException("الامتحان غير موجود");
@@ -166,7 +176,7 @@ public class ExamAttemptService {
         if (exam.getMaxAttempts() != null && used >= exam.getMaxAttempts()) {
             throw new BusinessRuleException(HttpStatus.FORBIDDEN, "لقد استنفدت عدد المحاولات المتاحة");
         }
-        List<Question> qs = new ArrayList<>(questions.findByExamItemIdOrderBySortOrderAsc(examItemId));
+        List<Question> qs = new ArrayList<>(askable(examItemId));
         if (qs.isEmpty()) {
             throw new BusinessRuleException("هذا الامتحان لا يحتوي على أسئلة بعد");
         }
@@ -216,9 +226,8 @@ public class ExamAttemptService {
         if (!IN_PROGRESS.equals(attempt.getStatus())) {
             throw new BusinessRuleException("تم إغلاق هذه المحاولة");
         }
-        Exam exam = requireExamConfig(attempt.getExamItemId());
-        if (isOverdue(attempt, exam)) {
-            grade(attempt, exam, true);
+        if (isOverdue(attempt)) {
+            grade(attempt, true);
             throw new BusinessRuleException("انتهى الوقت، وتم تسليم المحاولة بإجاباتك المسجلة");
         }
         SnapQuestion q = questionId == null ? null : snapshotOf(attempt).byId().get(questionId);
@@ -228,29 +237,27 @@ public class ExamAttemptService {
 
     /**
      * Final sync + grading. Past deadline + grace the sync is ignored and the
-     * attempt is graded from what was autosaved in time (expired). Submitting
-     * an attempt that is already closed just returns its result. Answers for
-     * questions outside the attempt's snapshot are skipped.
+     * attempt is graded from what was autosaved in time. From the deadline on it
+     * counts as ended by the clock (expired), whoever sent it. Submitting an
+     * attempt that is already closed just returns its result. Answers for
+     * questions outside the attempt's snapshot are skipped; a question sent
+     * twice keeps its last answer.
      */
     @Transactional
     public AttemptResult submit(UUID userId, UUID attemptId, List<AnswerInput> sync) {
         QuizAttempt attempt = lockOwned(userId, attemptId);
         Exam exam = requireExamConfig(attempt.getExamItemId());
         if (IN_PROGRESS.equals(attempt.getStatus())) {
-            if (isOverdue(attempt, exam)) {
-                grade(attempt, exam, true);
-            } else {
-                if (sync != null && !sync.isEmpty()) {
-                    Map<UUID, SnapQuestion> byId = snapshotOf(attempt).byId();
-                    for (AnswerInput in : sync) {
-                        if (in == null || in.question_id() == null) continue;
-                        SnapQuestion q = byId.get(in.question_id());
-                        if (q == null) continue;
-                        writeAnswer(attempt, q, in.choice_ids());
-                    }
+            boolean overdue = isOverdue(attempt);
+            if (!overdue && sync != null && !sync.isEmpty()) {
+                Map<UUID, SnapQuestion> byId = snapshotOf(attempt).byId();
+                Map<UUID, List<UUID>> sent = new LinkedHashMap<>();
+                for (AnswerInput in : sync) {
+                    if (in != null && byId.containsKey(in.question_id())) sent.put(in.question_id(), in.choice_ids());
                 }
-                grade(attempt, exam, false);
+                sent.forEach((id, choiceIds) -> writeAnswer(attempt, byId.get(id), choiceIds));
             }
+            grade(attempt, overdue || isPast(deadline(attempt, snapshotOf(attempt))));
         }
         return toResult(attempt, exam, lectureIdOf(attempt.getExamItemId()));
     }
@@ -292,17 +299,16 @@ public class ExamAttemptService {
     public boolean finalizeIfOverdue(UUID attemptId) {
         QuizAttempt attempt = em.find(QuizAttempt.class, attemptId, LockModeType.PESSIMISTIC_WRITE);
         if (attempt == null || !IN_PROGRESS.equals(attempt.getStatus())) return false;
-        Exam exam = exams.findById(attempt.getExamItemId()).orElse(null);
-        if (exam == null || !isOverdue(attempt, exam)) return false;
-        grade(attempt, exam, true);
+        if (!isOverdue(attempt)) return false;
+        grade(attempt, true);
         return true;
     }
 
     /** Lazy finalize of an already-loaded attempt: lock + re-read, then grade if still overdue. */
-    private void finalizeLoaded(QuizAttempt attempt, Exam exam) {
+    private void finalizeLoaded(QuizAttempt attempt) {
         em.refresh(attempt, LockModeType.PESSIMISTIC_WRITE);
-        if (IN_PROGRESS.equals(attempt.getStatus()) && isOverdue(attempt, exam)) {
-            grade(attempt, exam, true);
+        if (IN_PROGRESS.equals(attempt.getStatus()) && isOverdue(attempt)) {
+            grade(attempt, true);
         }
     }
 
@@ -310,7 +316,7 @@ public class ExamAttemptService {
      * Grades the saved answers against the attempt's snapshot. The caller holds
      * the attempt's row lock.
      */
-    private void grade(QuizAttempt attempt, Exam exam, boolean auto) {
+    private void grade(QuizAttempt attempt, boolean auto) {
         ExamSnapshot snap = snapshotOf(attempt);
         Instant deadline = deadline(attempt, snap);
         Instant submittedAt = auto && deadline != null ? deadline : Instant.now();
@@ -345,8 +351,7 @@ public class ExamAttemptService {
         Map<UUID, String> lectureName = lectures.findAllById(new LinkedHashSet<>(lectureOf.values())).stream()
                 .collect(Collectors.toMap(Lecture::getId, Lecture::getName));
         for (QuizAttempt a : rows) {
-            Exam e = examMap.get(a.getExamItemId());
-            if (e != null && IN_PROGRESS.equals(a.getStatus()) && isOverdue(a, e)) finalizeLoaded(a, e);
+            if (IN_PROGRESS.equals(a.getStatus()) && isOverdue(a)) finalizeLoaded(a);
         }
         Instant now = Instant.now();
         return rows.stream()
@@ -379,7 +384,7 @@ public class ExamAttemptService {
         }
         Exam exam = requireExamConfig(attempt.getExamItemId());
         if (IN_PROGRESS.equals(attempt.getStatus())) {
-            finalizeLoaded(attempt, exam);
+            finalizeLoaded(attempt);
             if (IN_PROGRESS.equals(attempt.getStatus())) {
                 throw new BusinessRuleException("لم تكتمل المحاولة بعد");
             }
@@ -387,7 +392,7 @@ public class ExamAttemptService {
         if (!exam.resultVisibleAt(Instant.now())) {
             throw new BusinessRuleException(HttpStatus.FORBIDDEN, "التصحيح غير متاح بعد");
         }
-        requireNoRunningAttempt(userId, attempt, exam);
+        requireNoRunningAttempt(userId, attempt);
         ExamSnapshot snap = snapshotOf(attempt);
         Map<UUID, Set<UUID>> chosen = chosenByQuestion(attempt.getId());
         List<ReviewQuestion> out = snap.questions().stream().map(q -> {
@@ -407,27 +412,35 @@ public class ExamAttemptService {
      * The review shows which choices are correct: no review of an exam while
      * another attempt on it is still running. An overdue one is closed first.
      */
-    private void requireNoRunningAttempt(UUID userId, QuizAttempt reviewed, Exam exam) {
+    private void requireNoRunningAttempt(UUID userId, QuizAttempt reviewed) {
         for (QuizAttempt a : attempts.findByUserIdAndExamItemIdOrderByAttemptNoDesc(userId, reviewed.getExamItemId())) {
             if (a.getId().equals(reviewed.getId()) || !IN_PROGRESS.equals(a.getStatus())) continue;
-            if (isOverdue(a, exam)) finalizeLoaded(a, exam);
+            if (isOverdue(a)) finalizeLoaded(a);
             if (IN_PROGRESS.equals(a.getStatus())) {
                 throw new BusinessRuleException("لا يمكن عرض التصحيح أثناء محاولة جارية لهذا الامتحان. سلّم المحاولة أولًا");
             }
         }
     }
 
-    /** The caller's running (not overdue) attempt, or null. Overdue ones are finalized on the way. */
+    /**
+     * The caller's running (not overdue) attempt, or null. Overdue ones are
+     * finalized on the way. The student area sends its owner back to it from every
+     * page, so one they can no longer go on with (the lecture was taken back,
+     * e.g. its code was cancelled) is left out: it would lock them out of
+     * everything.
+     */
     @Transactional
     public ActiveAttempt active(UUID userId) {
         for (QuizAttempt a : attempts.findByUserIdAndStatusOrderByStartedAtDesc(userId, IN_PROGRESS)) {
             Exam exam = exams.findById(a.getExamItemId()).orElse(null);
             if (exam == null) continue;
-            if (isOverdue(a, exam)) {
-                finalizeLoaded(a, exam);
+            if (isOverdue(a)) {
+                finalizeLoaded(a);
                 continue;
             }
-            return new ActiveAttempt(a.getId(), a.getExamItemId(), lectureIdOf(a.getExamItemId()),
+            UUID lectureId = lectureIdOf(a.getExamItemId());
+            if (!hasAccess(userId, lectureId)) continue;
+            return new ActiveAttempt(a.getId(), a.getExamItemId(), lectureId,
                     exam.getName(), deadline(a, snapshotOf(a)));
         }
         return null;
@@ -440,7 +453,8 @@ public class ExamAttemptService {
                 visible ? a.getScorePct() : null, visible ? a.getPassed() : null,
                 visible ? a.getCorrectCount() : null, a.getTotalCount(),
                 visible ? a.getScorePoints() : null, a.getTotalPoints(),
-                a.getTimeSpentSeconds(), snapshotOf(a).duration_minutes(), answered, a.getExamItemId(), lectureId);
+                a.getTimeSpentSeconds(), snapshotOf(a).duration_minutes(), answered, a.getExamItemId(), lectureId,
+                snapshotOf(a).pass_percentage());
     }
 
     /* ───────────────────────── helpers ───────────────────────── */
@@ -513,17 +527,26 @@ public class ExamAttemptService {
     }
 
     /** Past the deadline plus the grace autosave/submit allow. Untimed never is. */
-    private boolean isOverdue(QuizAttempt attempt, Exam exam) {
+    private boolean isOverdue(QuizAttempt attempt) {
         Instant deadline = deadline(attempt, snapshotOf(attempt));
-        return deadline != null && Instant.now().isAfter(deadline.plusSeconds(GRACE_SECONDS));
+        return deadline != null && isPast(deadline.plusSeconds(GRACE_SECONDS));
+    }
+
+    private static boolean isPast(Instant when) {
+        return when != null && !Instant.now().isBefore(when);
+    }
+
+    /** The exam's questions a student can be given, in the teacher's order. */
+    private List<Question> askable(UUID examItemId) {
+        return questions.findByExamItemIdOrderBySortOrderAsc(examItemId).stream().filter(Question::isAskable).toList();
     }
 
     private UUID lectureIdOf(UUID examItemId) {
         return items.findById(examItemId).map(LectureItem::getLectureId).orElse(null);
     }
 
-    private boolean hasAccess(UUID userId, LectureItem item) {
-        return enrollments.existsByUserIdAndLectureIdAndStatus(userId, item.getLectureId(), "active");
+    private boolean hasAccess(UUID userId, UUID lectureId) {
+        return enrollments.existsByUserIdAndLectureIdAndStatus(userId, lectureId, "active");
     }
 
     private LectureItem requireExamItem(UUID examItemId) {

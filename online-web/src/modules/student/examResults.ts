@@ -8,6 +8,7 @@ export type ExamGroup = {
   exam_name: string;
   lecture_id: string;
   lecture_name: string | null;
+  /** The pass mark the best shown attempt was judged by (else the latest's). */
   pass_percentage: number | null;
   /** Newest first. */
   attempts: QuizResultRow[];
@@ -39,8 +40,8 @@ export function groupByExam(rows: QuizResultRow[]): ExamGroup[] {
       exam_item_id: latest.exam_item_id,
       exam_name: latest.exam_name,
       lecture_id: latest.lecture_id,
-      lecture_name: latest.lecture_name ?? null,
-      pass_percentage: latest.pass_percentage ?? null,
+      lecture_name: latest.lecture_name,
+      pass_percentage: (best ?? latest).pass_percentage,
       attempts: list,
       latest,
       best,

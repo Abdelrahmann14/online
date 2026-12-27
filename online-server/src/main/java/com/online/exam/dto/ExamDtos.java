@@ -17,17 +17,21 @@ public final class ExamDtos {
 
     public record QuestionDto(UUID id, String text, int points, int sort_order,
                               boolean has_image, Long image_version /* epoch ms or null */,
-                              List<ChoiceDto> choices) {}
+                              List<ChoiceDto> choices,
+                              /* sent back with an edit, so it never overwrites somebody else's */
+                              Long version) {}
 
     /** id: the existing choice this row edits (kept in place, so saved answers
      *  stay linked); null or unknown = a new choice. */
     public record ChoiceInput(UUID id, @NotBlank(message = "نص الاختيار مطلوب") String text, boolean is_correct) {}
 
-    /** text may be blank (image-only question); points default 1, 1..100. */
+    /** text may be blank (image-only question); points default 1, 1..100.
+     *  version: the one the edit started from (409 if it changed since); null = not checked. */
     public record QuestionRequest(
             String text,
             Integer points,
-            @Valid List<ChoiceInput> choices) {}
+            @Valid List<ChoiceInput> choices,
+            Long version) {}
 
     public record Reorder(List<UUID> ordered_ids) {}
 
@@ -77,7 +81,9 @@ public final class ExamDtos {
             BigDecimal score_pct, Boolean passed, Integer correct, Integer total,
             BigDecimal score_points, BigDecimal total_points,
             Integer time_spent_seconds, int duration_minutes, int answered,
-            UUID exam_item_id, UUID lecture_id) {}
+            UUID exam_item_id, UUID lecture_id,
+            /* the attempt's own pass mark, not the exam's current one */
+            int pass_percentage) {}
 
     public record ReviewChoice(UUID id, String text, boolean is_correct) {}
 

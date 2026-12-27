@@ -61,6 +61,8 @@ export function ReviewList({ review }: { review: AttemptReview }) {
         )}
         {review.passed != null && <Badge tone={review.passed ? "success" : "danger"}>{review.passed ? "ناجح" : "غير ناجح"}</Badge>}
       </Card>
+      {/* Attempts from before exams were frozen (V34), whose questions were deleted since. */}
+      {review.questions.length === 0 && <p className="text-center text-body-sm text-mid-gray">أسئلة هذه المحاولة لم تعد محفوظة.</p>}
       <ol className="flex flex-col gap-16">
         {review.questions.map((q, i) => (
           <li key={q.id}>
@@ -89,7 +91,7 @@ function ReviewCard({ q, index }: { q: ReviewQuestion; index: number }) {
           </span>
         </span>
       </div>
-      {q.text?.trim() && <p className="whitespace-pre-wrap text-[19px] font-semibold leading-[1.9] text-strong sm:text-[21px]">{q.text}</p>}
+      {q.text?.trim() && <p className="whitespace-pre-wrap break-words text-[19px] font-semibold leading-[1.9] text-strong sm:text-[21px]">{q.text}</p>}
       {q.has_image && (
         <AuthedImage
           path={`/questions/${q.id}/image`}
@@ -116,9 +118,9 @@ function ReviewCard({ q, index }: { q: ReviewQuestion; index: number }) {
               >
                 {c.is_correct ? <Check className="size-[14px]" strokeWidth={3} /> : chosen ? <X className="size-[14px]" strokeWidth={3} /> : null}
               </span>
-              <span className="flex-1">{c.text}</span>
-              {chosen && <span className="text-body-sm font-bold">إجابتك</span>}
-              {c.is_correct && !chosen && <span className="text-body-sm text-mid-gray">الإجابة الصحيحة</span>}
+              <span className="min-w-0 flex-1 break-words">{c.text}</span>
+              {chosen && <span className="shrink-0 text-body-sm font-bold">إجابتك</span>}
+              {c.is_correct && !chosen && <span className="shrink-0 text-body-sm text-mid-gray">الإجابة الصحيحة</span>}
             </li>
           );
         })}

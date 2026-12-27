@@ -20,7 +20,7 @@ import {
 import { Check, FileQuestion, ImagePlus, Pencil, Plus, RefreshCw, Trash2, X } from "@/components/icons";
 import { AuthedImage } from "@/components/AuthedImage";
 import { useAuth } from "@/auth/AuthContext";
-import { errorMessage } from "@/lib/api";
+import { ApiError, errorMessage } from "@/lib/api";
 import { asciiDigits } from "@/modules/auth/dynamicFields";
 import {
   createQuestion,
@@ -35,6 +35,10 @@ import type { AdminQuestion, Item } from "./types";
 
 const MULTI_HINT = "يجب أن يختار الطالب كل الإجابات الصحيحة";
 const MAX_IMAGE_BYTES = 10 * 1024 * 1024;
+/* The server's own limits. */
+const MAX_TEXT = 10_000;
+const MAX_CHOICE_TEXT = 2_000;
+const MAX_CHOICES = 20;
 
 /** "درجة واحدة" / "درجتان" / "3 درجات" / "15 درجة". */
 function pointsLabel(n: number): string {
@@ -58,11 +62,24 @@ export function QuestionsBuilderPage() {
   // Exam name from the lecture's items list if it is already cached (no extra request).
   const examName = qc.getQueryData<Item[]>(["items", lectureId])?.find((i) => i.id === itemId)?.exam?.name;
 
+  const refresh = (saved?: AdminQuestion) => {
+    // Shown at once: a question opened again before the list came back would
+    // start from its old version, and the server would refuse that edit.
+    if (saved) {
+      qc.setQueryData<AdminQuestion[]>(["questions", itemId], (list) =>
+        list && (list.some((q) => q.id === saved.id) ? list.map((q) => (q.id === saved.id ? saved : q)) : [...list, saved]),
+      );
+    }
+    qc.invalidateQueries({ queryKey: ["questions", itemId] });
+    // The lecture's own page counts the questions: an exam can be published once it has one.
+    qc.invalidateQueries({ queryKey: ["items", lectureId] });
+  };
+
   const del = useMutation({
     mutationFn: (id: string) => deleteQuestion(id),
     onSuccess: () => {
       toast.success("تم حذف السؤال");
-      qc.invalidateQueries({ queryKey: ["questions", itemId] });
+      refresh();
     },
     onError: (e) => toast.error(errorMessage(e, "تعذّر حذف السؤال")),
   });
@@ -128,7 +145,9 @@ export function QuestionsBuilderPage() {
                   <div className="flex min-w-0 flex-col gap-8">
                     <p className="min-w-0 whitespace-pre-line break-words text-body-sm font-semibold text-strong">
                       <span className="font-numeric text-mid-gray">{i + 1}. </span>
-                      {q.text?.trim() || <span className="font-normal text-mid-gray">(سؤال بالصورة)</span>}
+                      {q.text?.trim() || (
+                        <span className="font-normal text-mid-gray">{q.has_image ? "(سؤال بالصورة)" : "(سؤال بلا نص ولا صورة، لا يظهر للطلاب)"}</span>
+                      )}
                     </p>
                     <div className="flex flex-wrap gap-6">
                       <Badge tone="brand">{pointsLabel(q.points ?? 1)}</Badge>
@@ -164,7 +183,7 @@ export function QuestionsBuilderPage() {
                       ) : (
                         <X className="size-[16px] shrink-0 text-mid-gray" aria-hidden />
                       )}
-                      <span className={c.is_correct ? "font-semibold text-success-fg" : "text-charcoal"}>{c.text}</span>
+                      <span className={`min-w-0 break-words ${c.is_correct ? "font-semibold text-success-fg" : "text-charcoal"}`}>{c.text}</span>
                     </li>
                   ))}
                 </ul>
@@ -175,7 +194,7 @@ export function QuestionsBuilderPage() {
         </div>
       )}
 
-      <QuestionModal open={modalOpen} examItemId={itemId} question={editing} onClose={() => setModalOpen(false)} />
+      <QuestionModal open={modalOpen} examItemId={itemId} question={editing} onSaved={refresh} onClose={() => setModalOpen(false)} />
       <ConfirmDialog
         open={confirmDel != null}
         onClose={() => setConfirmDel(null)}
@@ -217,8 +236,20 @@ async function fitJpeg(file: Blob, max = 1600, quality = 0.88): Promise<Blob> {
   );
 }
 
-function QuestionModal({ open, examItemId, question, onClose }: { open: boolean; examItemId: string; question: AdminQuestion | null; onClose: () => void }) {
-  const qc = useQueryClient();
+function QuestionModal({
+  open,
+  examItemId,
+  question,
+  onSaved,
+  onClose,
+}: {
+  open: boolean;
+  examItemId: string;
+  question: AdminQuestion | null;
+  /** The list on the page is out of date now; `saved` = the question as it is now, when known. */
+  onSaved: (saved?: AdminQuestion) => void;
+  onClose: () => void;
+}) {
   const [text, setText] = useState("");
   const [points, setPoints] = useState("1");
   const [choices, setChoices] = useState<ChoiceRow[]>(emptyChoices);
@@ -283,33 +314,43 @@ function QuestionModal({ open, examItemId, question, onClose }: { open: boolean;
         text: text.trim(),
         points: pointsNum,
         choices: filled.map((c) => ({ ...(c.id ? { id: c.id } : {}), text: c.text.trim(), is_correct: c.is_correct })),
+        version: question?.version,
       };
       const saved = question ? await updateQuestion(question.id, body) : await createQuestion(examItemId, body);
       try {
-        if (pendingFile) await uploadQuestionImage(saved.id, await fitJpeg(pendingFile));
-        else if (removed && question?.has_image) await deleteQuestionImage(saved.id);
+        if (pendingFile) return await uploadQuestionImage(saved.id, await fitJpeg(pendingFile));
+        if (removed && question?.has_image) return await deleteQuestionImage(saved.id);
+        return saved;
       } catch (e) {
         // The question itself is saved; only the picture step failed.
-        throw Object.assign(new Error("image"), { imageStep: true, cause: e });
+        throw Object.assign(new Error("image"), { withoutImage: saved, cause: e });
       }
     },
-    onSuccess: () => {
+    onSuccess: (saved) => {
       toast.success(question ? "تم الحفظ" : "تمت الإضافة");
-      qc.invalidateQueries({ queryKey: ["questions", examItemId] });
+      onSaved(saved);
       onClose();
     },
     onError: (e) => {
-      const err = e as Error & { imageStep?: boolean; cause?: unknown };
-      if (err.imageStep) {
-        qc.invalidateQueries({ queryKey: ["questions", examItemId] });
+      const err = e as Error & { withoutImage?: AdminQuestion; cause?: unknown };
+      if (err.withoutImage) {
+        onSaved(err.withoutImage);
         const detail = err.cause instanceof Error && /[؀-ۿ]/.test(err.cause.message) ? ` (${err.cause.message})` : "";
         toast.error(`تم حفظ السؤال، لكن تعذّر تحديث الصورة${detail}. افتح السؤال وحاول مرة أخرى.`);
         onClose();
         return;
       }
       toast.error(errorMessage(e, "تعذّر حفظ السؤال"));
+      // Changed or deleted by somebody else: the page behind shows it, and this
+      // window stays open so nothing typed here is lost.
+      if (e instanceof ApiError && (e.status === 409 || e.status === 404)) onSaved();
     },
   });
+
+  /** Not while saving: the answer would then close whatever was opened next. */
+  const close = () => {
+    if (!save.isPending) onClose();
+  };
 
   function submit() {
     setSubmitted(true);
@@ -349,7 +390,7 @@ function QuestionModal({ open, examItemId, question, onClose }: { open: boolean;
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={close}
       wide
       title={question ? "تعديل سؤال" : "سؤال جديد"}
       footer={
@@ -357,7 +398,7 @@ function QuestionModal({ open, examItemId, question, onClose }: { open: boolean;
           <Button loading={save.isPending} onClick={submit}>
             {question ? "حفظ" : "إضافة"}
           </Button>
-          <Button variant="ghost" onClick={onClose}>إلغاء</Button>
+          <Button variant="ghost" onClick={close} disabled={save.isPending}>إلغاء</Button>
         </>
       }
     >
@@ -367,6 +408,7 @@ function QuestionModal({ open, examItemId, question, onClose }: { open: boolean;
             id="question-text"
             placeholder=" "
             rows={3}
+            maxLength={MAX_TEXT}
             value={text}
             onChange={(e) => setText(e.target.value)}
             className="field-box min-h-[88px] resize-y"
@@ -448,7 +490,7 @@ function QuestionModal({ open, examItemId, question, onClose }: { open: boolean;
             <span id="choices-label" className="text-caption font-semibold text-charcoal">
               الاختيارات (حدد الإجابة الصحيحة، ويمكن تحديد أكثر من واحدة)
             </span>
-            <Button variant="ghost" onClick={addChoice}>
+            <Button variant="ghost" onClick={addChoice} disabled={choices.length >= MAX_CHOICES}>
               <Plus className="size-[16px]" />
               اختيار
             </Button>
@@ -471,10 +513,11 @@ function QuestionModal({ open, examItemId, question, onClose }: { open: boolean;
                 </button>
                 <input
                   value={c.text}
+                  maxLength={MAX_CHOICE_TEXT}
                   onChange={(e) => setChoiceText(i, e.target.value)}
                   placeholder={`اختيار ${i + 1}`}
                   aria-label={`نص الاختيار ${i + 1}`}
-                  className="field-box flex-1"
+                  className="field-box min-w-0 flex-1"
                 />
                 <IconButton label="حذف الاختيار" tone="danger" disabled={choices.length <= 2} onClick={() => removeChoice(i)}>
                   <Trash2 className="size-[16px]" />

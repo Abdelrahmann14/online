@@ -16,7 +16,7 @@ export function attemptTimeText(r: QuizResultRow): string | null {
   return `في ${shortDuration(r.time_spent_seconds)}${r.duration_minutes > 0 ? ` من ${r.duration_minutes} د` : ""}`;
 }
 
-/** "محاولة واحدة / محاولتين / 3 محاولات / 11 محاولة" */
+/** "محاولة واحدة / محاولتان / 3 محاولات / 11 محاولة" */
 export function attemptsLabel(n: number): string {
   if (n === 1) return "محاولة واحدة";
   if (n === 2) return "محاولتان";
@@ -120,7 +120,8 @@ export function ReviewLink({ r, label = "راجع إجاباتك" }: { r: QuizRe
 }
 
 /** Score as a bar, with a tick where passing starts. */
-function ScoreBar({ r, pass }: { r: QuizResultRow; pass: number | null }) {
+function ScoreBar({ r }: { r: QuizResultRow }) {
+  const pass = r.pass_percentage;
   const pct = Math.max(0, Math.min(100, r.score_pct ?? 0));
   return (
     <div className="flex min-w-0 flex-1 items-center gap-12">
@@ -150,7 +151,7 @@ function ScoreBar({ r, pass }: { r: QuizResultRow; pass: number | null }) {
   );
 }
 
-function AttemptRow({ r, pass }: { r: QuizResultRow; pass: number | null }) {
+function AttemptRow({ r }: { r: QuizResultRow }) {
   const time = attemptTimeText(r);
   return (
     <li className="flex flex-col gap-10 rounded-buttons border border-fog px-16 py-12 sm:flex-row sm:items-center sm:gap-16">
@@ -160,7 +161,7 @@ function AttemptRow({ r, pass }: { r: QuizResultRow; pass: number | null }) {
         </span>
         {r.submitted_at && <span className="text-caption text-mid-gray">{formatStamp(r.submitted_at)}</span>}
       </div>
-      {r.result_visible && r.score_pct != null ? <ScoreBar r={r} pass={pass} /> : <span className="flex-1 text-body-sm text-mid-gray">{pendingText(r)}</span>}
+      {r.result_visible && r.score_pct != null ? <ScoreBar r={r} /> : <span className="flex-1 text-body-sm text-mid-gray">{pendingText(r)}</span>}
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-12 gap-y-4 sm:justify-end">
         <span className="text-caption text-mid-gray">
           {time ?? ""}
@@ -183,7 +184,7 @@ export function ExamResultCard({ g }: { g: ExamGroup }) {
         <ScoreRing pct={g.best?.score_pct ?? null} standing={g.standing} />
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <div className="flex flex-wrap items-center gap-x-10 gap-y-4">
-            <h3 className="text-body font-bold text-strong">{g.exam_name}</h3>
+            <h3 className="min-w-0 break-words text-body font-bold text-strong">{g.exam_name}</h3>
             <StandingChip standing={g.standing} />
           </div>
           {g.lecture_name && <p className="truncate text-caption text-mid-gray">{g.lecture_name}</p>}
@@ -230,7 +231,7 @@ export function ExamResultCard({ g }: { g: ExamGroup }) {
       <Collapse open={open} id={`${uid}-panel`} labelledBy={`${uid}-head`} className="px-12 pb-12 sm:px-16 sm:pb-16">
         <ol className="flex flex-col gap-8">
           {g.attempts.map((r) => (
-            <AttemptRow key={r.attempt_id} r={r} pass={g.pass_percentage} />
+            <AttemptRow key={r.attempt_id} r={r} />
           ))}
         </ol>
       </Collapse>

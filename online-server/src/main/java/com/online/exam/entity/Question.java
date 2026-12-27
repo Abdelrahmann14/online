@@ -47,4 +47,10 @@ public class Question {
 
     @Version
     private Long version;
+
+    /** Has something to ask. A question still waiting for its picture (saved
+     *  first, uploaded after) has neither text nor image: students never get it. */
+    public boolean isAskable() {
+        return imageUpdatedAt != null || (text != null && !text.isBlank());
+    }
 }

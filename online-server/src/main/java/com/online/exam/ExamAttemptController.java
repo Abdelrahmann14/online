@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -40,9 +41,11 @@ public class ExamAttemptController {
         return service.info(UUID.fromString(userId), examItemId);
     }
 
+    /** resume=true: only go on with the unfinished attempt, never begin a new one. */
     @PostMapping("/exams/{examItemId}/attempts")
-    public AttemptStart start(@AuthenticationPrincipal String userId, @PathVariable UUID examItemId) {
-        return service.start(UUID.fromString(userId), examItemId);
+    public AttemptStart start(@AuthenticationPrincipal String userId, @PathVariable UUID examItemId,
+                              @RequestParam(defaultValue = "false") boolean resume) {
+        return service.start(UUID.fromString(userId), examItemId, resume);
     }
 
     @GetMapping("/attempts/active")

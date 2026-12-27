@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { AuthedImage } from "@/components/AuthedImage";
+import { AuthedImage, useAuthedImageQuery } from "@/components/AuthedImage";
 import { BackLink, Badge, Button, Card, ConfirmDialog, ErrorState, Loader, Modal } from "@/components/ui";
 import { Gauge } from "@/components/charts";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -66,6 +66,8 @@ export function ExamTakePage() {
   /** The server closed the attempt but gave no result back. */
   const [closed, setClosed] = useState(false);
   const [timeUp, setTimeUp] = useState(false);
+  /** Answers given here that did not reach the server before the end. */
+  const [lost, setLost] = useState(0);
   const [confirmStart, setConfirmStart] = useState(false);
 
   const info = infoQ.data;
@@ -85,7 +87,7 @@ export function ExamTakePage() {
   }, [qc, itemId]);
 
   const start = useMutation({
-    mutationFn: () => startAttempt(itemId),
+    mutationFn: (resume: boolean) => startAttempt(itemId, resume),
     onSuccess: (a) => {
       setOffset(new Date(a.server_now).getTime() - Date.now());
       setAttempt(a);
@@ -98,7 +100,9 @@ export function ExamTakePage() {
     },
     onError: (e) => {
       toast.error(errorMessage(e, "تعذّر بدء الامتحان"));
-      infoQ.refetch();
+      // 409: the unfinished attempt ended meanwhile, so it has a result now.
+      if (e instanceof ApiError && e.status === 409) refreshAfterFinish();
+      else infoQ.refetch();
     },
   });
 
@@ -117,7 +121,7 @@ export function ExamTakePage() {
     return (
       <ExamShell title={title}>
         {result ? (
-          <ResultView result={result} info={info} timeUp={timeUp} onBack={toLecture} />
+          <ResultView result={result} timeUp={timeUp} lost={lost} onBack={toLecture} />
         ) : (
           <Card className="mx-auto flex max-w-xl flex-col items-center gap-12 py-32 text-center">
             <CircleCheck className="size-[40px] text-success-fg" aria-hidden />
@@ -136,8 +140,9 @@ export function ExamTakePage() {
         key={attempt.attempt_id}
         attempt={attempt}
         offset={offset}
-        onDone={(r, auto) => {
+        onDone={(r, auto, lostCount) => {
           setTimeUp(auto);
+          setLost(lostCount);
           setResult(r);
           window.scrollTo({ top: 0 });
           refreshAfterFinish();
@@ -166,13 +171,13 @@ export function ExamTakePage() {
       <IntroView
         info={info}
         starting={start.isPending}
-        onStart={() => (info?.resumable ? start.mutate() : setConfirmStart(true))}
+        onStart={() => (info?.resumable ? start.mutate(true) : setConfirmStart(true))}
         onBack={toLecture}
       />
       <ConfirmDialog
         open={confirmStart}
         onClose={() => setConfirmStart(false)}
-        onConfirm={() => start.mutateAsync().then(() => undefined)}
+        onConfirm={() => start.mutateAsync(false).then(() => undefined)}
         title="هل تريد بدء الامتحان؟"
         message="سيبدأ الوقت الآن، ولن تتمكن من مغادرة الامتحان حتى تسلّمه."
         confirmLabel="ابدأ الآن"
@@ -281,7 +286,9 @@ function IntroView({
     "يختلف ترتيب الأسئلة من طالب لآخر.",
     "أي سؤال بلا إجابة درجته صفر.",
     ...(info.duration_minutes ? ["عند انتهاء الوقت، يتم تسليم الامتحان تلقائيًا بما أجبت عنه."] : []),
-    "يتم حفظ إجاباتك أولًا بأول، وإذا انقطع الإنترنت فتابع الحل كالمعتاد.",
+    info.duration_minutes
+      ? "يتم حفظ إجاباتك أولًا بأول، وإذا انقطع الإنترنت فتابع الحل، وسيتم إرسال إجاباتك عند عودته قبل انتهاء الوقت."
+      : "يتم حفظ إجاباتك أولًا بأول، وإذا انقطع الإنترنت فتابع الحل كالمعتاد.",
   ];
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-24">
@@ -327,10 +334,10 @@ function IntroView({
           <Notice lock>يفتح هذا الامتحان بعد أداء الامتحان الذي يسبقه في المحاضرة.</Notice>
         ) : info.resumable ? (
           <Notice>لديك محاولة لم تسلّمها بعد. أكملها من حيث توقفت{info.duration_minutes ? "، فالوقت مستمر منذ أن بدأتها." : "."}</Notice>
-        ) : !info.can_attempt ? (
-          <Notice lock>استنفدت جميع المحاولات المتاحة لهذا الامتحان.</Notice>
         ) : empty ? (
           <Notice lock>لا توجد أسئلة في هذا الامتحان بعد.</Notice>
+        ) : !info.can_attempt ? (
+          <Notice lock>استنفدت جميع المحاولات المتاحة لهذا الامتحان.</Notice>
         ) : null}
 
         {canGo && (info.resumable || !empty) && (
@@ -485,7 +492,7 @@ function useAutosave(attemptId: string, saved: Answers, initial: Answers, onClos
     schedule(qid, 400);
   };
 
-  /** Stop all background writes (the final submit carries every answer). */
+  /** Stop all background writes (the final submit carries what is unsent). */
   const stop = () => {
     stopped.current = true;
     timers.current.forEach((t) => clearTimeout(t));
@@ -507,6 +514,20 @@ function useAutosave(attemptId: string, saved: Answers, initial: Answers, onClos
     return () => t.forEach((x) => clearTimeout(x));
   }, []);
 
+  // Off to another app or tab: what still waits for its moment goes out now. A
+  // phone may close a page in the background without telling it anything more.
+  useEffect(() => {
+    const onHidden = () => {
+      if (document.visibilityState !== "hidden") return;
+      for (const [qid, t] of [...timers.current]) {
+        clearTimeout(t);
+        void flush(qid);
+      }
+    };
+    document.addEventListener("visibilitychange", onHidden);
+    return () => document.removeEventListener("visibilitychange", onHidden);
+  }, [flush]);
+
   // The page going away (reload, tab or app closed): whatever isn't
   // acknowledged yet goes out with keepalive, which outlives the page.
   useEffect(() => {
@@ -525,8 +546,12 @@ function useAutosave(attemptId: string, saved: Answers, initial: Answers, onClos
     return () => window.removeEventListener("pagehide", onHide);
   }, [attemptId, unsent]);
 
-  return { state, change, stop, resume, discard };
+  return { state, change, stop, resume, discard, unsent };
 }
+
+/** What ends the exam: the student handing it in, the clock, or the server
+ *  having ended it already (time ran out there, or another tab handed it in). */
+type FinishReason = "student" | "time" | "closed";
 
 function TakeView({
   attempt,
@@ -536,7 +561,7 @@ function TakeView({
 }: {
   attempt: AttemptStart;
   offset: number;
-  onDone: (r: AttemptResult, auto: boolean) => void;
+  onDone: (r: AttemptResult, auto: boolean, lost: number) => void;
   onClosed: () => void;
 }) {
   const questions = attempt.questions;
@@ -563,12 +588,14 @@ function TakeView({
   const [submitting, setSubmitting] = useState(false);
   const submitGuard = useRef(false);
 
+  const [closed, setClosed] = useState(false);
   const closedOnce = useRef(false);
   const handleClosed = () => {
     if (closedOnce.current) return;
     closedOnce.current = true;
-    // The server finalized it (time ran out): collect the result it kept.
-    void finish(true);
+    setClosed(true);
+    // Collect the result the server kept.
+    void finish("closed");
   };
   const save = useAutosave(attempt.attempt_id, saved, initial, handleClosed);
   /** The time-up submit's next try, if the last one failed. */
@@ -587,18 +614,23 @@ function TakeView({
   }, [deadlineMs, offset]);
   const remaining = deadlineMs != null ? Math.max(0, Math.ceil((deadlineMs - now) / 1000)) : null;
   const low = remaining != null && remaining < 60;
+  /** Nothing chosen from here on would count: the choices are shut. */
+  const over = submitting || closed || remaining === 0;
 
-  async function finish(auto: boolean) {
+  async function finish(reason: FinishReason) {
     if (submitGuard.current) return;
     submitGuard.current = true;
     setSubmitting(true);
     save.stop();
-    const payload = questions.map((q) => ({ question_id: q.id, choice_ids: answersRef.current[q.id] ?? [] }));
+    // Only what the server hasn't got from here. Sending every question, blank
+    // ones too, would wipe answers saved from another device or tab.
+    const payload = Object.entries(save.unsent()).map(([question_id, choice_ids]) => ({ question_id, choice_ids }));
     try {
       const r = await submitAttempt(attempt.attempt_id, payload);
       save.discard();
       setConfirmOpen(false);
-      onDone(r, auto || r.auto_submitted);
+      const answered = questions.filter((q) => answersRef.current[q.id]?.length).length;
+      onDone(r, reason === "time" || r.auto_submitted, Math.max(0, answered - r.answered));
     } catch (e) {
       if (e instanceof ApiError && e.status === 409) {
         save.discard();
@@ -609,14 +641,18 @@ function TakeView({
       setSubmitting(false);
       save.resume();
       toast.error(errorMessage(e, "تعذّر تسليم الامتحان. تحقق من اتصالك بالإنترنت وحاول مرة أخرى"), { id: "exam-submit" });
-      // Time is up: keep trying on our own, the student can't do anything else.
-      if (auto) retryTimer.current = window.setTimeout(() => void finish(true), 4000);
+      // It is over (or the time ran out during this very try): keep trying on
+      // our own, the student can't do anything else.
+      const timeIsUp = deadlineMs != null && Date.now() + offset >= deadlineMs;
+      if (reason !== "student" || timeIsUp) {
+        retryTimer.current = window.setTimeout(() => void finish(reason === "closed" ? "closed" : "time"), 4000);
+      }
     }
   }
 
   // Time's up → submit exactly once.
   useEffect(() => {
-    if (remaining === 0) void finish(true);
+    if (remaining === 0) void finish("time");
   }, [remaining === 0]);
 
   const answeredCount = questions.filter((q) => answers[q.id]?.length).length;
@@ -624,13 +660,18 @@ function TakeView({
   const q = questions[index];
 
   function choose(question: StudentQuestion, choiceId: string) {
+    if (over) return;
     const cur = answers[question.id] ?? [];
     const next = question.multi ? (cur.includes(choiceId) ? cur.filter((c) => c !== choiceId) : [...cur, choiceId]) : [choiceId];
     setAnswers((a) => ({ ...a, [question.id]: next }));
     save.change(question.id, next);
   }
 
+  /** The student moved to another question: the keyboard follows (the button
+   *  pressed belonged to the question that just left the screen). */
+  const moved = useRef(false);
   function go(i: number) {
+    moved.current = true;
     setIndex(Math.max(0, Math.min(total - 1, i)));
     setNavOpen(false);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -666,13 +707,15 @@ function TakeView({
       {low && (
         <p role="alert" className="mb-20 flex items-center gap-10 rounded-buttons border border-danger/40 bg-danger-soft px-20 py-12 text-body font-bold text-danger-fg">
           <AlertCircle className="size-[18px] shrink-0" aria-hidden />
-          تبقّى أقل من دقيقة، وسيتم تسليم الامتحان تلقائيًا عند انتهاء الوقت.
+          {remaining === 0 ? "انتهى الوقت، جارٍ تسليم الامتحان..." : "تبقّى أقل من دقيقة، وسيتم تسليم الامتحان تلقائيًا عند انتهاء الوقت."}
         </p>
       )}
 
+      <PictureLoader questions={questions} />
+
       {/* Phones/tablets: collapsible strip with the question map. */}
       <div className="sticky top-[72px] z-20 mb-16 lg:hidden">
-        <div className="rounded-cards border border-fog bg-pure-white/95 shadow-card backdrop-blur">
+        <div className="overflow-hidden rounded-cards border border-fog bg-pure-white/95 shadow-card backdrop-blur">
           <button
             type="button"
             onClick={() => setNavOpen((o) => !o)}
@@ -700,6 +743,8 @@ function TakeView({
             index={index}
             total={total}
             chosen={answers[q.id] ?? []}
+            disabled={over}
+            takeFocus={moved.current}
             onChoose={(cid) => choose(q, cid)}
             footer={
               <div className="flex flex-wrap items-center justify-between gap-8 border-t border-fog pt-20">
@@ -767,10 +812,17 @@ function TakeView({
           setConfirmOpen(false);
           go(n - 1);
         }}
-        onConfirm={() => void finish(false)}
+        onConfirm={() => void finish("student")}
       />
     </ExamShell>
   );
+}
+
+/** After "عن": "سؤال واحد / سؤالين / 3 أسئلة / 11 سؤالًا". */
+function questionsLabel(n: number): string {
+  if (n === 1) return "سؤال واحد";
+  if (n === 2) return "سؤالين";
+  return n <= 10 ? `${n} أسئلة` : `${n} سؤالًا`;
 }
 
 /** Bigger action buttons inside the exam. */
@@ -852,11 +904,39 @@ function Legend() {
   );
 }
 
+/** Fetches the exam's pictures one after another once it opens and holds them
+ *  while it runs, so a question reached after the connection dropped still has
+ *  its picture. One at a time: on a slow line the answers must get through. */
+function PictureLoader({ questions }: { questions: StudentQuestion[] }) {
+  const pictures = questions.filter((q) => q.has_image);
+  const [upTo, setUpTo] = useState(1);
+  return pictures.slice(0, upTo).map((q, i) => <Picture key={q.id} question={q} onSettled={() => setUpTo((n) => Math.max(n, i + 2))} />);
+}
+
+function Picture({ question, onSettled }: { question: StudentQuestion; onSettled: () => void }) {
+  const q = useAuthedImageQuery(picturePath(question), question.image_version);
+  const settled = q.isSuccess || q.isError;
+  useEffect(() => {
+    if (settled) onSettled();
+  }, [settled]);
+  // A failed one is asked for again until it lands, unless it isn't there at all.
+  useEffect(() => {
+    if (!q.isError || (q.error instanceof ApiError && q.error.status === 404)) return;
+    const t = setTimeout(() => void q.refetch(), 10_000);
+    return () => clearTimeout(t);
+  }, [q.isError, q.errorUpdatedAt]);
+  return null;
+}
+
+const picturePath = (q: StudentQuestion) => `/questions/${q.id}/image`;
+
 function QuestionCard({
   question: q,
   index,
   total,
   chosen,
+  disabled,
+  takeFocus,
   onChoose,
   footer,
 }: {
@@ -864,9 +944,16 @@ function QuestionCard({
   index: number;
   total: number;
   chosen: string[];
+  disabled: boolean;
+  /** Put the keyboard on this question as it appears. */
+  takeFocus: boolean;
   onChoose: (choiceId: string) => void;
   footer: ReactNode;
 }) {
+  const fieldRef = useRef<HTMLFieldSetElement>(null);
+  useEffect(() => {
+    if (takeFocus) fieldRef.current?.focus({ preventScroll: true });
+  }, []);
   return (
     <Card className="flex flex-col gap-24 !p-20 animate-fade-in sm:!p-32 xl:!p-40">
       <div className="flex flex-wrap items-center justify-between gap-8">
@@ -875,12 +962,12 @@ function QuestionCard({
         </span>
         <span className="inline-flex items-center rounded-badges bg-purple-haze px-12 py-6 text-body-sm font-bold text-brand">{pointsLabel(q.points)}</span>
       </div>
-      <fieldset className="flex flex-col gap-20">
+      <fieldset ref={fieldRef} tabIndex={-1} className="flex min-w-0 flex-col gap-20 focus:outline-none">
         <legend className="sr-only">السؤال {index + 1}</legend>
-        {q.text?.trim() && <p className="whitespace-pre-wrap text-[20px] font-bold leading-[1.9] text-strong sm:text-[24px] xl:text-[26px]">{q.text}</p>}
+        {q.text?.trim() && <p className="whitespace-pre-wrap break-words text-[20px] font-bold leading-[1.9] text-strong sm:text-[24px] xl:text-[26px]">{q.text}</p>}
         {q.has_image && (
           <AuthedImage
-            path={`/questions/${q.id}/image`}
+            path={picturePath(q)}
             version={q.image_version}
             alt={`صورة السؤال ${index + 1}`}
             className="max-h-[34rem] w-auto max-w-full self-start rounded-buttons border border-fog object-contain"
@@ -898,18 +985,19 @@ function QuestionCard({
             return (
               <li key={c.id}>
                 <label
-                  className={`flex min-h-[64px] cursor-pointer items-center gap-16 rounded-buttons border-2 px-20 py-12 text-[17px] sm:min-h-[72px] sm:px-24 sm:text-[20px] ${
-                    checked ? "border-aubergine bg-purple-haze font-semibold text-strong" : "border-fog text-charcoal hover:border-accent-line hover:bg-purple-haze"
-                  }`}
+                  className={`flex min-h-[64px] items-center gap-16 rounded-buttons border-2 px-20 py-12 text-[17px] sm:min-h-[72px] sm:px-24 sm:text-[20px] ${
+                    checked ? "border-aubergine bg-purple-haze font-semibold text-strong" : `border-fog text-charcoal ${disabled ? "" : "hover:border-accent-line hover:bg-purple-haze"}`
+                  } ${disabled ? "cursor-default opacity-70" : "cursor-pointer"}`}
                 >
                   <input
                     type={q.multi ? "checkbox" : "radio"}
                     name={`q-${q.id}`}
                     checked={checked}
+                    disabled={disabled}
                     onChange={() => onChoose(c.id)}
                     className="size-[22px] shrink-0 accent-aubergine sm:size-[24px]"
                   />
-                  <span className="flex-1">{c.text}</span>
+                  <span className="min-w-0 flex-1 break-words">{c.text}</span>
                 </label>
               </li>
             );
@@ -963,7 +1051,7 @@ function SubmitDialog({
           <div className="flex flex-col gap-10 rounded-buttons border border-danger/40 bg-danger-soft p-12">
             <p className="flex items-start gap-8 font-bold text-danger-fg">
               <AlertCircle className="mt-[2px] size-[16px] shrink-0" aria-hidden />
-              لم تجب عن {unanswered.length} {unanswered.length === 1 ? "سؤال" : "أسئلة"}، ودرجة أي سؤال بلا إجابة صفر.
+              لم تجب عن {questionsLabel(unanswered.length)}، ودرجة أي سؤال بلا إجابة صفر.
             </p>
             <div className="flex flex-wrap gap-6">
               {unanswered.map((n) => (
@@ -990,23 +1078,26 @@ function SubmitDialog({
 
 function ResultView({
   result,
-  info,
   timeUp,
+  lost,
   onBack,
 }: {
   result: AttemptResult;
-  info: ExamInfo | undefined;
   timeUp: boolean;
+  lost: number;
   onBack: () => void;
 }) {
   const [reviewing, setReviewing] = useState(false);
   const reviewQ = useAttemptReview(reviewing ? result.attempt_id : null);
   const auto = timeUp || result.auto_submitted;
   const autoNote = auto && (
-    <p className="flex items-center gap-6 rounded-buttons bg-danger-soft px-12 py-8 text-caption font-semibold text-danger-fg">
-      <Timer className="size-[14px]" aria-hidden />
-      انتهى الوقت وتم تسليم الامتحان تلقائيًا
-    </p>
+    <div className="flex flex-col items-center gap-8">
+      <p className="flex items-center gap-6 rounded-buttons bg-danger-soft px-12 py-8 text-caption font-semibold text-danger-fg">
+        <Timer className="size-[14px]" aria-hidden />
+        انتهى الوقت وتم تسليم الامتحان تلقائيًا
+      </p>
+      {lost > 0 && <p className="text-caption text-charcoal">لم يتم احتساب إجابتك عن {questionsLabel(lost)} لأنها لم تصل قبل انتهاء الوقت.</p>}
+    </div>
   );
   const back = <BackLink label="المحاضرة" onClick={onBack} />;
 
@@ -1084,9 +1175,9 @@ function ResultView({
             <TimeSpent seconds={result.time_spent_seconds} durationMinutes={result.duration_minutes} />
           </p>
         )}
-        {info && (
+        {result.pass_percentage != null && (
           <p className="text-caption text-mid-gray">
-            نسبة النجاح <bdi dir="ltr" className="font-numeric">{info.pass_percentage}%</bdi>
+            نسبة النجاح <bdi dir="ltr" className="font-numeric">{result.pass_percentage}%</bdi>
           </p>
         )}
       </div>

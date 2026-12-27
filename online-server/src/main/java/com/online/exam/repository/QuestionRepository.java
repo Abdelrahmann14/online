@@ -8,6 +8,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface QuestionRepository extends JpaRepository<Question, UUID> {
@@ -31,4 +32,24 @@ public interface QuestionRepository extends JpaRepository<Question, UUID> {
     @Query(value = "update question set image = null, image_type = null, image_updated_at = null, "
             + "version = version + 1 where id = :id", nativeQuery = true)
     int clearImage(@Param("id") UUID id);
+
+    /* Pictures taken off a question that attempts may still show (V47). */
+
+    @Modifying(flushAutomatically = true)
+    @Query(value = "insert into question_image_old (question_id, version_ms, exam_item_id, image, image_type) "
+            + "select id, :version, exam_item_id, image, image_type from question where id = :id and image is not null "
+            + "on conflict do nothing", nativeQuery = true)
+    int keepOldImage(@Param("id") UUID id, @Param("version") long version);
+
+    interface OldImage {
+        UUID getExamItemId();
+
+        byte[] getImage();
+
+        String getImageType();
+    }
+
+    @Query(value = "select exam_item_id as \"examItemId\", image as \"image\", image_type as \"imageType\" "
+            + "from question_image_old where question_id = :id and version_ms = :version", nativeQuery = true)
+    Optional<OldImage> findOldImage(@Param("id") UUID id, @Param("version") long version);
 }
