@@ -3,7 +3,11 @@ package com.online.auth;
 import com.online.auth.dto.AuthUser;
 import com.online.auth.dto.LoginRequest;
 import com.online.auth.dto.LoginResponse;
+import com.online.auth.security.JwtService;
+import com.online.auth.security.PermissionService;
+import com.online.auth.security.TokenRevocation;
 import com.online.common.exception.TooManyAttemptsException;
+import com.online.common.web.ClientIp;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -28,14 +32,12 @@ public class AuthController {
 
     private final AuthService authService;
     private final LoginRateLimiter rateLimiter;
-    private final com.online.auth.security.JwtService jwtService;
-    private final com.online.auth.security.TokenRevocation revocation;
-    private final com.online.auth.security.PermissionService permissions;
+    private final JwtService jwtService;
+    private final TokenRevocation revocation;
+    private final PermissionService permissions;
 
     public AuthController(AuthService authService, LoginRateLimiter rateLimiter,
-                          com.online.auth.security.JwtService jwtService,
-                          com.online.auth.security.TokenRevocation revocation,
-                          com.online.auth.security.PermissionService permissions) {
+                          JwtService jwtService, TokenRevocation revocation, PermissionService permissions) {
         this.authService = authService;
         this.rateLimiter = rateLimiter;
         this.jwtService = jwtService;
@@ -45,7 +47,7 @@ public class AuthController {
 
     @PostMapping("/login")
     public LoginResponse login(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
-        String ip = clientIp(http);
+        String ip = ClientIp.of(http);
         // Counted before the password check, so a parallel burst can't overrun the limit.
         LoginRateLimiter.Attempt attempt = rateLimiter.begin(req.email(), ip);
         if (attempt.blocked()) {
@@ -78,35 +80,33 @@ public class AuthController {
      * so the token is refused from now on even if it was copied. The account's
      * other devices stay signed in. A token from before V36 (no jti) can only
      * be ended together with every other older token of the account.
-     * Public and always 204: an already invalid token has nothing to end.
+     * Public, and 204 for a token that is already dead: it has nothing to end
+     * (and one without a jti must not end the account's live sessions). A token
+     * that could not be ended (the database is down) is an error, not a quiet 204.
      */
     @PostMapping("/logout")
     public ResponseEntity<Void> logout(HttpServletRequest http) {
         String header = http.getHeader("Authorization");
-        if (header != null && header.startsWith("Bearer ")) {
-            try {
-                com.online.auth.security.JwtService.Parsed t = jwtService.parse(header.substring(7));
-                if (t.jti() != null) {
-                    revocation.revoke(t.jti(), t.userId(), t.expiresAt());
-                } else {
-                    revocation.revokeAllBefore(t.userId(), java.time.Instant.now());
-                    permissions.evict(t.userId());
-                }
-            } catch (Exception ignored) {
-                // invalid / expired token: nothing to end
-            }
+        JwtService.Parsed t = header == null || !header.startsWith("Bearer ") ? null : parse(header.substring(7));
+        if (t != null && t.jti() != null) {
+            revocation.revoke(t.jti(), t.userId(), t.expiresAt());
+        } else if (t != null && permissions.authoritiesFor(t.userId(), t.issuedAt()) != null) {
+            revocation.revokeAllBefore(t.userId(), java.time.Instant.now());
+            permissions.evict(t.userId());
         }
         return ResponseEntity.noContent().build();
+    }
+
+    private JwtService.Parsed parse(String token) {
+        try {
+            return jwtService.parse(token);
+        } catch (RuntimeException invalid) {
+            return null;
+        }
     }
 
     @GetMapping("/me")
     public AuthUser me(@AuthenticationPrincipal String userId) {
         return authService.me(UUID.fromString(userId));
-    }
-
-    /** The TCP peer. X-Forwarded-For is client-controlled, so it's never read here;
-     *  behind a proxy, server.forward-headers-strategy makes Spring resolve it. */
-    private String clientIp(HttpServletRequest http) {
-        return http.getRemoteAddr();
     }
 }

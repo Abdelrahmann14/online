@@ -6,9 +6,9 @@ server:
   # Prod runs behind a reverse proxy. Trust its X-Forwarded-For / -Proto so the
   # login and signup rate limiters see each client's own IP (not the proxy's,
   # shared by everyone) and HTTPS requests count as secure (HSTS is sent).
-  # Tomcat only honours these headers from a private or loopback peer (its
-  # internal-proxies default), so the proxy must reach the app on such an
-  # address; from any other peer the headers are ignored.
+  # They are honoured from TRUSTED_PROXIES only (a regular expression of the
+  # proxy's address, application.yml): a proxy on the same host by default. One
+  # on another address must be named there, or every visitor counts as the proxy.
   forward-headers-strategy: native
 
 spring:

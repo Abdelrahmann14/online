@@ -212,7 +212,7 @@ function CreateRoleModal({ open, onClose }: { open: boolean; onClose: () => void
     if (open) setName("");
   }, [open]);
   const create = useMutation({
-    mutationFn: () => createRole(name),
+    mutationFn: () => createRole(name.trim()),
     onSuccess: () => {
       toast.success("تم إنشاء الدور");
       qc.invalidateQueries({ queryKey: ["roles"] });

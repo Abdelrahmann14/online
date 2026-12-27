@@ -2,6 +2,7 @@ package com.online.common.config;
 
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
@@ -14,6 +15,9 @@ import org.springframework.validation.annotation.Validated;
 @Validated
 @ConfigurationProperties(prefix = "app.jwt")
 public record JwtProperties(
-        @NotBlank @Size(min = 32, message = "JWT secret must be at least 32 characters") String secret,
+        @NotBlank @Size(min = 32, message = "JWT secret must be at least 32 characters")
+        // The example in .env.example is long enough, and public: anyone could sign tokens with it.
+        @Pattern(regexp = "(?!change-me).*", message = "JWT secret is still the example: generate a random one")
+        String secret,
         @Min(1) long ttlHours
 ) {}

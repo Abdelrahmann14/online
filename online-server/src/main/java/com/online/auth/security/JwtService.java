@@ -42,16 +42,17 @@ public class JwtService {
         this.ttlHours = props.ttlHours();
     }
 
-    public String issue(UUID userId, String role) {
+    /** @param from when the session starts (see AuthService.issueSession); up to a second ahead of now */
+    public String issue(UUID userId, String role, Instant from) {
         // JWT times are whole seconds; truncating here keeps iat exactly what
         // the session check compares against.
-        Instant now = Instant.now().truncatedTo(ChronoUnit.SECONDS);
+        Instant iat = from.truncatedTo(ChronoUnit.SECONDS);
         return Jwts.builder()
                 .id(UUID.randomUUID().toString())
                 .subject(userId.toString())
                 .claim("role", role)
-                .issuedAt(Date.from(now))
-                .expiration(Date.from(now.plusSeconds(ttlHours * 3600)))
+                .issuedAt(Date.from(iat))
+                .expiration(Date.from(iat.plusSeconds(ttlHours * 3600)))
                 .signWith(key)
                 .compact();
     }

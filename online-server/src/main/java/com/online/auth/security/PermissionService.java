@@ -55,15 +55,22 @@ public class PermissionService {
     }
 
     /**
-     * A token stays valid when it was issued in the same second as the bump or
-     * later: iat is whole seconds, so it is compared with the bump floored to
-     * the second, and a token issued right after a password change passes.
      * No bump yet (null) = every token is valid; a token without iat is not.
+     * iat is whole seconds, so a token from the second of the bump itself may be
+     * older than it (whoever knew the old password, signing in over and over):
+     * it is refused, and new ones are dated from the next second on.
      */
     static boolean sessionValid(Instant tokenIssuedAt, Instant sessionsValidAfter) {
         if (sessionsValidAfter == null) return true;
         if (tokenIssuedAt == null) return false;
-        return !tokenIssuedAt.isBefore(sessionsValidAfter.truncatedTo(ChronoUnit.SECONDS));
+        return !tokenIssuedAt.isBefore(sessionsFrom(sessionsValidAfter));
+    }
+
+    /** The first iat accepted after a bump: the bump rounded up to a whole second. */
+    public static Instant sessionsFrom(Instant sessionsValidAfter) {
+        if (sessionsValidAfter == null) return null;
+        Instant second = sessionsValidAfter.truncatedTo(ChronoUnit.SECONDS);
+        return second.equals(sessionsValidAfter) ? second : second.plusSeconds(1);
     }
 
     /** Drop the cached authorities for a user (call after changing their grants

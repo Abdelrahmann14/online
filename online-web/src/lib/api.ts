@@ -30,7 +30,8 @@ function localApiWanted(): boolean {
   }
 }
 
-const BASE_URL = LOCAL_API ? "http://localhost:8001/api" : (import.meta.env.VITE_API_URL ?? "/api");
+// Empty counts as not set: the Pages build passes the variable on even when there is none.
+const BASE_URL = LOCAL_API ? "http://localhost:8001/api" : import.meta.env.VITE_API_URL || "/api";
 /** The API root every request uses; also for plain <img src> URLs. */
 export const API_BASE_URL = BASE_URL;
 
@@ -60,12 +61,15 @@ type Options = {
   method?: string;
   body?: unknown;
   signal?: AbortSignal;
+  /** Leave the saved token out (signing in): with it, a wrong password would
+   *  read as "the session died" and drop a session that is only unchecked. */
+  anonymous?: boolean;
 };
 
 async function request<T>(path: string, opts: Options = {}): Promise<T> {
   if (NO_API) throw new ApiError(0, NO_API_MESSAGE);
   const headers: Record<string, string> = { Accept: "application/json" };
-  const token = getToken();
+  const token = opts.anonymous ? null : getToken();
   if (token) headers.Authorization = `Bearer ${token}`;
 
   let body: BodyInit | undefined;
@@ -151,6 +155,7 @@ export function errorMessage(e: unknown, fallback: string): string {
 }
 
 export const api = {
+  signIn: <T>(body: unknown) => request<T>("/auth/login", { method: "POST", body, anonymous: true }),
   get: <T>(path: string, signal?: AbortSignal) => request<T>(path, { signal }),
   post: <T>(path: string, body?: unknown) => request<T>(path, { method: "POST", body }),
   put: <T>(path: string, body?: unknown) => request<T>(path, { method: "PUT", body }),
@@ -166,11 +171,18 @@ export const api = {
 
 /** Authenticated binary GET (e.g. an avatar) as an object URL. */
 export async function fetchObjectUrl(path: string, signal?: AbortSignal): Promise<string> {
+  if (NO_API) throw new ApiError(0, NO_API_MESSAGE);
   const token = getToken();
-  const res = await fetch(`${BASE_URL}${path}`, {
-    headers: token ? { Authorization: `Bearer ${token}` } : {},
-    signal,
-  });
+  let res: Response;
+  try {
+    res = await fetch(`${BASE_URL}${path}`, {
+      headers: token ? { Authorization: `Bearer ${token}` } : {},
+      signal,
+    });
+  } catch (e) {
+    if ((e as Error).name === "AbortError") throw e;
+    throw new ApiError(0, NETWORK_MESSAGE);
+  }
   if (!res.ok) throw new ApiError(res.status, statusMessage(res.status));
   return URL.createObjectURL(await res.blob());
 }

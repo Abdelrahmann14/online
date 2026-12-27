@@ -57,7 +57,7 @@ public class RoleController {
 
     @PutMapping("/{id}/permissions")
     @PreAuthorize("hasAuthority('PERM_associate:roles:permissions')")
-    public RoleDto setPermissions(@PathVariable UUID id, @RequestBody SetPermissions req) {
+    public RoleDto setPermissions(@PathVariable UUID id, @Valid @RequestBody SetPermissions req) {
         return service.setPermissions(id, req.permission_ids());
     }
 

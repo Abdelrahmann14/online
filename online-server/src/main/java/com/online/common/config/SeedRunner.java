@@ -14,9 +14,12 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Ensures a SUPER_ADMIN member exists after migrations, using SEED_ADMIN_* env.
- * Idempotent: creates the user if the email is unseen; otherwise only fills a
- * missing password and guarantees the SUPER_ADMIN role. Never overwrites an
- * existing password. No credentials are hard-coded.
+ * Does nothing while an active one exists: otherwise, once the super admin moves
+ * to another email, whoever signs up with the old address would be made super
+ * admin by the next restart. With none left (a new database, or a way back in)
+ * it creates the user if the email is unseen, else gives that account the role
+ * and, if it has none, the password. Never overwrites an existing password. No
+ * credentials are hard-coded.
  */
 @Component
 public class SeedRunner implements CommandLineRunner {
@@ -45,6 +48,7 @@ public class SeedRunner implements CommandLineRunner {
             log.warn("SEED_ADMIN_EMAIL/PASSWORD not set - skipping super admin seed");
             return;
         }
+        if (users.countActiveByRoleName("SUPER_ADMIN") > 0) return;
         Role superAdmin = roles.findByName("SUPER_ADMIN")
                 .orElseThrow(() -> new IllegalStateException("SUPER_ADMIN role missing (V2 seed not applied?)"));
 
@@ -58,7 +62,7 @@ public class SeedRunner implements CommandLineRunner {
             user.setPasswordHash(passwordEncoder.encode(password));
             user.getRoles().add(superAdmin);
             users.save(user);
-            log.info("Seeded SUPER_ADMIN user {}", email);
+            log.info("Seeded the SUPER_ADMIN user");
             return;
         }
         boolean changed = false;
@@ -72,7 +76,7 @@ public class SeedRunner implements CommandLineRunner {
         }
         if (changed) {
             users.save(user);
-            log.info("Updated existing user {} to SUPER_ADMIN", email);
+            log.info("Gave the SEED_ADMIN_EMAIL account the SUPER_ADMIN role");
         }
     }
 }

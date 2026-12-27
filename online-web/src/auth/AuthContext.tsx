@@ -129,14 +129,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const login = useCallback(
-    async (email: string, password: string) => adopt(await api.post<LoginResponse>("/auth/login", { email, password })),
+    async (email: string, password: string) => adopt(await api.signIn<LoginResponse>({ email, password })),
     [adopt],
   );
 
   const refreshMe = useCallback(async () => {
-    if (getToken() == null) return;
+    const token = getToken();
+    if (token == null) return;
     try {
-      setUser(await api.get<AuthUser>("/auth/me"));
+      const me = await api.get<AuthUser>("/auth/me");
+      // Signed out (or in as somebody else) while it was on its way: not this session's answer.
+      if (getToken() === token) setUser(me);
     } catch {
       /* keep the current session; a 401 is handled by the shared client */
     }

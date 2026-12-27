@@ -2,8 +2,9 @@
 # from any phone or laptop, for as long as this window stays open.
 #
 # Start the API first, then run this. Stop it with Ctrl+C: the site then goes
-# back to its display-only version. Needs cloudflared.exe (path below) and the
-# GitHub CLI signed in to the repository's account.
+# back to its display-only version. (Closing the window ends the tunnel too, but
+# leaves the site looking for it until this is run again.) Needs cloudflared.exe
+# (path below) and the GitHub CLI signed in to the repository's account.
 $ErrorActionPreference = 'Stop'
 $repo = 'Abdelrahmann14/online'
 $exe = Join-Path $HOME 'cloudflared\cloudflared.exe'
@@ -14,7 +15,9 @@ catch { Write-Host 'The API is not running on port 8001. Start it first.' -Foreg
 
 $env:GH_TOKEN = gh auth token -u ($repo -split '/')[0]
 if (Test-Path $log) { Remove-Item $log }
-$tunnel = Start-Process $exe -ArgumentList 'tunnel', '--no-autoupdate', '--url', 'http://localhost:8001', '--logfile', "`"$log`"" -WindowStyle Hidden -PassThru
+# In this window, not in a hidden one of its own: that one outlived this window
+# when it was closed, and kept the server open to the internet unnoticed.
+$tunnel = Start-Process $exe -ArgumentList 'tunnel', '--no-autoupdate', '--url', 'http://localhost:8001', '--logfile', "`"$log`"" -NoNewWindow -RedirectStandardError "$log.err" -PassThru
 $announced = $false
 try {
     $url = $null
@@ -28,7 +31,7 @@ try {
     $announced = $true
     gh workflow run pages.yml -R $repo
     Write-Host "Tunnel: $url"
-    Write-Host 'The site uses this computer in about a minute. Keep this window open; Ctrl+C stops it.' -ForegroundColor Green
+    Write-Host 'The site uses this computer in about a minute. Keep this window open; stop it with Ctrl+C.' -ForegroundColor Green
     $tunnel.WaitForExit()
 }
 finally {

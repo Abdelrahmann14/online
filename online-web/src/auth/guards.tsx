@@ -1,4 +1,4 @@
-import { Navigate, useLocation } from "react-router-dom";
+import { Navigate } from "react-router-dom";
 import type { ReactNode } from "react";
 import { useAuth } from "./AuthContext";
 import { ErrorState, Loader } from "@/components/ui";
@@ -6,10 +6,9 @@ import { ErrorState, Loader } from "@/components/ui";
 /** Requires any authenticated user; sends anonymous callers to /login. */
 export function Protected({ children }: { children: ReactNode }) {
   const { user, loading, restoreError } = useAuth();
-  const location = useLocation();
   if (loading) return <Loader />;
   if (!user && restoreError) return <RestoreFailed />;
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!user) return <Navigate to="/login" replace />;
   return <>{children}</>;
 }
 
@@ -17,10 +16,9 @@ export function Protected({ children }: { children: ReactNode }) {
  *  enforcement is server-side; this only gates the UI subtree. */
 export function RequireAdmin({ children }: { children: ReactNode }) {
   const { user, loading, isAdmin, restoreError } = useAuth();
-  const location = useLocation();
   if (loading) return <Loader />;
   if (!user && restoreError) return <RestoreFailed />;
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!user) return <Navigate to="/login" replace />;
   if (!isAdmin) return <Navigate to="/user" replace />;
   return <>{children}</>;
 }

@@ -1,7 +1,9 @@
 package com.online.auth;
 
 import com.online.common.config.LoginSecurityProperties;
+import com.online.common.web.ClientIp;
 import org.junit.jupiter.api.Test;
+import org.springframework.mock.web.MockHttpServletRequest;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -67,6 +69,21 @@ class LoginRateLimiterTest {
         assertThat(owner.blocked()).isFalse();
         assertThat(owner.accountLocked()).isTrue();
         limiter.succeeded(owner);
+    }
+
+    @Test
+    void oneIpv6LineIsOneCallerHoweverManyAddressesItUses() {
+        for (int i = 0; i < 5; i++) {
+            limiter.failed(limiter.begin("teacher@gmail.com", ip("2a01:4f8:1:2:" + i + "::9")));
+        }
+        assertThat(limiter.begin("teacher@gmail.com", ip("2a01:4f8:1:2:ffff:1:2:3")).blocked()).isTrue();
+        assertThat(limiter.begin("teacher@gmail.com", ip("2a01:4f8:1:3::9")).blocked()).isFalse();
+    }
+
+    private static String ip(String address) {
+        MockHttpServletRequest request = new MockHttpServletRequest();
+        request.setRemoteAddr(address);
+        return ClientIp.of(request);
     }
 
     private static <T> List<T> burst(int n, Callable<T> task) throws Exception {

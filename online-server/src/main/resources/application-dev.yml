@@ -4,7 +4,7 @@ spring:
       hibernate:
         format_sql: true
 
-# Dev-only: show SQL and full error detail. Swagger is enabled (springdoc default).
+# Dev-only: more of our own log lines. The API pages: API_DOCS=true (application.yml).
 logging:
   level:
     com.online: debug

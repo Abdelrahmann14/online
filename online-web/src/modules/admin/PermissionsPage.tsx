@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { permissionOptions } from "@/lib/permissions";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -40,6 +40,15 @@ export function PermissionsTab() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [roles, setRoles] = useState<string[]>([]);
   const [perms, setPerms] = useState<string[]>([]);
+  const chosen = useRef<HTMLDivElement>(null);
+
+  /** On a phone the account opens under the whole list, out of sight: go to it. */
+  function choose(id: string) {
+    setSelectedId(id);
+    if (window.matchMedia("(min-width: 1024px)").matches) return;
+    // After the card has made room for the account.
+    requestAnimationFrame(() => chosen.current?.scrollIntoView({ block: "start" }));
+  }
 
   const usersQ = useQuery({
     queryKey: ["users", { q: debouncedQ, page: 0, size: 8 }],
@@ -113,7 +122,7 @@ export function PermissionsTab() {
                 <li key={u.id}>
                   <button
                     type="button"
-                    onClick={() => setSelectedId(u.id)}
+                    onClick={() => choose(u.id)}
                     aria-pressed={active}
                     className={`flex min-h-[52px] w-full flex-col justify-center gap-[2px] rounded-buttons px-12 py-8 text-start transition ${
                       active ? "bg-purple-haze" : "hover:bg-purple-haze"
@@ -133,7 +142,8 @@ export function PermissionsTab() {
         )}
       </Card>
 
-      {/* Step 2: assign */}
+      {/* Step 2: assign. At least a screen high on a phone, so there is room to scroll to it. */}
+      <div ref={chosen} className={`scroll-mt-[72px] lg:min-h-0 ${selectedId == null ? "" : "min-h-[70vh]"}`}>
       <Card>
         {selectedId == null ? (
           <EmptyState
@@ -179,6 +189,7 @@ export function PermissionsTab() {
           </div>
         )}
       </Card>
+      </div>
     </div>
   );
 }

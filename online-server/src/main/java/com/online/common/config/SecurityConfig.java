@@ -2,6 +2,7 @@ package com.online.common.config;
 
 import com.online.auth.security.JwtAuthEntryPoint;
 import com.online.auth.security.JwtAuthenticationFilter;
+import jakarta.servlet.DispatcherType;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -59,6 +60,10 @@ public class SecurityConfig {
                 .addHeaderWriter(new StaticHeadersWriter(
                     "Permissions-Policy", "geolocation=(), microphone=(), camera=()")))
             .authorizeHttpRequests(auth -> auth
+                // The container's own error answer (a malformed address, say) for a
+                // request already refused: checked again it would turn into a 401,
+                // and a 401 signs the person out in the web app.
+                .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                 .requestMatchers("/api/auth/login", "/api/auth/logout").permitAll()
                 // Public student self-registration (rate-limited, STUDENT role only).
                 .requestMatchers("/api/auth/signup", "/api/auth/signup/**").permitAll()
@@ -70,7 +75,7 @@ public class SecurityConfig {
                 .requestMatchers("/actuator/**").hasRole("ADMIN")
                 .requestMatchers("/swagger-ui.html", "/swagger-ui/**", "/v3/api-docs/**").permitAll()
                 .anyRequest().authenticated())
-            .exceptionHandling(ex -> ex.authenticationEntryPoint(entryPoint))
+            .exceptionHandling(ex -> ex.authenticationEntryPoint(entryPoint).accessDeniedHandler(entryPoint))
             .addFilterBefore(jwtFilter, UsernamePasswordAuthenticationFilter.class);
         return http.build();
     }
@@ -106,7 +111,9 @@ public class SecurityConfig {
             config.setAllowedOrigins(origins);
             config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
             config.setAllowedHeaders(List.of("*"));
-            config.setAllowCredentials(true);
+            // The preflight's answer is kept an hour: without it the browser asks
+            // twice for every request of the published site (its own default is 5 s).
+            config.setMaxAge(java.time.Duration.ofHours(1));
             // The file name of a download, which a page elsewhere cannot read otherwise.
             config.setExposedHeaders(List.of("Content-Disposition"));
             source.registerCorsConfiguration("/**", config);

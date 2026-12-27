@@ -105,10 +105,15 @@ public class GrantGuard {
 
     /**
      * Reducing or deleting a role: the caller must hold every permission the
-     * role has, so nobody can take away powers stronger than their own.
+     * role has, so nobody can take away powers stronger than their own. Nor
+     * one's own staff role: that would strip every colleague holding it, which
+     * {@link #checkNotPeer} forbids one account at a time.
      */
     public void checkCanReduceRole(Role role) {
         if (callerIsSuperAdmin()) return;
+        if (!STUDENT.equals(role.getName()) && callerRoles().contains(role.getName())) {
+            throw forbidden("لا يمكنك تقليل أو حذف دور هو دورك. هذا متاح للمدير العام فقط");
+        }
         Set<String> held = callerAuthorities();
         for (Permission p : role.getPermissions()) {
             if (!held.contains("PERM_" + p.getCode())) {

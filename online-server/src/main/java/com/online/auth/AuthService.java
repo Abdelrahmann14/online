@@ -3,6 +3,7 @@ package com.online.auth;
 import com.online.auth.dto.AuthUser;
 import com.online.auth.dto.LoginResponse;
 import com.online.auth.security.JwtService;
+import com.online.auth.security.PermissionService;
 import com.online.auth.signup.SignupRequestService;
 import com.online.common.exception.BusinessRuleException;
 import com.online.user.entity.AppUser;
@@ -13,6 +14,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
@@ -39,8 +41,14 @@ public class AuthService {
         this.dummyHash = passwordEncoder.encode("no-account-" + UUID.randomUUID());
     }
 
-    @Transactional(readOnly = true)
+    /**
+     * Not one transaction, on purpose: bcrypt takes a good part of a second, and
+     * a class signing in at once would keep every connection of the small pool
+     * busy just waiting for it. The account comes with its roles and
+     * permissions loaded, so nothing is read after the password check.
+     */
     public LoginResponse login(String email, String password) {
+        Instant asked = Instant.now();
         AppUser user = users.findByEmailIgnoreCase(email).orElse(null);
         String hash = user == null || user.getPasswordHash() == null || user.getPasswordHash().isBlank()
                 ? null : user.getPasswordHash();
@@ -56,15 +64,26 @@ public class AuthService {
         if (!"active".equals(user.getStatus())) {
             throw new BadCredentialsException("inactive");
         }
-        return issueSession(user);
+        return issueSession(user, asked);
     }
 
-    /** Token + client user for an already-verified account (login, signup).
-     *  Runs inside the caller's transaction so lazy roles/permissions load. */
+    /** Token + client user for an already-verified account (login, signup), whose
+     *  roles and permissions are loaded or can still be (inside a transaction). */
     public LoginResponse issueSession(AppUser user) {
+        return issueSession(user, Instant.now());
+    }
+
+    /**
+     * {@code since}: when the account was read. The token counts from then, so one
+     * given on the old password while a new one was being saved is refused like
+     * every older token; it never counts from before the last password change the
+     * account was read with, or this sign-in itself would be refused.
+     */
+    private LoginResponse issueSession(AppUser user, Instant since) {
         AuthUser authUser = toAuthUser(user);
         String primaryRole = authUser.roles().isEmpty() ? "STUDENT" : authUser.roles().get(0);
-        String token = jwtService.issue(user.getId(), primaryRole);
+        Instant from = PermissionService.sessionsFrom(user.getSessionsValidAfter());
+        String token = jwtService.issue(user.getId(), primaryRole, from != null && from.isAfter(since) ? from : since);
         return new LoginResponse(token, authUser);
     }
 

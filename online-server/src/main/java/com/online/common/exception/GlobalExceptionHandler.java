@@ -4,14 +4,18 @@ import com.fasterxml.jackson.core.exc.StreamConstraintsException;
 import jakarta.servlet.http.HttpServletRequest;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.validation.FieldError;
+import org.springframework.web.ErrorResponse;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -19,8 +23,10 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.multipart.MaxUploadSizeExceededException;
+import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
+import org.springframework.web.util.DisconnectedClientHelper;
 
 import java.sql.SQLTransientConnectionException;
 import java.util.LinkedHashMap;
@@ -38,6 +44,9 @@ import java.util.stream.Collectors;
 public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
+    /** The database can't be reached right now (also said by the JWT filter). */
+    public static final String UNAVAILABLE = "الخدمة غير متاحة مؤقتاً. حاول بعد قليل";
 
     @ExceptionHandler(ApplicationException.class)
     ProblemDetail handleApp(ApplicationException ex) {
@@ -103,6 +112,12 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.PAYLOAD_TOO_LARGE, "الملف أكبر من الحجم المسموح");
     }
 
+    /** An upload that broke off or was put together wrong. */
+    @ExceptionHandler(MultipartException.class)
+    ProblemDetail handleBrokenUpload(MultipartException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "لم يصل الملف كاملاً. حاول رفعه مرة أخرى");
+    }
+
     @ExceptionHandler(NoResourceFoundException.class)
     ProblemDetail handleNoResource(NoResourceFoundException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.NOT_FOUND, "المسار المطلوب غير موجود");
@@ -123,8 +138,9 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.FORBIDDEN, "ليس لديك صلاحية لهذا الإجراء");
     }
 
-    @ExceptionHandler(OptimisticLockingFailureException.class)
-    ProblemDetail handleOptimisticLock(OptimisticLockingFailureException ex) {
+    /** Somebody saved the row first, or two requests waited on each other and the database let one go. */
+    @ExceptionHandler(ConcurrencyFailureException.class)
+    ProblemDetail handleConcurrentChange(ConcurrencyFailureException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "تم تعديل هذا العنصر من مكان آخر. حدّث الصفحة وحاول من جديد");
     }
@@ -172,15 +188,26 @@ public class GlobalExceptionHandler {
         return pd;
     }
 
-    @ExceptionHandler(SQLTransientConnectionException.class)
-    ProblemDetail handleDbDown(SQLTransientConnectionException ex) {
+    /** Named by what Spring wraps it in: a handler for the wrapped SQL exception
+     *  alone never runs, handleUnexpected below matches the wrapper first. */
+    @ExceptionHandler({CannotCreateTransactionException.class, DataAccessResourceFailureException.class,
+            SQLTransientConnectionException.class})
+    ProblemDetail handleDbDown(Exception ex) {
         log.warn("Database unreachable: {}", ex.getMessage());
-        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
-                "الخدمة غير متاحة مؤقتاً. حاول بعد قليل");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE, UNAVAILABLE);
     }
 
     @ExceptionHandler(Exception.class)
     ProblemDetail handleUnexpected(Exception ex, HttpServletRequest request) {
+        // The page was closed or the line dropped in the middle of an answer:
+        // nobody to answer, and nothing went wrong here.
+        if (DisconnectedClientHelper.isClientDisconnectedException(ex)) return null;
+        // Spring's own refusals of a malformed request (wrong content type, a
+        // missing header...) are the caller's mistake, not a server error.
+        if (ex instanceof ErrorResponse refused && refused.getStatusCode().is4xxClientError()) {
+            HttpStatusCode status = refused.getStatusCode();
+            return ProblemDetail.forStatusAndDetail(status, "صيغة الطلب غير صالحة");
+        }
         String ref = UUID.randomUUID().toString().substring(0, 8);
         log.error("Unhandled error ref={} path={}", ref, request.getRequestURI(), ex);
         ProblemDetail pd = ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,

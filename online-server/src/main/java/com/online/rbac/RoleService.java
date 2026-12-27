@@ -68,7 +68,11 @@ public class RoleService {
             throw new DuplicateResourceException("اسم الدور موجود بالفعل");
         }
         role.setName(name);
-        return RoleDto.of(roles.save(role));
+        RoleDto dto = RoleDto.of(roles.save(role));
+        // The name is part of the authorities: GrantGuard.checkNotPeer compares it,
+        // and a cached old one would hide colleagues who hold the same role.
+        permissionCache.evictAll();
+        return dto;
     }
 
     @Transactional
@@ -77,17 +81,12 @@ public class RoleService {
         if (GrantGuard.SUPER_ADMIN.equals(role.getName()) && !guard.callerIsSuperAdmin()) {
             throw new BusinessRuleException(HttpStatus.FORBIDDEN, "لا يمكنك تعديل هذا الدور");
         }
-        Set<Permission> resolved = new HashSet<>();
-        if (permissionIds != null) {
-            for (UUID pid : permissionIds) {
-                resolved.add(permissions.findById(pid)
-                        .orElseThrow(() -> new ResourceNotFoundException("صلاحية غير موجودة")));
-            }
-        }
+        Set<UUID> wanted = new HashSet<>(permissionIds);
+        List<Permission> resolved = permissions.findAllById(wanted);
+        if (resolved.size() != wanted.size()) throw new ResourceNotFoundException("صلاحية غير موجودة");
         // Only newly added permissions are checked: the caller must hold each one.
         Set<UUID> current = role.getPermissions().stream().map(Permission::getId).collect(Collectors.toSet());
-        Set<UUID> next = resolved.stream().map(Permission::getId).collect(Collectors.toSet());
-        if (!next.containsAll(current)) {
+        if (!wanted.containsAll(current)) {
             if (GrantGuard.SUPER_ADMIN.equals(role.getName())) {
                 throw new BusinessRuleException(HttpStatus.FORBIDDEN, "لا يمكن تقليل صلاحيات دور المدير العام");
             }

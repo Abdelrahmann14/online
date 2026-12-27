@@ -1,18 +1,41 @@
-import { lazy, Suspense, type ComponentType, type ReactNode } from "react";
+import { Component, lazy, Suspense, type ComponentType, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "@/auth/AuthContext";
 import { Protected, RequireAdmin } from "@/auth/guards";
 import { RequirePermission } from "@/auth/RequirePermission";
 import { DeviceSync } from "@/components/DeviceSetup";
-import { Loader } from "@/components/ui";
+import { ErrorState, Loader } from "@/components/ui";
 import { PublicLayout } from "@/pages/PublicLayout";
 import { LoginPage } from "@/modules/auth/LoginPage";
 import { HomePage } from "@/modules/public/HomePage";
 
+/** The site is published again while this tab is open: the files its other pages
+ *  live in are gone from the server, and loading the site again brings the new
+ *  ones. Once a minute at most, so a file that is really missing cannot loop. */
+function reloadForNewVersion(): boolean {
+  if (!navigator.onLine) return false;
+  const KEY = "online.reloadedAt";
+  try {
+    if (Date.now() - Number(sessionStorage.getItem(KEY) ?? 0) < 60_000) return false;
+    sessionStorage.setItem(KEY, String(Date.now()));
+  } catch {
+    return false;
+  }
+  window.location.reload();
+  return true;
+}
+
+/** Fetches a page's code; the loader stays up while the site reloads. */
+const fetchPage = <T,>(load: () => Promise<T>): Promise<T> =>
+  load().catch((e: unknown) => {
+    if (reloadForNewVersion()) return new Promise<never>(() => {});
+    throw e;
+  });
+
 /* Only the landing page and sign-in ship up front; every other page is its
    own chunk, fetched the first time it is opened. */
 const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
-  lazy(() => load().then((m) => ({ default: m[name] })));
+  lazy(() => fetchPage(load).then((m) => ({ default: m[name] })));
 const AdminLayout = page(() => import("@/pages/AdminLayout"), "AdminLayout");
 const StudentLayout = page(() => import("@/pages/StudentLayout"), "StudentLayout");
 const SignupPage = page(() => import("@/modules/auth/SignupPage"), "SignupPage");
@@ -47,9 +70,11 @@ const MyLecturesPage = page(() => import("@/modules/student/MyLecturesPage"), "M
  *  there links on to the admin panel. The one exception is a course picked on
  *  the landing page (`open`), which opens right after. */
 function LoginRoute() {
-  const { user } = useAuth();
+  const { user, loading } = useAuth();
   const open = (useLocation().state as { open?: string } | null)?.open;
   if (user) return <Navigate to={open ?? "/user"} replace />;
+  // A saved session still being checked: no form that disappears a moment later.
+  if (loading) return <Loader />;
   return <LoginPage />;
 }
 
@@ -60,17 +85,60 @@ const TEAM_PERMS = ["create:team", "update:team", "delete:team"];
 
 /** /admin itself: the first back-office page this staff member may open. */
 const AdminIndex = lazy(() =>
-  import("@/pages/AdminLayout").then((m) => ({
+  fetchPage(() => import("@/pages/AdminLayout")).then((m) => ({
     default: function AdminIndex() {
       return <Navigate to={m.useAdminHome()} replace />;
     },
   })),
 );
 
+/** A page that fails while drawing (or whose code never arrived) would take the
+ *  whole app down to a blank screen; this says so instead. Going to another
+ *  address, with the back button for one, tries that page as usual. */
+class PageErrors extends Component<{ at: string; children: ReactNode }, { failedAt: string | null }> {
+  state = { failedAt: null as string | null };
+
+  static getDerivedStateFromError() {
+    return { failedAt: "" };
+  }
+
+  componentDidCatch() {
+    this.setState({ failedAt: this.props.at });
+  }
+
+  componentDidUpdate() {
+    if (this.state.failedAt && this.state.failedAt !== this.props.at) this.setState({ failedAt: null });
+  }
+
+  render() {
+    if (this.state.failedAt === null) return this.props.children;
+    return (
+      <div className="grid min-h-screen place-items-center bg-canvas px-16">
+        <div className="w-full max-w-md animate-fade-in-up">
+          <ErrorState
+            message="تعذّر فتح هذه الصفحة"
+            error={{ detail: "أعد المحاولة، وإذا تكرر ذلك فتأكد من الإنترنت" }}
+            onRetry={() => window.location.reload()}
+          />
+        </div>
+      </div>
+    );
+  }
+}
+
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
       <DeviceSync />
+      <Pages />
+    </BrowserRouter>
+  );
+}
+
+function Pages() {
+  const { pathname } = useLocation();
+  return (
+    <PageErrors at={pathname}>
       <Suspense fallback={<Loader />}>
       <Routes>
         <Route path="/login" element={<LoginRoute />} />
@@ -138,7 +206,7 @@ export default function App() {
           <Route path="courses/:courseId/lectures/:lectureId" element={gate("read:courses", <LectureContentPage />)} />
           <Route
             path="courses/:courseId/lectures/:lectureId/items/:itemId/questions"
-            element={gate("read:courses", <QuestionsBuilderPage />)}
+            element={gate("read:exams", <QuestionsBuilderPage />)}
           />
           <Route path="offers" element={gate("read:offers", <OffersPage />)} />
           <Route path="vouchers" element={gate("read:vouchers", <VouchersPage />)} />
@@ -151,6 +219,6 @@ export default function App() {
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
       </Suspense>
-    </BrowserRouter>
+    </PageErrors>
   );
 }

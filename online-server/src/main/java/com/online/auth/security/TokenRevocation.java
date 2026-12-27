@@ -49,14 +49,17 @@ public class TokenRevocation {
                 "select exists (select 1 from revoked_token where jti = :j)",
                 new MapSqlParameterSource("j", jti), Boolean.class));
         if (cache.size() > MAX_CACHE) cache.clear();
-        cache.put(jti, revoked ? Instant.MAX : now.plus(VALID_TTL));
-        return revoked;
+        // A logout that landed while we were reading wins: our "still valid" is older than it.
+        Instant kept = cache.merge(jti, revoked ? Instant.MAX : now.plus(VALID_TTL),
+                (old, fresh) -> old == Instant.MAX ? old : fresh);
+        return kept == Instant.MAX;
     }
 
-    /** Kills one token. Idempotent. */
+    /** Kills one token. Idempotent; an account deleted meanwhile has no tokens left to kill. */
     public void revoke(UUID jti, UUID userId, Instant expiresAt) {
         jdbc.update("""
-                insert into revoked_token (jti, user_id, expires_at) values (:j, :u, :e)
+                insert into revoked_token (jti, user_id, expires_at)
+                select :j, id, :e from app_user where id = :u
                 on conflict (jti) do nothing""",
                 new MapSqlParameterSource("j", jti).addValue("u", userId)
                         .addValue("e", Timestamp.from(expiresAt != null ? expiresAt : Instant.now().plus(Duration.ofDays(31)))));
