@@ -75,6 +75,7 @@ class SignupServiceTest {
         when(form.validate(anyMap(), eq(PHONE), anyMap()))
                 .thenReturn(new SignupFormService.Answers(Map.of(parent, PARENT)));
         when(users.findByEmailIgnoreCase(anyString())).thenReturn(Optional.empty());
+        when(form.asSent(any())).thenReturn(Map.of("parent_phone", PARENT));
         when(users.saveAndFlush(any())).thenAnswer(i -> i.getArgument(0));
         service = new SignupService(users, grades, roles, encoder, auth, new SignupProperties(true, 5, 60), form,
                 settings, requests, codes, new ObjectMapper(), mock(PlatformTransactionManager.class));
@@ -82,7 +83,7 @@ class SignupServiceTest {
 
     private SignupRequest form() {
         return new SignupRequest("أحمد", "محمد علي", "ahmed25@gmail.com", "secret123", PHONE, grade.getId(), "male",
-                Map.of("parent_phone", PARENT), "");
+                Map.of("parent_phone", PARENT, "not_on_the_form", "JUNK"), "");
     }
 
     private AppUser saved() {
@@ -98,7 +99,8 @@ class SignupServiceTest {
         assertThat(r.step()).isEqualTo("done");
         assertThat(saved().getStatus()).isEqualTo("active");
         verify(auth).issueSession(any());
-        verifyNoInteractions(codes, requests);
+        verifyNoInteractions(codes);
+        verify(requests, never()).open(any());
     }
 
     @Test
@@ -126,7 +128,7 @@ class SignupServiceTest {
         assertThat(r.code()).isEqualTo(sent);
         verify(codes).requireOnWhatsApp(Map.of("phone", PHONE, "parent_phone", PARENT));
         verify(users, never()).saveAndFlush(any());
-        assertThat(kept.getValue()).contains("HASH").doesNotContain("secret123");
+        assertThat(kept.getValue()).contains("HASH").doesNotContain("secret123", "JUNK");
 
         when(codes.verify(sent.id(), Purpose.signup, null, "123456"))
                 .thenReturn(new Proven(sent.id(), null, PHONE, kept.getValue()));
@@ -158,9 +160,22 @@ class SignupServiceTest {
         assertThatThrownBy(() -> service.register(form())).hasMessageContaining("مسجّل من قبل");
         old.setStatus("pending");
         assertThatThrownBy(() -> service.register(form())).hasMessageContaining("قيد المراجعة");
-        verify(users, never()).delete(any());
+        verify(requests, never()).dropRejected(any());
         old.setStatus("rejected");
         assertThat(service.register(form()).step()).isEqualTo("review");
-        verify(users).delete(old);
+        InOrder order = inOrder(requests, users);
+        order.verify(requests).dropRejected("ahmed25@gmail.com");
+        order.verify(users).saveAndFlush(any());
+    }
+
+    /** Another signup with the email got in between the check and the insert: it stays, the unique index refuses ours. */
+    @Test
+    void onlyARejectedAccountEverMakesRoom() {
+        when(settings.get()).thenReturn(new Rules(false, true));
+        AppUser winner = new AppUser();
+        winner.setStatus("pending");
+        when(users.findByEmailIgnoreCase("ahmed25@gmail.com")).thenReturn(Optional.empty(), Optional.empty(), Optional.of(winner));
+        service.register(form());
+        verify(users, never()).delete(any());
     }
 }

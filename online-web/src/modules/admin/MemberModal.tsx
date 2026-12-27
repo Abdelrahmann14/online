@@ -28,7 +28,7 @@ import type { MemberLecture } from "./types";
 import { useClientPaging } from "@/lib/hooks";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import type { SignupOptions } from "@/auth/types";
-import { AnswersGrid, answersFrom, answersPayload, type Answers, type FormField } from "@/modules/auth/dynamicFields";
+import { AnswersGrid, answersFrom, answersPayload, fieldsFrom, type Answers, type FormField } from "@/modules/auth/dynamicFields";
 import { useAuth } from "@/auth/AuthContext";
 import {
   assignUserPermissions,
@@ -77,7 +77,14 @@ export function MemberModal({ userId, open, onClose }: { userId: string | null; 
   const [answers, setAnswers] = useState<Answers>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
 
-  const detail = useQuery({ queryKey: ["user", userId], queryFn: () => getUser(userId!), enabled: open && !isCreate });
+  // Read again on every open: the form is saved whole, so one filled from an old
+  // copy would undo what the student or a colleague changed since.
+  const detail = useQuery({
+    queryKey: ["user", userId],
+    queryFn: () => getUser(userId!),
+    enabled: open && !isCreate,
+    staleTime: 0,
+  });
   const rolesQ = useQuery({ queryKey: ["roles"], queryFn: listRoles, enabled: open && canRoles });
   const permsQ = useQuery({ queryKey: ["permissions"], queryFn: listPermissions, enabled: open && canPerms });
   const gradesQ = useQuery({ queryKey: ["grades"], queryFn: () => listGrades(false), enabled: open });
@@ -89,7 +96,7 @@ export function MemberModal({ userId, open, onClose }: { userId: string | null; 
     enabled: open && isCreate,
   });
   const formFields: FormField[] = useMemo(
-    () => (isCreate ? (formOptionsQ.data?.fields ?? []) : (detail.data?.extra_fields ?? []).map((x) => x.field)),
+    () => (isCreate ? (formOptionsQ.data?.fields ?? []) : fieldsFrom(detail.data?.extra_fields ?? [])),
     [isCreate, formOptionsQ.data, detail.data],
   );
 
@@ -112,13 +119,17 @@ export function MemberModal({ userId, open, onClose }: { userId: string | null; 
   // edits not saved yet.
   const seeded = useRef({ info: "", roles: "", perms: "" });
   useEffect(() => {
-    if (!open) seeded.current = { info: "", roles: "", perms: "" };
+    if (open) return;
+    seeded.current = { info: "", roles: "", perms: "" };
+    setFilled("");
   }, [open]);
+  const [filled, setFilled] = useState("");
   const seedKey = open && userId ? userId : "";
 
   useEffect(() => {
-    if (seedKey && detail.data && seeded.current.info !== seedKey) {
+    if (seedKey && detail.data && !detail.isFetching && seeded.current.info !== seedKey) {
       seeded.current.info = seedKey;
+      setFilled(seedKey);
       const d = detail.data;
       setForm({
         first_name: d.first_name,
@@ -131,7 +142,7 @@ export function MemberModal({ userId, open, onClose }: { userId: string | null; 
       });
       setAnswers(answersFrom(d.extra_fields));
     }
-  }, [seedKey, detail.data]);
+  }, [seedKey, detail.data, detail.isFetching]);
 
   const roleOptions: Option[] = useMemo(
     () => (rolesQ.data ?? []).map((r) => ({ value: r.id, label: roleLabel(r.name) })),
@@ -148,17 +159,17 @@ export function MemberModal({ userId, open, onClose }: { userId: string | null; 
 
   // Map current role names / perm codes to ids for the selectors when editing.
   useEffect(() => {
-    if (seedKey && detail.data && rolesQ.data && seeded.current.roles !== seedKey) {
+    if (seedKey && detail.data && !detail.isFetching && rolesQ.data && seeded.current.roles !== seedKey) {
       seeded.current.roles = seedKey;
       setRoles(rolesQ.data.filter((r) => detail.data!.roles.includes(r.name)).map((r) => r.id));
     }
-  }, [seedKey, detail.data, rolesQ.data]);
+  }, [seedKey, detail.data, detail.isFetching, rolesQ.data]);
   useEffect(() => {
-    if (seedKey && detail.data && permsQ.data && seeded.current.perms !== seedKey) {
+    if (seedKey && detail.data && !detail.isFetching && permsQ.data && seeded.current.perms !== seedKey) {
       seeded.current.perms = seedKey;
       setPerms(permsQ.data.filter((p) => detail.data!.direct_permissions.includes(p.code)).map((p) => p.id));
     }
-  }, [seedKey, detail.data, permsQ.data]);
+  }, [seedKey, detail.data, detail.isFetching, permsQ.data]);
 
   function set<K extends keyof typeof form>(k: K, v: (typeof form)[K]) {
     setForm((f) => ({ ...f, [k]: v }));
@@ -242,8 +253,8 @@ export function MemberModal({ userId, open, onClose }: { userId: string | null; 
         ...(canSetPassword ? [{ id: "password", label: "كلمة المرور" }] : []),
       ];
 
-  const loadingDetail = !isCreate && detail.isLoading;
-  const detailFailed = !isCreate && detail.isError;
+  const detailFailed = !isCreate && detail.isError && filled !== userId;
+  const loadingDetail = !isCreate && !detailFailed && filled !== userId;
   const ready = !loadingDetail && !detailFailed;
 
   const title = isCreate

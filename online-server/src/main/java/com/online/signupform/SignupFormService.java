@@ -84,7 +84,7 @@ public class SignupFormService {
         for (SignupField f : fields.findByEnabledTrueOrderBySortOrderAscCreatedAtAsc()) {
             Object raw = answers.get(f.getFieldKey());
             try {
-                String v = normalise(f, raw);
+                String v = normalise(f, raw, null);
                 if (v == null) {
                     if (f.isRequired()) {
                         throw new Invalid("checkbox".equals(f.getType())
@@ -103,6 +103,13 @@ public class SignupFormService {
         }
         if (!errors.isEmpty()) throw new FieldValidationException(HttpStatus.BAD_REQUEST, errors);
         return new Answers(out);
+    }
+
+    /** Checked answers in the shape the form sends them, {key: value}: what may be kept and checked again. */
+    public Map<String, Object> asSent(Answers answers) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        answers.values().forEach((f, v) -> out.put(f.getFieldKey(), raw(f, v)));
+        return out;
     }
 
     /** Writes a new student's answers into user_field_value. */
@@ -163,24 +170,30 @@ public class SignupFormService {
     /**
      * Edits an existing member's answers (admin or the student themselves).
      * Only keys present in {@code answers} change; an empty value clears the
-     * existing answer unless the field is shown and required. Same format rules as signup.
+     * existing answer unless the field is shown and required. Same format rules
+     * as signup, for what is new: an answer sent back as it was stays, even if
+     * staff have since changed the field's choices or limits. Otherwise nothing
+     * else about that member could be saved.
      */
     @Transactional
     public void updateAnswers(AppUser user, Map<String, Object> answers) {
         if (answers == null || answers.isEmpty()) return;
         Map<String, SignupField> byKey = fields.findAll().stream()
                 .collect(Collectors.toMap(SignupField::getFieldKey, Function.identity()));
+        Map<UUID, UserFieldValue> stored = values.findByUserId(user.getId()).stream()
+                .collect(Collectors.toMap(UserFieldValue::getFieldId, Function.identity()));
         Map<String, String> errors = new LinkedHashMap<>();
         Map<SignupField, String> set = new LinkedHashMap<>();
-        List<SignupField> clear = new ArrayList<>();
+        List<UserFieldValue> clear = new ArrayList<>();
         answers.forEach((key, raw) -> {
             SignupField f = byKey.get(key);
             if (f == null) return;
+            UserFieldValue row = stored.get(f.getId());
+            boolean answered = row != null;
+            String old = answered ? row.getValue() : null;
             try {
-                String v = normalise(f, raw);
+                String v = answered && raw(f, old).equals(raw) ? old : normalise(f, raw, old);
                 if (v == null) {
-                    UserFieldValue.Key k = new UserFieldValue.Key(user.getId(), f.getId());
-                    boolean answered = values.existsById(k);
                     // A required field added after this member signed up stays
                     // empty without blocking other edits; only wiping an
                     // existing answer is refused.
@@ -189,7 +202,7 @@ public class SignupFormService {
                                 ? "يجب الموافقة على «" + f.getLabel() + "»"
                                 : f.getLabel() + " مطلوب");
                     }
-                    if (answered) clear.add(f);
+                    if (answered) clear.add(row);
                     return;
                 }
                 if (PARENT_PHONE.equals(f.getFieldKey()) && v.equals(user.getPhone())) {
@@ -201,15 +214,14 @@ public class SignupFormService {
             }
         });
         if (!errors.isEmpty()) throw new FieldValidationException(HttpStatus.BAD_REQUEST, errors);
-        clear.forEach(f -> values.deleteById(new UserFieldValue.Key(user.getId(), f.getId())));
+        values.deleteAll(clear);
         set.forEach((f, v) -> {
-            UserFieldValue row = values.findById(new UserFieldValue.Key(user.getId(), f.getId()))
-                    .orElseGet(() -> {
-                        UserFieldValue r = new UserFieldValue();
-                        r.setUserId(user.getId());
-                        r.setFieldId(f.getId());
-                        return r;
-                    });
+            UserFieldValue row = stored.computeIfAbsent(f.getId(), id -> {
+                UserFieldValue r = new UserFieldValue();
+                r.setUserId(user.getId());
+                r.setFieldId(id);
+                return r;
+            });
             // updated_at = when the ANSWER changed, not every profile save.
             if (v.equals(row.getValue())) return;
             row.setValue(v);
@@ -355,8 +367,9 @@ public class SignupFormService {
         return max != null ? max : ("textarea".equals(type) ? 1000 : 190);
     }
 
-    /** null = empty answer. Throws Invalid with an Arabic message on a bad value. */
-    private String normalise(SignupField f, Object raw) {
+    /** null = empty answer. Throws Invalid with an Arabic message on a bad value.
+     *  {@code old}: the stored answer; its choices stay allowed when staff took them off the list. */
+    private String normalise(SignupField f, Object raw, String old) {
         String label = f.getLabel();
         switch (f.getType()) {
             case "checkbox" -> {
@@ -366,7 +379,8 @@ public class SignupFormService {
             case "multiselect" -> {
                 if (raw == null) return null;
                 if (!(raw instanceof Collection<?> list)) throw new Invalid("قيمة غير صالحة في «" + label + "»");
-                List<String> opts = options(f);
+                Set<String> opts = new HashSet<>(options(f));
+                if (old != null) opts.addAll(read(old));
                 LinkedHashSet<String> picked = new LinkedHashSet<>();
                 for (Object o : list) {
                     String s = String.valueOf(o);
@@ -381,7 +395,8 @@ public class SignupFormService {
         if (raw != null && !(raw instanceof String) && !(raw instanceof Number)) {
             throw new Invalid("قيمة غير صالحة في «" + label + "»");
         }
-        String s = raw == null ? null : String.valueOf(raw).trim();
+        // The database holds no NUL character.
+        String s = raw == null ? null : String.valueOf(raw).replace("\u0000", "").trim();
         if (s == null || s.isEmpty()) return null;
 
         switch (f.getType()) {

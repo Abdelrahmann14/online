@@ -37,11 +37,14 @@ export const listRequests = (status: RequestStatus, q: string, page: number, siz
     `/signup-requests?${new URLSearchParams({ status, q, page: String(page), size: String(size) })}`,
   );
 export const waitingRequests = () => api.get<{ count: number }>("/signup-requests/count");
-export const approveRequests = (ids: string[]) => api.post<{ approved: number }>("/signup-requests/approve", { ids });
+/** `from`: the list they were picked from; one a colleague moved out of it meanwhile is skipped. */
+export const approveRequests = (ids: string[], from: RequestStatus) =>
+  api.post<{ approved: number }>("/signup-requests/approve", { ids, from });
 export const rejectRequest = (id: string, reason: string) =>
   api.post<void>(`/signup-requests/${id}/reject`, { reason: reason || null });
 export const getSignupSettings = () => api.get<SignupSettings>("/signup-requests/settings");
-export const setSignupSettings = (rules: SignupRules) => api.put<SignupSettings>("/signup-requests/settings", rules);
+/** Only the switch that was turned: a colleague may be turning the other one. */
+export const setSignupSettings = (rules: Partial<SignupRules>) => api.put<SignupSettings>("/signup-requests/settings", rules);
 
 /* ── The platform's WhatsApp number ── */
 

@@ -20,6 +20,7 @@ import { ArrowDown, ArrowUp, Eye, EyeOff, FormInput, Lock, Pencil, Plus, Trash2,
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError, errorMessage } from "@/lib/api";
 import {
+  asciiDigits,
   BOUNDED_TYPES,
   CHOICE_TYPES,
   DynamicField,
@@ -43,8 +44,7 @@ import type { SignupFieldAdmin } from "./types";
 
 /** Hard-wired account fields: shown so the teacher sees the whole form, never editable. */
 const CORE_FIELDS = [
-  "الاسم الأول",
-  "اسم العائلة",
+  "الاسم الكامل",
   "البريد الإلكتروني",
   "كلمة المرور",
   "الصف الدراسي",
@@ -748,7 +748,8 @@ function FieldEditor({
                 inputMode="numeric"
                 className="font-numeric"
                 value={d.min_value}
-                onChange={(e) => set("min_value", e.target.value.replace(/[^\d-]/g, ""))}
+                maxLength={9}
+                onChange={(e) => set("min_value", asciiDigits(e.target.value).replace(/[^\d-]/g, ""))}
                 error={errors.min_value}
               />
               <Field
@@ -758,7 +759,8 @@ function FieldEditor({
                 inputMode="numeric"
                 className="font-numeric"
                 value={d.max_value}
-                onChange={(e) => set("max_value", e.target.value.replace(/[^\d-]/g, ""))}
+                maxLength={9}
+                onChange={(e) => set("max_value", asciiDigits(e.target.value).replace(/[^\d-]/g, ""))}
                 error={errors.max_value}
               />
             </div>

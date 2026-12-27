@@ -99,9 +99,7 @@ public class UserService {
 
     @Transactional
     public UserDetail create(CreateUser req) {
-        if (users.existsByEmailIgnoreCase(req.email())) {
-            throw new DuplicateResourceException("هذا البريد مسجّل من قبل");
-        }
+        requireFreeEmail(req.email());
         AppUser u = new AppUser();
         u.setFirstName(req.first_name());
         u.setSecondName(req.second_name());
@@ -132,9 +130,7 @@ public class UserService {
     public UserDetail update(UUID id, UpdateUser req) {
         AppUser u = load(id);
         guard.checkCanManage(u);
-        if (!u.getEmail().equalsIgnoreCase(req.email()) && users.existsByEmailIgnoreCase(req.email())) {
-            throw new DuplicateResourceException("هذا البريد مسجّل من قبل");
-        }
+        if (!u.getEmail().equalsIgnoreCase(req.email())) requireFreeEmail(req.email());
         u.setFirstName(req.first_name());
         u.setSecondName(req.second_name());
         u.setEmail(req.email().trim().toLowerCase());
@@ -150,7 +146,7 @@ public class UserService {
     public UserDetail changeStatus(UUID id, String status) {
         AppUser u = load(id);
         guard.checkCanManage(u);
-        if ("pending".equals(u.getStatus()) || "rejected".equals(u.getStatus())) {
+        if (isRequest(u)) {
             throw new BusinessRuleException("هذا الحساب طلب تسجيل. راجعه من صفحة طلبات التسجيل");
         }
         if (!"active".equals(status)) {
@@ -182,6 +178,8 @@ public class UserService {
         }
         guard.checkCanManage(u);
         guard.checkNotPeer(u);
+        // A code being used by them right now either finishes first and is seen here, or waits and finds no account.
+        jdbc.queryForList("select id from app_user where id = :u for update", new MapSqlParameterSource("u", id));
         if (hasPaidHistory(id)) {
             throw new BusinessRuleException(HttpStatus.CONFLICT,
                     "لا يمكن حذف طالب له محاضرات أو استخدم أكوادًا. أوقف الحساب بدلًا من حذفه للاحتفاظ بسجله");
@@ -311,9 +309,25 @@ public class UserService {
 
     // ── helpers ─────────────────────────────────────────────────────────────
 
+    /** Staff are told when the email belongs to a signup request: the members list does not show it. */
+    private void requireFreeEmail(String email) {
+        users.findByEmailIgnoreCase(email).ifPresent(u -> {
+            throw new DuplicateResourceException(isRequest(u)
+                    ? "لهذا البريد طلب تسجيل. راجعه من صفحة طلبات التسجيل" : "هذا البريد مسجّل من قبل");
+        });
+    }
+
+    /** Signed up and not accepted by staff (yet). */
+    private static boolean isRequest(AppUser u) {
+        return "pending".equals(u.getStatus()) || "rejected".equals(u.getStatus());
+    }
+
     /** The last active SUPER_ADMIN can never be deactivated or lose the role. */
     private void requireAnotherActiveSuperAdmin(AppUser target) {
-        if (GrantGuard.isSuperAdmin(target) && "active".equals(target.getStatus())
+        if (!GrantGuard.isSuperAdmin(target)) return;
+        // One at a time: two of them suspending each other at once would each still count the other.
+        jdbc.queryForList("select pg_advisory_xact_lock(hashtext('last-super-admin'))", Map.of());
+        if ("active".equals(target.getStatus())
                 && users.countActiveByRoleName(GrantGuard.SUPER_ADMIN) <= 1) {
             throw new BusinessRuleException(HttpStatus.CONFLICT,
                     "هذا آخر مدير عام نشط في النظام. لا يمكن إيقافه أو إزالة دوره");

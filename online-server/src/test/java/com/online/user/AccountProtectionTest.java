@@ -160,6 +160,19 @@ class AccountProtectionTest {
         verify(users).delete(buyer);
     }
 
+    /** The members list does not show requests, so "already registered" alone would leave staff looking for it. */
+    @Test
+    void anEmailOfASignupRequestIsCalledThat() {
+        signIn(user(superAdmin), "ROLE_SUPER_ADMIN");
+        AppUser waiting = user(student);
+        CreateUser req = new CreateUser(" أحمد  علي ", "محمد", "new@example.com", "secret123", null, null, null, null, null);
+        assertThat(req.first_name()).isEqualTo("أحمد علي");
+        when(users.findByEmailIgnoreCase("new@example.com")).thenReturn(Optional.of(waiting));
+        assertThatThrownBy(() -> service.create(req)).hasMessageContaining("مسجّل من قبل");
+        waiting.setStatus("rejected");
+        assertThatThrownBy(() -> service.create(req)).hasMessageContaining("طلب تسجيل");
+    }
+
     /* ── helpers ── */
 
     private void assertForbidden(org.assertj.core.api.ThrowableAssert.ThrowingCallable call, String text) {

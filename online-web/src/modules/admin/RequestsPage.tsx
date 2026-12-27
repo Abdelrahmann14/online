@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import {
   Badge,
@@ -61,7 +61,8 @@ export function RequestsPage() {
   const listQ = useQuery({
     queryKey: ["signup-requests", tab, term, page, size],
     queryFn: () => listRequests(tab, term, page, size),
-    placeholderData: keepPreviousData,
+    // Never another tab's rows: they would stand here with this tab's buttons.
+    placeholderData: (prev, q) => (q?.queryKey[1] === tab ? prev : undefined),
     refetchInterval: 20_000,
   });
   const rows = listQ.data?.content ?? [];
@@ -81,11 +82,12 @@ export function RequestsPage() {
     qc.invalidateQueries({ queryKey: ["users"] });
   };
   const approve = useMutation({
-    mutationFn: (ids: string[]) => approveRequests(ids),
-    onSuccess: ({ approved }) => {
+    mutationFn: (ids: string[]) => approveRequests(ids, tab),
+    onSuccess: ({ approved }, ids) => {
+      const skipped = ids.length - approved;
       if (approved) toast.success(`تمت الموافقة على ${requestsCount(approved)}`);
-      else toast("تمت مراجعة هذا الطلب من قبل");
-      setPicked([]);
+      if (skipped) toast(skipped === 1 ? "طلب واحد راجعه عضو آخر من الفريق قبلك" : `${skipped} من الطلبات راجعها عضو آخر من الفريق قبلك`);
+      setPicked((p) => p.filter((id) => !ids.includes(id)));
       refresh();
     },
     onError: (e) => toast.error(errorMessage(e, "تعذّرت الموافقة على الطلب")),
@@ -247,8 +249,8 @@ function RequestCard({
       </div>
 
       <dl className="mt-16 grid grid-cols-1 gap-x-24 gap-y-10 border-t border-fog pt-16 sm:grid-cols-2 xl:grid-cols-3">
-        {details.map((d) => (
-          <div key={d.label} className="flex min-w-0 flex-col gap-[2px]">
+        {details.map((d, i) => (
+          <div key={i} className="flex min-w-0 flex-col gap-[2px]">
             <dt className="text-caption text-mid-gray">{d.label}</dt>
             <dd className="break-words text-body-sm font-semibold text-strong">
               {d.ltr ? (

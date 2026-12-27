@@ -2,6 +2,8 @@ package com.online.user;
 
 import com.online.auth.dto.LoginResponse;
 import com.online.auth.signup.SignupDtos.CodeBody;
+import com.online.auth.signup.SignupRateLimiter;
+import com.online.common.exception.TooManyAttemptsException;
 import com.online.user.dto.UserDetail;
 import com.online.user.dto.UserRequests.ChangePassword;
 import com.online.user.dto.UserRequests.ChangePhone;
@@ -37,8 +39,11 @@ public class ProfileController {
     private final UserService service;
     private final AvatarService avatars;
     private final OwnPhoneService phones;
+    private final SignupRateLimiter limiter;
 
-    public ProfileController(UserService service, AvatarService avatars, OwnPhoneService phones) {
+    public ProfileController(UserService service, AvatarService avatars, OwnPhoneService phones,
+                             SignupRateLimiter limiter) {
+        this.limiter = limiter;
         this.service = service;
         this.avatars = avatars;
         this.phones = phones;
@@ -84,6 +89,10 @@ public class ProfileController {
      *  shape as login) that this device must switch to. */
     @PutMapping("/password")
     public LoginResponse changePassword(@AuthenticationPrincipal String userId, @Valid @RequestBody ChangePassword req) {
+        // A device left signed in must not be a place to guess the password without end.
+        if (!limiter.tryAttempt("password:" + userId)) {
+            throw new TooManyAttemptsException("محاولات كثيرة لتغيير كلمة المرور. حاول بعد ساعة");
+        }
         return service.changeOwnPassword(UUID.fromString(userId), req);
     }
 

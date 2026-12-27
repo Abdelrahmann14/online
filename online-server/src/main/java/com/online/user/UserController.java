@@ -103,13 +103,13 @@ public class UserController {
 
     @PutMapping("/{id}/roles")
     @PreAuthorize("hasAuthority('PERM_associate:users:roles')")
-    public UserDetail assignRoles(@PathVariable UUID id, @RequestBody AssignRoles req) {
+    public UserDetail assignRoles(@PathVariable UUID id, @Valid @RequestBody AssignRoles req) {
         return service.assignRoles(id, req.role_ids());
     }
 
     @PutMapping("/{id}/permissions")
     @PreAuthorize("hasAuthority('PERM_associate:users:permissions')")
-    public UserDetail assignPermissions(@PathVariable UUID id, @RequestBody AssignPermissions req) {
+    public UserDetail assignPermissions(@PathVariable UUID id, @Valid @RequestBody AssignPermissions req) {
         return service.assignPermissions(id, req.permission_ids());
     }
 

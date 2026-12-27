@@ -20,6 +20,9 @@ public class SignupSettings {
      */
     public record Rules(boolean verify_whatsapp, boolean review_requests) {}
 
+    /** null = leave that switch as it is: two people may each be turning one. */
+    public record Change(Boolean verify_whatsapp, Boolean review_requests) {}
+
     private final NamedParameterJdbcTemplate jdbc;
     private final WhatsAppClient whatsapp;
 
@@ -33,14 +36,16 @@ public class SignupSettings {
                 (rs, i) -> new Rules(rs.getBoolean(1), rs.getBoolean(2)));
     }
 
-    public Rules set(Rules next) {
-        if (next.verify_whatsapp() && !get().verify_whatsapp() && !whatsapp.status().checking()) {
+    public Rules set(Change next) {
+        if (Boolean.TRUE.equals(next.verify_whatsapp()) && !get().verify_whatsapp() && !whatsapp.status().checking()) {
             throw new BusinessRuleException("اربط رقم واتساب المنصة أولًا، ثم فعّل تأكيد الأرقام");
         }
         jdbc.update("""
-                update signup_settings set verify_whatsapp = :v, review_requests = :r, updated_at = now(), updated_by = :by""",
+                update signup_settings set verify_whatsapp = coalesce(cast(:v as boolean), verify_whatsapp),
+                       review_requests = coalesce(cast(:r as boolean), review_requests),
+                       updated_at = now(), updated_by = :by""",
                 new MapSqlParameterSource("v", next.verify_whatsapp()).addValue("r", next.review_requests())
                         .addValue("by", SecurityContextHolder.getContext().getAuthentication().getName()));
-        return next;
+        return get();
     }
 }

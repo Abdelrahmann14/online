@@ -159,7 +159,8 @@ export function DigitBoxes({
             inputMode="numeric"
             autoComplete={autoComplete}
             autoFocus={autoFocus}
-            maxLength={16}
+            // Room for a number pasted with its country code and spaces, or a whole message.
+            maxLength={200}
             value={value}
             readOnly={readOnly}
             disabled={disabled}
@@ -202,8 +203,15 @@ function isEmpty(v: AnswerValue | undefined): boolean {
   return String(v).trim() === "";
 }
 
+/** An answer without the picks staff have since taken off the list: nobody could
+ *  see them to unpick them, and the server refuses them. */
+export function livePicks(f: FormField, v: AnswerValue | undefined): AnswerValue | undefined {
+  return f.type === "multiselect" && Array.isArray(v) ? v.filter((o) => f.options.includes(o)) : v;
+}
+
 /** Same rules and wording as the server. `studentPhone` enforces parent ≠ student. */
-export function validateField(f: FormField, v: AnswerValue | undefined, studentPhone?: string): string | undefined {
+export function validateField(f: FormField, answer: AnswerValue | undefined, studentPhone?: string): string | undefined {
+  const v = livePicks(f, answer);
   if (isEmpty(v)) {
     if (!f.required) return undefined;
     return f.type === "checkbox" ? `يجب الموافقة على «${f.label}»` : `${f.label} مطلوب`;
@@ -218,7 +226,7 @@ export function validateField(f: FormField, v: AnswerValue | undefined, studentP
     case "email":
       return EMAIL.test(s) && s.length <= 190 ? undefined : `${f.label}: بريد إلكتروني غير صالح`;
     case "number": {
-      const n = Number(asciiDigits(s));
+      const n = Number(asciiDigits(s).replace("٫", "."));
       if (!Number.isFinite(n)) return `${f.label}: اكتب رقماً صحيحاً`;
       if (f.min_value != null && n < f.min_value) return `${f.label}: أقل قيمة ${f.min_value}`;
       if (f.max_value != null && n > f.max_value) return `${f.label}: أكبر قيمة ${f.max_value}`;
@@ -286,7 +294,8 @@ export function DynamicField({
 
   if (f.type === "radio" || f.type === "multiselect") {
     const multi = f.type === "multiselect";
-    const picked = multi ? (Array.isArray(value) ? value : []) : [str];
+    const live = livePicks(f, value);
+    const picked = multi ? (Array.isArray(live) ? live : []) : [str];
     return (
       <fieldset className="flex flex-col gap-6">
         <legend className="mb-6 text-caption font-semibold text-charcoal">
@@ -399,7 +408,7 @@ export function DynamicField({
         maxLength={f.type === "text" ? (f.max_value ?? 190) : undefined}
         onChange={(e) => {
           const raw = e.target.value;
-          onChange(f.type === "number" ?asciiDigits(raw).replace(/[^\d.\-٫]/g, "") : raw);
+          onChange(f.type === "number" ? asciiDigits(raw).replace(/[^\d.\-٫]/g, "") : raw);
         }}
         onBlur={onBlur}
         error={error}
@@ -457,6 +466,16 @@ export function answersFrom(list: { field: FormField; value: AnswerValue | null 
   const out: Answers = {};
   for (const x of list) if (x.value != null) out[x.field.key] = x.value;
   return out;
+}
+
+/** A profile's fields for editing: a choice picked before staff took it off the
+ *  list stays on this member's list, so saving does not lose it. */
+export function fieldsFrom(list: { field: FormField; value: AnswerValue | null }[]): FormField[] {
+  return list.map(({ field, value }) => {
+    if (value == null || !CHOICE_TYPES.includes(field.type)) return field;
+    const old = (Array.isArray(value) ? value : [String(value)]).filter((o) => !field.options.includes(o));
+    return old.length ? { ...field, options: [...field.options, ...old] } : field;
+  });
 }
 
 /** Every listed field with its current value, for a save that may clear answers. */

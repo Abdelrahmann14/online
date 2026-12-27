@@ -17,6 +17,7 @@ import {
   ChoiceButton,
   DynamicField,
   fieldDomId,
+  livePicks,
   PhoneBoxes,
   validateField,
   type AnswerValue,
@@ -206,8 +207,11 @@ export function SignupPage() {
   const adminHome = useAdminHome();
   const navigate = useNavigate();
   const location = useLocation();
-  // The course picked on the landing page, if any: it opens after signup.
-  const open = (location.state as { open?: string } | null)?.open;
+  // `open`: the course picked on the landing page, if any: it opens after signup.
+  // `inReview`: the account waits for staff. Kept with the page's place in the
+  // history, so a refresh does not land on an empty form.
+  const state = location.state as { open?: string; inReview?: "whatsapp" | "site" } | null;
+  const { open, inReview } = state ?? {};
 
   const optionsQ = useQuery({
     queryKey: ["signup-options"],
@@ -222,8 +226,8 @@ export function SignupPage() {
   const [step, setStep] = useState<Step>(1);
   const [code, setCode] = useState<CodeSent | null>(null);
   const [resuming, setResuming] = useState(() => savedCodeId() != null);
-  // The account waits for staff: nothing more to do here.
-  const [inReview, setInReview] = useState(false);
+  const [resumeError, setResumeError] = useState<unknown>(null);
+  const [resumeTry, setResumeTry] = useState(0);
   const [touched, setTouched] = useState<Record<string, boolean>>({});
   const [tried, setTried] = useState<{ 1: boolean; 2: boolean }>({ 1: false, 2: false });
   const [serverErrors, setServerErrors] = useState<Record<string, string | undefined>>({});
@@ -249,13 +253,22 @@ export function SignupPage() {
         if (gone) return;
         setCode(c);
         setStep(3);
+        setResuming(false);
       })
-      .catch(() => saveCodeId(null)) // half an hour passed: start over
-      .finally(() => !gone && setResuming(false));
+      .catch((e) => {
+        if (gone) return;
+        if (e instanceof ApiError && e.status === 404) {
+          saveCodeId(null); // half an hour passed: start over, from the draft
+          setFormError(e.detail);
+          setResuming(false);
+        } else {
+          setResumeError(e); // a weak line: the code may still be good
+        }
+      });
     return () => {
       gone = true;
     };
-  }, []);
+  }, [resumeTry]);
 
   // Move focus to the step heading when the step changes (screen readers +
   // keyboard users land at the top of the new fields).
@@ -315,6 +328,7 @@ export function SignupPage() {
       focusField(bad);
       return;
     }
+    setFormError(null);
     setStep(2);
   }
 
@@ -329,7 +343,8 @@ export function SignupPage() {
     saveCodeId(null);
     clearDraft();
     if (res.step === "review") {
-      setInReview(true);
+      // Numbers are being checked = the platform's WhatsApp works, so the approval is announced there.
+      navigate(location.pathname, { replace: true, state: { ...state, inReview: verify ? "whatsapp" : "site" } });
       return;
     }
     creating.current = true;
@@ -350,6 +365,9 @@ export function SignupPage() {
     const keys = Object.keys(fieldErrors);
     if (!keys.length) return false;
     setServerErrors(fieldErrors);
+    // About a field this page does not show (yet): said in words instead.
+    const unseen = keys.filter((k) => stepOf(k) === 2 && !step2Keys.includes(k));
+    if (unseen.length) setFormError(unseen.map((k) => fieldErrors[k]).join("، "));
     if (keys.some((k) => stepOf(k) === 1)) setStep(1);
     else {
       setStep(2);
@@ -367,12 +385,26 @@ export function SignupPage() {
         const back = showFieldErrors(err);
         if (back || err.status === 404) {
           saveCodeId(null);
-          if (!back) {
+          // Staff may have changed the form since it was sent: show it as it is now.
+          if (back) void optionsQ.refetch();
+          else {
             setFormError(err.detail);
             setStep(2);
           }
         }
       }
+      throw err;
+    }
+  }
+
+  async function resendCode(): Promise<CodeSent> {
+    const path = `/auth/signup/codes/${code!.id}`;
+    try {
+      return await api.post<CodeSent>(`${path}/resend`);
+    } catch (err) {
+      // The answer can be lost on a weak line after the code went out: go on with that code.
+      const now = await api.get<CodeSent>(path).catch(() => null);
+      if (now && now.seconds > 0) return now;
       throw err;
     }
   }
@@ -394,7 +426,10 @@ export function SignupPage() {
     try {
       // Only the fields the teacher currently shows are sent.
       const sent: Answers = {};
-      for (const f of fields) if (answers[f.key] !== undefined) sent[f.key] = answers[f.key];
+      for (const f of fields) {
+        const v = livePicks(f, answers[f.key]);
+        if (v !== undefined) sent[f.key] = v;
+      }
       const [first, ...rest] = form.full_name.trim().split(/\s+/);
       const body: SignupBody = {
         first_name: first,
@@ -424,14 +459,36 @@ export function SignupPage() {
   if (inReview) {
     return (
       <AuthShell wide>
-        <InReview />
+        <InReview byWhatsApp={inReview === "whatsapp"} />
       </AuthShell>
     );
   }
   if (resuming) {
     return (
       <AuthShell wide>
-        <Loader />
+        {resumeError ? (
+          <div className="flex flex-col items-center gap-8">
+            <ErrorState
+              message="تعذّر الرجوع إلى خطوة تأكيد الرقم"
+              error={resumeError}
+              onRetry={() => {
+                setResumeError(null);
+                setResumeTry((n) => n + 1);
+              }}
+            />
+            <Button
+              variant="ghost"
+              onClick={() => {
+                saveCodeId(null);
+                setResuming(false);
+              }}
+            >
+              البدء من جديد
+            </Button>
+          </div>
+        ) : (
+          <Loader />
+        )}
       </AuthShell>
     );
   }
@@ -464,7 +521,7 @@ export function SignupPage() {
                 key={code.id}
                 sent={code}
                 onConfirm={confirmCode}
-                onResend={() => api.post<CodeSent>(`/auth/signup/codes/${code.id}/resend`)}
+                onResend={resendCode}
                 onEdit={() => {
                   saveCodeId(null);
                   setStep(2);
@@ -474,6 +531,7 @@ export function SignupPage() {
             </div>
           ) : step === 1 ? (
             <form key="s1" onSubmit={next} className="flex animate-fade-in flex-col gap-16" noValidate>
+              {formError && <FormError message={formError} />}
               <div className="flex flex-col gap-6">
                 <Field
                   id={fieldDomId("full_name")}
@@ -649,11 +707,7 @@ export function SignupPage() {
                 </div>
               )}
 
-              {formError && (
-                <div role="alert" className="rounded-buttons bg-danger-soft px-12 py-10">
-                  <FieldError message={formError} />
-                </div>
-              )}
+              {formError && <FormError message={formError} />}
 
               <div className="flex flex-col-reverse gap-12 sm:flex-row">
                 <BackLink label="رجوع" onClick={() => setStep(1)} disabled={submitting} className="h-auto self-stretch sm:self-auto" />
@@ -670,6 +724,14 @@ export function SignupPage() {
 }
 
 /* ───────────────────────────── pieces ───────────────────────────── */
+
+function FormError({ message }: { message: string }) {
+  return (
+    <div role="alert" className="rounded-buttons bg-danger-soft px-12 py-10">
+      <FieldError message={message} />
+    </div>
+  );
+}
 
 function Stepper({ steps, step, onBack }: { steps: typeof STEPS; step: Step; onBack: (to: Step) => void }) {
   return (
@@ -781,7 +843,7 @@ function Honeypot({ value, onChange }: { value: string; onChange: (v: string) =>
 }
 
 /** The form is in; staff look at it before the account opens. */
-function InReview() {
+function InReview({ byWhatsApp }: { byWhatsApp: boolean }) {
   return (
     <div className="flex animate-fade-in-up flex-col items-start gap-16 rounded-cards border border-fog bg-pure-white p-24 shadow-card">
       <span className="flex size-[44px] items-center justify-center rounded-pills bg-success-soft text-success-fg">
@@ -790,8 +852,9 @@ function InReview() {
       <div className="flex flex-col gap-6">
         <h1 className="text-body font-bold text-strong">وصلنا طلبك</h1>
         <p className="text-body-sm text-mid-gray">
-          يراجع فريق المنصة بياناتك الآن. ستصلك رسالة على واتساب عند الموافقة، وبعدها يمكنك تسجيل الدخول بالبريد وكلمة المرور
-          اللذين اخترتهما.
+          يراجع فريق المنصة بياناتك الآن. {byWhatsApp && "ستصلك رسالة على واتساب عند الموافقة. "}
+          بعد الموافقة يمكنك تسجيل الدخول بالبريد وكلمة المرور اللذين اخترتهما.{" "}
+          {!byWhatsApp && "لمعرفة حالة طلبك في أي وقت، حاول تسجيل الدخول."}
         </p>
       </div>
       <Link

@@ -21,6 +21,15 @@ class UserSearchSqlTest {
     }
 
     @Test
+    void aPhoneIsFoundHoweverItWasWritten() {
+        assertThat(UserSearchRepositoryImpl.phoneTerm("+20 101 234 5678")).isEqualTo("01012345678");
+        assertThat(UserSearchRepositoryImpl.phoneTerm("٠١٠١-٢٣٤")).isEqualTo("0101234");
+        assertThat(UserSearchRepositoryImpl.phoneTerm("0101")).isEqualTo("0101");
+        assertThat(UserSearchRepositoryImpl.phoneTerm("ahmed25")).isEqualTo("ahmed25");
+        assertThat(UserSearchRepositoryImpl.phoneTerm("+")).isEqualTo("+");
+    }
+
+    @Test
     void searchTextIsMatchedLiterally() {
         assertThat(UserSearchRepositoryImpl.escapeLike("50%_off\\")).isEqualTo("50\\%\\_off\\\\");
         assertThat(UserSearchRepositoryImpl.escapeLike("محمد")).isEqualTo("محمد");

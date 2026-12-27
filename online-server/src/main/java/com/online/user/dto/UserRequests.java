@@ -1,9 +1,11 @@
 package com.online.user.dto;
 
 import com.online.auth.security.MaxPasswordBytes;
+import com.online.auth.signup.SignupDtos;
 import com.online.common.util.PhoneNumbers;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
@@ -29,6 +31,8 @@ public final class UserRequests {
             Map<String, Object> answers
     ) {
         public CreateUser {
+            first_name = SignupDtos.clean(first_name);
+            second_name = SignupDtos.clean(second_name);
             email = email == null ? null : email.trim().toLowerCase();
             phone = PhoneNumbers.normalize(phone);
         }
@@ -46,6 +50,8 @@ public final class UserRequests {
             Map<String, Object> answers
     ) {
         public UpdateUser {
+            first_name = SignupDtos.clean(first_name);
+            second_name = SignupDtos.clean(second_name);
             email = email == null ? null : email.trim().toLowerCase();
             phone = PhoneNumbers.normalize(phone);
         }
@@ -55,9 +61,10 @@ public final class UserRequests {
             @NotBlank(message = "الحالة مطلوبة") @Pattern(regexp = "active|inactive", message = "الحالة غير صالحة") String status
     ) {}
 
-    public record AssignRoles(List<UUID> role_ids) {}
+    /* A list is required: a request without one must not read as "take everything away". */
+    public record AssignRoles(@NotNull(message = "الأدوار مطلوبة") List<UUID> role_ids) {}
 
-    public record AssignPermissions(List<UUID> permission_ids) {}
+    public record AssignPermissions(@NotNull(message = "الصلاحيات مطلوبة") List<UUID> permission_ids) {}
 
     public record SetPassword(
             @NotBlank(message = "كلمة المرور مطلوبة") @Size(min = 6, message = "كلمة المرور 6 أحرف على الأقل")
@@ -75,6 +82,8 @@ public final class UserRequests {
             Map<String, Object> answers
     ) {
         public UpdateProfile {
+            first_name = SignupDtos.clean(first_name);
+            second_name = SignupDtos.clean(second_name);
             phone = PhoneNumbers.normalize(phone);
         }
     }
@@ -82,7 +91,7 @@ public final class UserRequests {
     /** All a student may change about themselves here; their mobile goes through
      *  {@link ChangePhone} and the rest is staff's to change. */
     public record StudentProfile(
-            @jakarta.validation.constraints.NotNull(message = "اختر صفك الدراسي") UUID grade_id,
+            @NotNull(message = "اختر صفك الدراسي") UUID grade_id,
             /* null = leave as is. */
             String school
     ) {}

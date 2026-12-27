@@ -88,18 +88,17 @@ public class UserSearchRepositoryImpl implements UserSearchRepository {
                     + " where ur.user_id = u.id and r.name = :role)");
             params.put("role", role);
         }
-        String term = q == null ? "" : q.trim();
+        String term = q == null ? "" : q.trim().replaceAll("\\s+", " "); // names are stored with single spaces
         if (!term.isEmpty()) {
             where.append(" and u.id in (").append(MATCH).append(")");
-            params.put("pattern", "%" + escapeLike(term) + "%");
-            // Phones are stored with ASCII digits; accept a search typed in Arabic-Indic ones.
-            params.put("phonePattern", "%" + escapeLike(PhoneNumbers.asciiDigits(term)) + "%");
+            params.put("pattern", contains(term));
+            params.put("phonePattern", contains(phoneTerm(term)));
         }
 
         Query page = em.createNativeQuery("select u.id from app_user u" + where + orderBy(pageable.getSort()));
         params.forEach(page::setParameter);
         if (pageable.isPaged()) {
-            page.setFirstResult((int) pageable.getOffset());
+            page.setFirstResult((int) Math.min(pageable.getOffset(), Integer.MAX_VALUE));
             page.setMaxResults(pageable.getPageSize());
         }
         List<UUID> ids = ((List<?>) page.getResultList()).stream().map(UserSearchRepositoryImpl::uuid).toList();
@@ -121,6 +120,21 @@ public class UserSearchRepositoryImpl implements UserSearchRepository {
         if (parts.isEmpty()) parts.add("u.created_at desc");
         parts.add("u.id");
         return " order by " + String.join(", ", parts);
+    }
+
+    /**
+     * What to look for among the phones, which are stored as 01xxxxxxxxx: a
+     * number may be typed in Arabic digits, or pasted as "+20 101 234 5678".
+     */
+    public static String phoneTerm(String typed) {
+        String digits = PhoneNumbers.asciiDigits(typed);
+        String phone = digits.matches("[0-9+() -]+") ? PhoneNumbers.normalize(digits) : null;
+        return phone == null ? digits : phone;
+    }
+
+    /** LIKE pattern for "has this text in it". */
+    public static String contains(String text) {
+        return "%" + escapeLike(text) + "%";
     }
 
     /** LIKE pattern text matched literally (Postgres' default escape is the backslash). */

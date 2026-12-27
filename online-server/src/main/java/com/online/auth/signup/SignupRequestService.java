@@ -3,9 +3,9 @@ package com.online.auth.signup;
 import com.online.auth.security.PermissionService;
 import com.online.auth.signup.SignupRequestDtos.RequestRow;
 import com.online.common.exception.BusinessRuleException;
-import com.online.common.util.PhoneNumbers;
 import com.online.signupform.SignupFieldDtos.Answer;
 import com.online.signupform.SignupFormService;
+import com.online.user.repository.UserSearchRepositoryImpl;
 import com.online.whatsapp.WhatsAppOutbox;
 import com.online.whatsapp.WhatsAppProperties;
 import org.springframework.data.domain.Page;
@@ -52,6 +52,16 @@ public class SignupRequestService {
         jdbc.update("insert into signup_request (user_id) values (:u)", new MapSqlParameterSource("u", userId));
     }
 
+    /**
+     * Called before a new account's insert, in its transaction. One statement
+     * that looks at the status itself: whoever holds the email by now (another
+     * signup sent at the same moment, a request approved meanwhile) must stay.
+     */
+    void dropRejected(String email) {
+        jdbc.update("delete from app_user where lower(email) = lower(:e) and status = 'rejected'",
+                new MapSqlParameterSource("e", email));
+    }
+
     @Transactional(readOnly = true)
     public long waiting() {
         Long n = jdbc.queryForObject("select count(*) from signup_request r join app_user u on u.id = r.user_id where "
@@ -67,12 +77,13 @@ public class SignupRequestService {
                 .addValue("offset", page.getOffset());
         String where = " where " + (pending ? WAITING : "r.decision = :status");
         if (!pending) p.addValue("status", status);
-        if (q != null && !q.isBlank()) {
+        String typed = SignupDtos.clean(q);
+        if (typed != null) {
             where += " and " + """
                     (u.first_name || ' ' || u.second_name ilike :q or u.email ilike :q or u.phone like :digits
                      or exists (select 1 from user_field_value v where v.user_id = u.id and v.value ilike :q))""";
-            String term = q.trim().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
-            p.addValue("q", "%" + term + "%").addValue("digits", "%" + PhoneNumbers.asciiDigits(term) + "%");
+            p.addValue("q", UserSearchRepositoryImpl.contains(typed))
+                    .addValue("digits", UserSearchRepositoryImpl.contains(UserSearchRepositoryImpl.phoneTerm(typed)));
         }
         String from = " from signup_request r join app_user u on u.id = r.user_id";
         Long total = jdbc.queryForObject("select count(*)" + from + where, p, Long.class);
@@ -99,15 +110,20 @@ public class SignupRequestService {
                 page, total == null ? 0 : total);
     }
 
-    /** Requests someone else decided on meanwhile are skipped. Returns how many
-     *  were approved now. A rejected request may be approved after all. */
+    /**
+     * Requests someone else decided on meanwhile are skipped. Returns how many
+     * were approved now. A rejected request may be approved after all, but only
+     * from the rejected ones ({@code from}): a list of waiting requests drawn
+     * before a colleague refused one must not open that account.
+     */
     @Transactional
-    public int approve(List<UUID> ids, UUID staff) {
+    public int approve(List<UUID> ids, String from, UUID staff) {
         List<Map<String, Object>> done = jdbc.queryForList("""
                 update app_user set status = 'active', updated_at = now(), version = version + 1
-                 where id in (:ids) and status in ('pending', 'rejected')
+                 where id in (:ids) and status in (:from)
                    and exists (select 1 from signup_request r where r.user_id = app_user.id)
-                returning id, first_name, email, phone""", new MapSqlParameterSource("ids", ids));
+                returning id, first_name, email, phone""", new MapSqlParameterSource("ids", ids)
+                .addValue("from", from == null ? List.of("pending", "rejected") : List.of(from)));
         for (Map<String, Object> u : done) {
             UUID id = (UUID) u.get("id");
             decide(id, "approved", null, staff);

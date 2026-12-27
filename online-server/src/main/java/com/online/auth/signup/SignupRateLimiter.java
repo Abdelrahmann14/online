@@ -45,7 +45,7 @@ public class SignupRateLimiter {
         return true;
     }
 
-    /** Counts one submission only (no account): changing a number, for one. */
+    /** Counts one try only (no account): changing a number or a password. */
     public boolean tryAttempt(String key) {
         return take(tried, key, maxTried, Instant.now());
     }

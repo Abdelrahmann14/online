@@ -6,7 +6,7 @@ import { Badge, Button, FieldError, Modal, Select, type Option } from "@/compone
 import { ApiError, errorMessage } from "@/lib/api";
 import type { UserDetail } from "@/modules/admin/types";
 import { CodeStep } from "@/modules/auth/CodeStep";
-import { DynamicField, PhoneBoxes, validateField } from "@/modules/auth/dynamicFields";
+import { DynamicField, fieldsFrom, PhoneBoxes, validateField } from "@/modules/auth/dynamicFields";
 import { changePhone, confirmPhone, resendPhoneCode, updateStudentProfile } from "./api";
 
 /** The one signup answer a student may change themselves (the server allows no other). */
@@ -18,7 +18,11 @@ const SCHOOL = "school";
  */
 export function StudentInfo({ me, grades }: { me: UserDetail; grades: Option[] }) {
   const qc = useQueryClient();
-  const school = me.extra_fields.find((x) => x.field.key === SCHOOL);
+  // Staff may have made the field another kind of question: only one with a single written answer is edited here.
+  const school = me.extra_fields.find(
+    (x) => x.field.key === SCHOOL && x.field.type !== "multiselect" && x.field.type !== "checkbox",
+  );
+  const schoolField = school && fieldsFrom([school])[0];
   const savedSchool = typeof school?.value === "string" ? school.value : "";
   const [grade, setGrade] = useState(me.grade_id ?? "");
   const [schoolName, setSchoolName] = useState(savedSchool);
@@ -26,7 +30,7 @@ export function StudentInfo({ me, grades }: { me: UserDetail; grades: Option[] }
   const [changing, setChanging] = useState(false);
 
   const save = useMutation({
-    mutationFn: () => updateStudentProfile({ grade_id: grade, ...(school ? { school: schoolName } : {}) }),
+    mutationFn: () => updateStudentProfile({ grade_id: grade, ...(schoolName !== savedSchool ? { school: schoolName } : {}) }),
     onSuccess: () => {
       toast.success("تم حفظ البيانات");
       qc.invalidateQueries({ queryKey: ["profile"] });
@@ -40,7 +44,7 @@ export function StudentInfo({ me, grades }: { me: UserDetail; grades: Option[] }
   });
 
   function submit() {
-    const bad = school && schoolName !== savedSchool ? validateField(school.field, schoolName) : undefined;
+    const bad = schoolField && schoolName !== savedSchool ? validateField(schoolField, schoolName) : undefined;
     if (bad) return setErrors({ [SCHOOL]: bad });
     save.mutate();
   }
@@ -57,7 +61,7 @@ export function StudentInfo({ me, grades }: { me: UserDetail; grades: Option[] }
     { label: "البريد الإلكتروني", value: me.email, ltr: true },
     { label: "النوع", value: me.gender === "male" ? "طالب" : me.gender === "female" ? "طالبة" : null },
     ...me.extra_fields
-      .filter((x) => x.field.key !== SCHOOL)
+      .filter((x) => x !== school)
       .map((x) => ({ label: x.field.label, value: x.display, ltr: ["phone", "date", "number"].includes(x.field.type) })),
   ].filter((x) => x.value);
 
@@ -91,9 +95,9 @@ export function StudentInfo({ me, grades }: { me: UserDetail; grades: Option[] }
           />
           {errors.grade_id && <FieldError message={errors.grade_id} />}
         </div>
-        {school && (
+        {schoolField && (
           <DynamicField
-            field={school.field}
+            field={schoolField}
             value={schoolName}
             onChange={(v) => {
               setSchoolName(String(v));
@@ -112,8 +116,8 @@ export function StudentInfo({ me, grades }: { me: UserDetail; grades: Option[] }
       <section className="flex flex-col gap-16 border-t border-fog pt-20">
         <p className="text-body-sm text-mid-gray">لتغيير أي من هذه البيانات، تواصل مع فريق المنصة.</p>
         <dl className="grid grid-cols-1 gap-x-24 gap-y-16 sm:grid-cols-2">
-          {fixed.map((x) => (
-            <div key={x.label} className="flex min-w-0 flex-col gap-[2px]">
+          {fixed.map((x, i) => (
+            <div key={i} className="flex min-w-0 flex-col gap-[2px]">
               <dt className="text-caption text-mid-gray">{x.label}</dt>
               <dd className="break-words text-body-sm font-semibold text-strong">
                 {x.ltr ? (
@@ -156,6 +160,7 @@ function PhoneModal({ onClose, onChanged }: { onClose: () => void; onChanged: ()
       setError((e instanceof ApiError && e.errors.phone) || errorMessage(e, "تعذّر تغيير الرقم. حاول مرة أخرى")),
   });
   const submit = () => {
+    if (start.isPending) return; // Enter again while the first is on its way: one code, not two
     if (!/^01[0125]\d{8}$/.test(phone)) return setError("اكتب رقمًا صحيحًا من 11 رقمًا يبدأ بـ 010 أو 011 أو 012 أو 015");
     start.mutate();
   };

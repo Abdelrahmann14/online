@@ -102,8 +102,10 @@ public class SignupService {
         }
         // Everything about the form is settled before WhatsApp is involved.
         Checked checked = tx.execute(s -> check(req.email(), req.phone(), req.grade_id(), req.answers()));
+        // Only answers to fields on the form are kept: anything else sent along goes no further.
         NewStudent student = new NewStudent(req.first_name(), req.second_name(), req.email(),
-                passwordEncoder.encode(req.password()), req.phone(), req.grade_id(), req.gender(), req.answers());
+                passwordEncoder.encode(req.password()), req.phone(), req.grade_id(), req.gender(),
+                form.asSent(checked.answers()));
         if (!settings.get().verify_whatsapp()) {
             return tx.execute(s -> create(student, null));
         }
@@ -165,10 +167,7 @@ public class SignupService {
     private SignupResult create(NewStudent s, Instant phoneVerifiedAt) {
         Checked checked = check(s.email(), s.phone(), s.grade_id(), s.answers());
         // A refused request makes room for the new one with the same email.
-        users.findByEmailIgnoreCase(s.email()).ifPresent(old -> {
-            users.delete(old);
-            users.flush();
-        });
+        requests.dropRejected(s.email());
         boolean review = settings.get().review_requests();
         AppUser u = new AppUser();
         u.setFirstName(s.first_name());

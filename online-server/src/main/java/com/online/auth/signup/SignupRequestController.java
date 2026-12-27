@@ -4,6 +4,7 @@ import com.online.auth.signup.SignupRequestDtos.Approve;
 import com.online.auth.signup.SignupRequestDtos.Reject;
 import com.online.auth.signup.SignupRequestDtos.RequestRow;
 import com.online.auth.signup.SignupRequestDtos.Settings;
+import com.online.auth.signup.SignupSettings.Change;
 import com.online.auth.signup.SignupSettings.Rules;
 import com.online.whatsapp.WhatsAppClient;
 import jakarta.validation.Valid;
@@ -59,7 +60,7 @@ public class SignupRequestController {
     @PostMapping("/approve")
     @PreAuthorize("hasAuthority('PERM_approve:signup:requests')")
     public Map<String, Integer> approve(@Valid @RequestBody Approve req, @AuthenticationPrincipal String staff) {
-        return Map.of("approved", service.approve(req.ids(), UUID.fromString(staff)));
+        return Map.of("approved", service.approve(req.ids(), req.from(), UUID.fromString(staff)));
     }
 
     @PostMapping("/{id}/reject")
@@ -77,7 +78,7 @@ public class SignupRequestController {
 
     @PutMapping("/settings")
     @PreAuthorize("hasAuthority('PERM_update:signup:settings')")
-    public Settings setSettings(@RequestBody Rules req) {
+    public Settings setSettings(@RequestBody Change req) {
         return view(settings.set(req));
     }
 

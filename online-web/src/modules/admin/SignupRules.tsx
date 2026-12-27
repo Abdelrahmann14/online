@@ -20,7 +20,7 @@ export function SignupRules() {
 
   const save = useMutation({
     mutationFn: setSignupSettings,
-    onMutate: async (next: Rules) => {
+    onMutate: async (next: Partial<Rules>) => {
       await qc.cancelQueries({ queryKey: KEY });
       const prev = qc.getQueryData<SignupSettings>(KEY);
       if (prev) qc.setQueryData<SignupSettings>(KEY, { ...prev, ...next });
@@ -40,7 +40,6 @@ export function SignupRules() {
   if (q.isLoading) return <Skeleton className="h-[150px] w-full rounded-cards" />;
   if (q.isError || !q.data) return <ErrorState message="تعذّر تحميل شروط التسجيل" error={q.error} onRetry={() => q.refetch()} />;
   const s = q.data;
-  const rules: Rules = { verify_whatsapp: s.verify_whatsapp, review_requests: s.review_requests };
   const linkHint = canLink ? (
     <Link to="/admin/whatsapp" className="font-bold text-brand hover:underline">
       اربط رقم الواتساب
@@ -71,7 +70,7 @@ export function SignupRules() {
           <Switch
             checked={s.verify_whatsapp}
             disabled={!canEdit || save.isPending || (!s.verify_whatsapp && !s.whatsapp_connected)}
-            onChange={(v) => save.mutate({ ...rules, verify_whatsapp: v })}
+            onChange={(v) => save.mutate({ verify_whatsapp: v })}
             label="تأكيد الأرقام بالواتساب"
             description="يُرفض أي رقم ليس عليه واتساب، للطالب أو لولي الأمر، ويُرسل كود إلى رقم الطالب لتأكيده. ينطبق أيضًا عند تغيير الطالب لرقمه."
           />
@@ -82,11 +81,13 @@ export function SignupRules() {
         <Switch
           checked={s.review_requests}
           disabled={!canEdit || save.isPending}
-          onChange={(v) => save.mutate({ ...rules, review_requests: v })}
+          onChange={(v) => save.mutate({ review_requests: v })}
           label="مراجعة الطلبات قبل فتح الحساب"
           description={
             s.review_requests
-              ? "لا يستطيع الطالب الدخول إلا بعد الموافقة على طلبه، وتصله رسالة واتساب عند الموافقة."
+              ? s.whatsapp_connected
+                ? "لا يستطيع الطالب الدخول إلا بعد الموافقة على طلبه، وتصله رسالة واتساب عند الموافقة."
+                : "لا يستطيع الطالب الدخول إلا بعد الموافقة على طلبه. رقم الواتساب غير متصل، فلن تصله رسالة عند الموافقة."
               : "يدخل الطالب إلى حسابه بمجرد التسجيل، دون انتظار موافقة."
           }
         />

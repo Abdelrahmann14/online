@@ -1,6 +1,7 @@
 package com.online.auth.signup;
 
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 
 import com.online.signupform.SignupFieldDtos.Answer;
@@ -34,7 +35,9 @@ public final class SignupRequestDtos {
 
     public record Approve(
             @NotEmpty(message = "اختر طلبًا واحدًا على الأقل")
-            @Size(max = 200, message = "الحد الأقصى 200 طلب في المرة الواحدة") List<UUID> ids) {}
+            @Size(max = 200, message = "الحد الأقصى 200 طلب في المرة الواحدة") List<UUID> ids,
+            /* The list they were picked from: pending | rejected; null = either. */
+            @Pattern(regexp = "pending|rejected", message = "الحالة غير صالحة") String from) {}
 
     public record Reject(@Size(max = 300, message = "السبب طويل جدًا (300 حرف كحد أقصى)") String reason) {}
 

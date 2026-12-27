@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Button, Card, ErrorState, Field, Loader, PageHeader, Select, TabPanel, Tabs, type Option } from "@/components/ui";
 import { ApiError, errorMessage } from "@/lib/api";
-import { AnswersGrid, answersFrom, answersPayload, type Answers, type FormField } from "@/modules/auth/dynamicFields";
+import { AnswersGrid, answersFrom, answersPayload, fieldsFrom, type Answers, type FormField } from "@/modules/auth/dynamicFields";
 import { listGrades } from "@/modules/admin/api";
 import { useAuth } from "@/auth/AuthContext";
 import { Avatar, useAvatarUrl } from "@/components/Avatar";
@@ -28,7 +28,7 @@ export function ProfilePage() {
   const [answers, setAnswers] = useState<Answers>({});
   const [fieldErrors, setFieldErrors] = useState<Record<string, string | undefined>>({});
   const extraFields: FormField[] = useMemo(
-    () => (profileQ.data?.extra_fields ?? []).map((x) => x.field),
+    () => fieldsFrom(profileQ.data?.extra_fields ?? []),
     [profileQ.data],
   );
   useEffect(() => {
@@ -91,7 +91,7 @@ export function ProfilePage() {
   const tooShort = next.length > 0 && next.length < 6;
   const mismatch = confirm.length > 0 && confirm !== next;
 
-  if (profileQ.isError) {
+  if (profileQ.isError && !profileQ.data) {
     return (
       <div className="flex flex-col gap-24">
         <PageHeader title="الملف الشخصي" />
