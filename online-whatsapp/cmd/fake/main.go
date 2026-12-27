@@ -30,7 +30,7 @@ type pretend struct {
 func (p *pretend) Status() wa.Status {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	s := wa.Status{State: p.state, CapHour: 100, UsedHour: 12}
+	s := wa.Status{State: p.state, CapHour: 300, UsedHour: 12}
 	switch p.state {
 	case wa.StateQR:
 		c, _ := qr.Encode(strings.Repeat("pretend code ", 18), qr.M)

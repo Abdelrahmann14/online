@@ -40,7 +40,7 @@ go run ./cmd/bridge       # http://127.0.0.1:8011, for online-server only
 
 The bridge holds the one linked number: it says whether a number is on WhatsApp and
 sends the codes and approval messages (whatsmeow). Its rules keep the number in good
-standing: one question at a time, 1.5 to 3.5 seconds apart, 100 numbers an hour, known
+standing: one question at a time, 1.5 to 3.5 seconds apart, 300 numbers an hour, known
 numbers never asked again, and a 12-hour rest when WhatsApp says to slow down.
 
 It must run on the owner's computer, on their home internet. If the platform moves to a

@@ -8,13 +8,13 @@ import (
 )
 
 // Every question about a number passes here, one at a time with a gap, because bulk checking is what gets
-// a number restricted. The figures come from use: at 1000 an hour WhatsApp locks a number within a day,
-// with no warning first; at 100 an hour one has kept working.
+// a number restricted. What is known from use: at 1000 an hour WhatsApp locks a number within a day, with
+// no warning first; at 100 an hour one has kept working. Nothing in between has been tried.
 const (
 	minGap      = 1500 * time.Millisecond
 	maxGap      = 3500 * time.Millisecond
 	waitForTurn = 20 * time.Second
-	perHour     = 100
+	perHour     = 300 // the owner's figure (2026-12-27)
 	restAfter   = 12 * time.Hour
 
 	// A "yes" is kept for good. A "no" is asked again soon: the student may install WhatsApp and come back.
