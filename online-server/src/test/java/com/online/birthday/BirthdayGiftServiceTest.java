@@ -40,6 +40,21 @@ class BirthdayGiftServiceTest {
     }
 
     @Test
+    void bornOnLeapDayIsGiftedOnTheLastDayOfFebruary() {
+        LocalDate leapDay = LocalDate.of(2012, 2, 29);
+        assertThat(BirthdayGiftService.birthdayIn(2026, leapDay)).contains(LocalDate.of(2027, 2, 28));
+        assertThat(BirthdayGiftService.birthdayIn(2027, leapDay)).contains(LocalDate.of(2028, 2, 29));
+    }
+
+    @Test
+    void theSeasonRunsFromAugustToMay() {
+        assertThat(BirthdayGiftService.seasonOf(LocalDate.of(2026, 8, 1))).contains(2026);
+        assertThat(BirthdayGiftService.seasonOf(LocalDate.of(2027, 5, 31))).contains(2026);
+        assertThat(BirthdayGiftService.seasonOf(LocalDate.of(2027, 6, 1))).isEmpty();
+        assertThat(BirthdayGiftService.birthdayIn(2026, LocalDate.of(2010, 7, 15))).isEmpty();
+    }
+
+    @Test
     void notBeforeTheBirthday() {
         assertThat(BirthdayGiftService.due(student(JOINED, JOINED), 2026, BIRTHDAY.minusDays(1))).isEmpty();
     }

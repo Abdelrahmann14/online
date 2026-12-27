@@ -23,6 +23,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -237,6 +238,29 @@ class RedeemServiceTest {
         // Any other code: the lecture was there already, and that code is still good.
         assertThat(service.buyLecture(student, l.getId(), "OTHERCODE2").enrolled_lectures()).isZero();
         verify(vouchers, never()).save(any());
+    }
+
+    @Test
+    void aLectureTakenBackIsBoughtAgainWithANewCodeFromToday() {
+        Lecture l = lecture("online", "50");
+        Voucher v = staffCode("grade", "GRADECODE2");
+        v.setGradeId(courses.findById(l.getCourseId()).orElseThrow().getGradeId());
+        Enrollment old = new Enrollment();
+        old.setStatus("revoked");
+        old.setSource("manual");
+        old.setGrantedBy("staff-1");
+        old.setRevokedBy("staff-2");
+        old.setCreatedAt(Instant.parse("2026-10-01T10:00:00Z"));
+        when(enrollments.findByUserIdAndLectureId(student, l.getId())).thenReturn(Optional.of(old));
+
+        assertThat(service.buyLecture(student, l.getId(), "GRADECODE2").enrolled_lectures()).isEqualTo(1);
+
+        assertThat(old.getStatus()).isEqualTo("active");
+        assertThat(old.getSource()).isEqualTo("voucher");
+        assertThat(old.getVoucherId()).isEqualTo(v.getId());
+        assertThat(old.getGrantedBy()).isNull();
+        assertThat(old.getRevokedBy()).isEqualTo("staff-2"); // that it was taken back once stays known
+        assertThat(old.getCreatedAt()).isAfter(Instant.now().minusSeconds(60));
     }
 
     @Test
