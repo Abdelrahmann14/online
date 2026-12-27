@@ -130,7 +130,10 @@ public class UserService {
     public UserDetail update(UUID id, UpdateUser req) {
         AppUser u = load(id);
         guard.checkCanManage(u);
-        if (!u.getEmail().equalsIgnoreCase(req.email())) requireFreeEmail(req.email());
+        if (!u.getEmail().equalsIgnoreCase(req.email())) {
+            guard.checkNotPeer(u); // the old email stops signing in: as good as locking the colleague out
+            requireFreeEmail(req.email());
+        }
         u.setFirstName(req.first_name());
         u.setSecondName(req.second_name());
         u.setEmail(req.email().trim().toLowerCase());

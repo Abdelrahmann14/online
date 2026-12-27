@@ -12,6 +12,7 @@ import com.online.rbac.repository.PermissionRepository;
 import com.online.rbac.repository.RoleRepository;
 import com.online.signupform.SignupFormService;
 import com.online.user.dto.UserRequests.CreateUser;
+import com.online.user.dto.UserRequests.UpdateUser;
 import com.online.user.entity.AppUser;
 import com.online.user.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
@@ -90,6 +91,9 @@ class AccountProtectionTest {
         assertForbidden(() -> service.changeStatus(otherAdmin.getId(), "inactive"), "نفس دورك");
         assertForbidden(() -> service.delete(otherAdmin.getId(), me.getId()), "نفس دورك");
         assertForbidden(() -> service.setPassword(otherAdmin.getId(), "secret123"), "نفس دورك");
+        assertForbidden(() -> service.update(otherAdmin.getId(), named("other@example.com")), "نفس دورك");
+        assertThatCode(() -> service.update(otherAdmin.getId(), named(otherAdmin.getEmail()))).doesNotThrowAnyException();
+        assertThatCode(() -> service.update(me.getId(), named("mine@example.com"))).doesNotThrowAnyException();
         when(roles.findById(student.getId())).thenReturn(Optional.of(student));
         assertForbidden(() -> service.assignRoles(otherAdmin.getId(), List.of(student.getId())), "نفس دورك");
         verify(users, never()).delete(any());
@@ -178,6 +182,10 @@ class AccountProtectionTest {
     private void assertForbidden(org.assertj.core.api.ThrowableAssert.ThrowingCallable call, String text) {
         assertThatThrownBy(call).isInstanceOf(BusinessRuleException.class).hasMessageContaining(text)
                 .satisfies(e -> assertThat(((BusinessRuleException) e).getStatus()).isEqualTo(HttpStatus.FORBIDDEN));
+    }
+
+    private static UpdateUser named(String email) {
+        return new UpdateUser("أحمد", "محمد", email, null, null, null, null);
     }
 
     private AppUser user(Role... rs) {
