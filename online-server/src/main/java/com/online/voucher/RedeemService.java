@@ -10,6 +10,7 @@ import com.online.offer.entity.Offer;
 import com.online.offer.repository.OfferRepository;
 import com.online.common.exception.ResourceNotFoundException;
 import com.online.common.exception.TooManyAttemptsException;
+import com.online.common.util.PhoneNumbers;
 import com.online.enrollment.Enrollment;
 import com.online.enrollment.EnrollmentRepository;
 import com.online.offer.entity.OfferLecture;
@@ -28,11 +29,14 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
+import java.util.Locale;
 import java.util.UUID;
 
 @Service
 public class RedeemService {
+
+    /** voucher.code's width: nothing longer can be a code. */
+    private static final int MAX_CODE = 40;
 
     private final VoucherRepository vouchers;
     private final EnrollmentRepository enrollments;
@@ -80,8 +84,7 @@ public class RedeemService {
             // A grade code opens the lecture the student picks (see check / buyLecture).
             throw BusinessRuleException.invalid("اختر المحاضرة التي تريد فتحها بهذا الكود");
         }
-        requireAvailable(v);
-        requireSomethingNew(userId, v);
+        requireWorthSpending(userId, v);
         return spend(userId, v, null);
     }
 
@@ -100,8 +103,7 @@ public class RedeemService {
         catalog.requireOwnGrade(userId, gradeId);
         String gradeName = grades.findById(gradeId).map(g -> g.getLabelAr()).orElse(null);
         if (!"grade".equals(v.getTargetType())) {
-            requireAvailable(v);
-            requireSomethingNew(userId, v);
+            requireWorthSpending(userId, v);
             return new CheckResult(v.getTargetType(), gradeId, gradeName, List.of());
         }
         List<BuyableLecture> list = jdbc.query("""
@@ -120,9 +122,10 @@ public class RedeemService {
     }
 
     /**
-     * "شراء" on one lecture of a course page. A free lecture opens at once; a
-     * paid one needs a code that covers THIS lecture (its own code, or an offer
-     * that bundles it). A code for something else is refused unspent.
+     * "شراء" on one lecture of a course page. A free lecture (price 0, or any
+     * lecture of a center course) opens at once, and a code sent with it stays
+     * unspent; a paid one needs a code that covers THIS lecture (its own code,
+     * or an offer that bundles it). A code for something else is refused unspent.
      */
     @Transactional
     public RedeemResult buyLecture(UUID userId, UUID lectureId, String rawCode) {
@@ -137,11 +140,12 @@ public class RedeemService {
         // moment waits here, then sees the lecture open and is left unspent.
         lockStudent(userId);
         if (enrollments.existsByUserIdAndLectureIdAndStatus(userId, lectureId, "active")) {
-            return new RedeemResult("lecture", 0); // already bought
+            return new RedeemResult("lecture", openedByThisCode(userId, lectureId, rawCode) ? 1 : 0, null,
+                    List.of(lectureId));
         }
-        if (l.getPrice() == null || l.getPrice().signum() <= 0) {
+        if (isFree(l, c)) {
             enroll(userId, lectureId, "manual", null);
-            return new RedeemResult("free", 1);
+            return new RedeemResult("free", 1, null, List.of(lectureId));
         }
         if (rawCode == null || rawCode.isBlank()) {
             throw BusinessRuleException.invalid("أدخل كود الحصة");
@@ -162,6 +166,25 @@ public class RedeemService {
         return spend(userId, v, lectureId);
     }
 
+    /**
+     * The same code sent again for the lecture it already opened (the first
+     * answer was lost on a weak line): it is answered as the first time, not
+     * as "you have it, the code is unspent".
+     */
+    private boolean openedByThisCode(UUID userId, UUID lectureId, String rawCode) {
+        if (rawCode == null || rawCode.isBlank()) return false;
+        return enrollments.findByUserIdAndLectureId(userId, lectureId)
+                .map(Enrollment::getVoucherId)
+                .flatMap(vouchers::findById)
+                .filter(v -> v.getCode().equals(normalize(rawCode)))
+                .isPresent();
+    }
+
+    /** Free for everyone: price 0, or a lecture of a center course (always free, whatever its price field says). */
+    private static boolean isFree(Lecture l, Course c) {
+        return "center".equals(c.getType()) || l.getPrice() == null || l.getPrice().signum() <= 0;
+    }
+
     /** Mark the (locked, unused) code used and grant what it covers. `picked` = the grade code's lecture. */
     private RedeemResult spend(UUID userId, Voucher v, UUID picked) {
         v.setStatus("used");
@@ -177,49 +200,64 @@ public class RedeemService {
         } else if ("lecture".equals(v.getTargetType())) {
             enrolled = enroll(userId, v.getLectureId(), "voucher", v.getId()) ? 1 : 0;
         } else {
-            List<OfferLecture> bundle = offerLectures.findByOfferId(v.getOfferId());
+            List<UUID> bundle = offerLectures.findByOfferId(v.getOfferId()).stream()
+                    .map(OfferLecture::getLectureId).toList();
             int count = 0;
-            for (OfferLecture ol : bundle) {
-                if (enroll(userId, ol.getLectureId(), "offer", v.getId())) count++;
+            for (UUID lectureId : bundle) {
+                if (enroll(userId, lectureId, "offer", v.getId())) count++;
             }
             enrolled = count;
             String name = offers.findById(v.getOfferId()).map(o -> o.getName().strip()).orElse(null);
-            return new RedeemResult(v.getTargetType(), enrolled, name);
+            return new RedeemResult(v.getTargetType(), enrolled, name, bundle);
         }
-        return new RedeemResult(v.getTargetType(), enrolled);
+        return new RedeemResult(v.getTargetType(), enrolled, null, List.of(v.getUsedLectureId()));
     }
 
     /**
-     * Look the code up (row-locked when it is about to be spent). A wrong or
-     * already-used code counts against the student's guessing limit.
+     * Look the code up (row-locked when it is about to be spent). A wrong,
+     * stopped or already-used code counts against the student's guessing limit.
      */
     private Voucher findUnused(UUID userId, String rawCode, boolean forUpdate) {
-        if (limiter.isBlocked(userId)) {
+        if (!limiter.tryAcquire(userId)) {
             throw new TooManyAttemptsException("محاولات كثيرة بأكواد غير صحيحة. انتظر قليلًا، ثم حاول مرة أخرى");
         }
-        String code = rawCode.trim().toUpperCase();
-        Optional<Voucher> found = forUpdate ? vouchers.findByCodeForUpdate(code) : vouchers.findByCode(code);
-        if (found.isEmpty()) {
-            limiter.recordFailure(userId);
-            throw new ResourceNotFoundException("الكود غير صالح");
+        boolean wrong = false;
+        try {
+            String code = normalize(rawCode);
+            Voucher v = code.isEmpty() || code.length() > MAX_CODE ? null
+                    : (forUpdate ? vouchers.findByCodeForUpdate(code) : vouchers.findByCode(code)).orElse(null);
+            // A birthday gift's code works only for the student it was given to; to
+            // anyone else it reads exactly like a wrong code (checked before its
+            // status, so nothing about it shows).
+            if (v == null || (VoucherService.BIRTHDAY_ACTOR.equals(v.getCreatedBy()) && !giftedTo(v, userId))) {
+                wrong = true;
+                throw new ResourceNotFoundException("الكود غير صالح");
+            }
+            if ("used".equals(v.getStatus()) && userId.equals(v.getRedeemedBy())) {
+                // Not a guess: their own code again (often the first answer got lost on a weak line).
+                throw new BusinessRuleException("استخدمت هذا الكود من قبل. ستجد ما فتحه في «محاضراتي»");
+            }
+            if ("void".equals(v.getStatus())) {
+                wrong = true;
+                throw new BusinessRuleException(HttpStatus.CONFLICT, "هذا الكود تم إيقافه من الإدارة ولا يمكن استخدامه");
+            }
+            if (!"unused".equals(v.getStatus())) {
+                wrong = true;
+                throw new BusinessRuleException(HttpStatus.CONFLICT, "الكود غير صالح أو مستخدم من قبل");
+            }
+            return v;
+        } finally {
+            if (!wrong) limiter.release(userId);
         }
-        Voucher v = found.get();
-        // A birthday gift's code works only for the student it was given to; to
-        // anyone else it reads exactly like a wrong code (checked before its
-        // status, so nothing about it shows).
-        if (VoucherService.BIRTHDAY_ACTOR.equals(v.getCreatedBy()) && !giftedTo(v, userId)) {
-            limiter.recordFailure(userId);
-            throw new ResourceNotFoundException("الكود غير صالح");
-        }
-        if ("void".equals(v.getStatus())) {
-            limiter.recordFailure(userId);
-            throw new BusinessRuleException(HttpStatus.CONFLICT, "هذا الكود تم إيقافه من الإدارة ولا يمكن استخدامه");
-        }
-        if (!"unused".equals(v.getStatus())) {
-            limiter.recordFailure(userId);
-            throw new BusinessRuleException(HttpStatus.CONFLICT, "الكود غير صالح أو مستخدم من قبل");
-        }
-        return v;
+    }
+
+    /**
+     * A code as typed or pasted, in the form it is stored: capitals and Latin
+     * digits, without spaces, dashes or the invisible direction marks that come
+     * along when a code is copied out of an Arabic chat.
+     */
+    static String normalize(String raw) {
+        return PhoneNumbers.asciiDigits(raw).replaceAll("[\\s\\p{Z}\\p{C}\\p{Pd}\u0640]", "").toUpperCase(Locale.ROOT);
     }
 
     /** Whether this birthday code is the one this student's gift box holds. */
@@ -257,30 +295,53 @@ public class RedeemService {
                     .isPresent();
             default -> true;
         };
-        if (!available) {
-            throw new BusinessRuleException("هذا المحتوى غير متاح حاليًا");
-        }
+        if (!available) throw notAvailable();
+    }
+
+    private static BusinessRuleException notAvailable() {
+        return new BusinessRuleException("هذا المحتوى غير متاح حاليًا");
     }
 
     /**
-     * A lecture or offer code that would open nothing (the student already has
-     * its lecture, or every lecture in the offer) is refused before it is
-     * spent, so it is not wasted.
+     * A lecture or offer code that would open nothing the student has to pay
+     * for (they have it already, or what is left is free for everyone) is
+     * refused before it is spent, so it is not wasted.
      */
-    private void requireSomethingNew(UUID userId, Voucher v) {
+    private void requireWorthSpending(UUID userId, Voucher v) {
+        requireAvailable(v);
         if ("lecture".equals(v.getTargetType())) {
             if (enrollments.existsByUserIdAndLectureIdAndStatus(userId, v.getLectureId(), "active")) {
                 throw new BusinessRuleException("لديك هذه المحاضرة بالفعل. لم يتم استخدام الكود، ويمكنك إعطاؤه لشخص آخر");
             }
+            Lecture l = lectures.findById(v.getLectureId()).orElseThrow();
+            if (isFree(l, courses.findById(l.getCourseId()).orElseThrow())) {
+                throw new BusinessRuleException("هذه المحاضرة مجانية الآن، ويمكنك فتحها من صفحة الكورس دون كود. لم يتم استخدام الكود");
+            }
             return;
         }
         if (!"offer".equals(v.getTargetType())) return;
-        boolean anyNew = offerLectures.findByOfferId(v.getOfferId()).stream()
-                .anyMatch(ol -> !enrollments.existsByUserIdAndLectureIdAndStatus(userId, ol.getLectureId(), "active"));
-        if (!anyNew) {
+        Bundle b = jdbc.queryForObject("""
+                select count(*) as lectures,
+                       count(*) filter (where e.id is null) as missing,
+                       count(*) filter (where e.id is null and l.price > 0 and c.type = 'online') as missing_paid
+                from offer_lecture ol
+                join lecture l on l.id = ol.lecture_id
+                join course c on c.id = l.course_id
+                left join enrollment e on e.lecture_id = l.id and e.user_id = :u and e.status = 'active'
+                where ol.offer_id = :o""",
+                new MapSqlParameterSource("u", userId).addValue("o", v.getOfferId()),
+                (rs, i) -> new Bundle(rs.getInt("lectures"), rs.getInt("missing"), rs.getInt("missing_paid")));
+        if (b.lectures() == 0) throw notAvailable();
+        if (b.missing() == 0) {
             throw new BusinessRuleException("لديك كل محاضرات هذا العرض بالفعل. لم يتم استخدام الكود، ويمكنك إعطاؤه لشخص آخر");
         }
+        if (b.missingPaid() == 0) {
+            throw new BusinessRuleException("ما ينقصك من محاضرات هذا العرض مجاني، ويمكنك فتحه من صفحة الكورس دون كود. لم يتم استخدام الكود");
+        }
     }
+
+    /** An offer's lectures, those the student does not have, and those of them that cost money. */
+    private record Bundle(int lectures, int missing, int missingPaid) {}
 
     private UUID targetGrade(Voucher v) {
         if ("grade".equals(v.getTargetType())) return v.getGradeId();
@@ -308,6 +369,9 @@ public class RedeemService {
             existing.setStatus("active");
             existing.setSource(source);
             existing.setVoucherId(voucherId);
+            existing.setGrantedBy(null);
+            // Opened again today with a new code: that is its date in «محاضراتي» and in the statistics.
+            existing.setCreatedAt(Instant.now());
             existing.setUpdatedAt(Instant.now());
             enrollments.save(existing);
             return true;

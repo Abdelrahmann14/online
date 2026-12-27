@@ -28,7 +28,7 @@ public class Voucher implements Persistable<UUID> {
     private String code;
 
     @Column(name = "target_type", nullable = false)
-    private String targetType; // lecture | offer
+    private String targetType; // grade | offer | lecture (older codes)
 
     @Column(name = "lecture_id")
     private UUID lectureId;

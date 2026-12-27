@@ -13,6 +13,8 @@ export type BirthdayGift = {
   /** Free-lecture code for their grade; only once opened. */
   code: string | null;
   code_used: boolean | null;
+  /** Staff stopped the code: it opens nothing any more. */
+  code_stopped?: boolean | null;
   opened_at: string | null;
 };
 

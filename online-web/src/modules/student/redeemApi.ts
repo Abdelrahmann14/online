@@ -1,6 +1,14 @@
 import { api } from "@/lib/api";
 
-export type RedeemResult = { target_type: string; enrolled_lectures: number; offer_name?: string | null };
+export type RedeemResult = {
+  /** "free" = it needed no code (one sent with it stays unspent). */
+  target_type: string;
+  /** Newly opened lectures; 0 = the student had it already and no code was spent. */
+  enrolled_lectures: number;
+  offer_name?: string | null;
+  /** Every lecture the code covers, now open to the student. */
+  lecture_ids?: string[];
+};
 
 /** A paid online lecture a grade code can open. */
 export type BuyableLecture = { id: string; name: string; price: number; course_id: string; course_name: string };

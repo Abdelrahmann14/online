@@ -1,7 +1,7 @@
 import { useId, useState } from "react";
 import { Link } from "react-router-dom";
 import { Check, ChevronLeft, Layers } from "@/components/icons";
-import { formatNumber } from "@/lib/format";
+import { formatLectures, formatNumber } from "@/lib/format";
 import { offerImageUrl, type CatalogOffer } from "./catalog";
 import { CourseCover } from "./CourseCard";
 
@@ -23,7 +23,10 @@ export function OfferCard({ offer }: { offer: CatalogOffer }) {
   const hidden = offer.lectures.length - SHOWN;
   const pay = offer.final_price ?? offer.price;
   const discount = offer.discount && offer.discount > 0 ? offer.discount : null;
-  const saving = offer.lectures_value - pay;
+  // Only what the code would open for THIS student counts: comparing with the
+  // price of lectures they already have would promise a saving that isn't there.
+  const missingValue = offer.lectures.reduce((sum, l) => (l.owned ? sum : sum + l.price), 0);
+  const saving = missingValue - pay;
   const ownsAll = offer.owned_count >= offer.lecture_count;
 
   return (
@@ -34,7 +37,7 @@ export function OfferCard({ offer }: { offer: CatalogOffer }) {
           {offer.grade_label ? <span className={COVER_CHIP}>{offer.grade_label}</span> : <span />}
           <span className={`${COVER_CHIP} inline-flex items-center gap-4`}>
             <Layers className="size-[12px]" aria-hidden />
-            عرض · <bdi className="font-numeric">{formatNumber(offer.lecture_count)}</bdi> محاضرة
+            عرض · {formatLectures(offer.lecture_count)}
           </span>
         </div>
         {discount && (
@@ -102,9 +105,9 @@ export function OfferCard({ offer }: { offer: CatalogOffer }) {
           <dl className="flex flex-col gap-6 border-b border-dashed border-fog pb-12 text-body-sm">
             {saving > 0 && (
               <div className="flex items-baseline justify-between gap-8 text-mid-gray">
-                <dt>سعرها عند شرائها منفردة</dt>
+                <dt>{offer.owned_count > 0 ? "سعر المحاضرات المتبقية منفردة" : "سعرها عند شرائها منفردة"}</dt>
                 <dd>
-                  <s className="font-numeric">{egp(offer.lectures_value)}</s>
+                  <s className="font-numeric">{egp(missingValue)}</s>
                 </dd>
               </div>
             )}

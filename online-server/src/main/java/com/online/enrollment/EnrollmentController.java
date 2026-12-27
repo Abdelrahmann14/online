@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.security.Principal;
 import java.util.List;
 import java.util.UUID;
 
@@ -45,14 +46,14 @@ public class EnrollmentController {
     @PostMapping("/enrollments")
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("hasAuthority('PERM_create:enrollments')")
-    public void enroll(@Valid @RequestBody ManualEnroll req) {
-        service.enrollManual(req.user_id(), req.lecture_id());
+    public void enroll(@Valid @RequestBody ManualEnroll req, Principal principal) {
+        service.enrollManual(req.user_id(), req.lecture_id(), principal.getName());
     }
 
     @PutMapping("/enrollments/{id}/revoke")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('PERM_revoke:enrollments')")
-    public void revoke(@PathVariable UUID id) {
-        service.revoke(id);
+    public void revoke(@PathVariable UUID id, Principal principal) {
+        service.revoke(id, principal.getName());
     }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
-import { Link } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Button } from "@/components/ui";
@@ -121,12 +121,16 @@ function Confetti() {
 
 function GiftLauncher({ gift, onClick }: { gift: GiftData; onClick: () => void }) {
   const ready = gift.state === "ready";
+  // On phones the redeem page keeps its own button at the bottom, exactly where this one floats.
+  const inTheWay = useLocation().pathname.startsWith("/user/redeem");
   return (
     <button
       type="button"
       onClick={onClick}
       aria-label={ready ? "لديك هدية عيد ميلاد، افتحها" : "هدية عيد ميلادك"}
-      className="group fixed bottom-[84px] end-16 z-40 flex items-center gap-6 rounded-pills bg-pure-white py-4 pe-16 ps-4 shadow-pop ring-1 ring-fog transition hover:-translate-y-[2px] md:bottom-24 md:end-24 animate-scale-in"
+      className={`group fixed bottom-[84px] end-16 z-40 flex items-center gap-6 rounded-pills bg-pure-white py-4 pe-16 ps-4 shadow-pop ring-1 ring-fog transition hover:-translate-y-[2px] md:bottom-24 md:end-24 animate-scale-in ${
+        inTheWay ? "max-lg:hidden" : ""
+      }`}
     >
       <span className="relative grid size-[56px] place-items-center">
         {ready && <span className="absolute inset-[6px] rounded-full bg-danger-fg/25 animate-ping-slow" aria-hidden />}
@@ -264,6 +268,9 @@ function Revealed({
     }
   };
   const used = gift.code_used === true;
+  const stopped = gift.code_stopped === true;
+  // A box opened later than the birthday itself: the age is right, "today" is not.
+  const isToday = gift.birthday === new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Cairo" });
 
   return (
     <div className="relative flex flex-col items-center gap-12 animate-fade-in-up">
@@ -274,7 +281,7 @@ function Revealed({
         <p className="max-w-[21rem] text-body-sm text-charcoal">
           {gift.age != null && (
             <>
-              أتممت اليوم <bdi className="font-numeric font-bold text-strong">{gift.age}</bdi> عامًا.{" "}
+              أتممت{isToday ? " اليوم" : ""} <bdi className="font-numeric font-bold text-strong">{gift.age}</bdi> عامًا.{" "}
             </>
           )}
           نتمنى لك عامًا مليئًا بالنجاح والتفوق.
@@ -301,11 +308,12 @@ function Revealed({
           </button>
         </div>
         {used && <p className="mt-8 text-caption font-bold text-success-fg">تم استخدام هذا الكود.</p>}
+        {stopped && <p className="mt-8 text-caption font-bold text-danger-fg">أوقفت الإدارة هذا الكود. تواصل مع المسؤول.</p>}
       </div>
 
-      {used ? (
+      {used || stopped ? (
         <Button autoFocus className="w-full" onClick={onClose}>
-          شكراً!
+          {used ? "شكرًا!" : "إغلاق"}
         </Button>
       ) : (
         <>

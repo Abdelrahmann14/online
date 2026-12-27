@@ -21,7 +21,7 @@ import {
   type Column,
   type Option,
 } from "@/components/ui";
-import { BookOpen, ImagePlus, Pencil, Plus, Search, Tag, Ticket, Trash2 } from "@/components/icons";
+import { AlertCircle, BookOpen, ImagePlus, Pencil, Plus, Search, Tag, Ticket, Trash2 } from "@/components/icons";
 import { toJpeg } from "@/lib/image";
 import { offerImageUrl } from "@/modules/student/catalog";
 import { CourseCover } from "@/modules/student/CourseCard";
@@ -29,7 +29,7 @@ import { OfferCodesModal } from "./OfferCodesModal";
 import { useAuth } from "@/auth/AuthContext";
 import { errorMessage } from "@/lib/api";
 import { useDebounced } from "@/lib/hooks";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, formatNumber } from "@/lib/format";
 import {
   createOffer,
   deleteOffer,
@@ -59,7 +59,7 @@ export function OffersPage() {
     () => [{ value: "", label: "كل الصفوف" }, ...(gradesQ.data ?? []).map((g) => ({ value: g.id, label: g.label_ar }))],
     [gradesQ.data],
   );
-  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editing, setEditing] = useState<OfferSummary | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [confirmDel, setConfirmDel] = useState<OfferSummary | null>(null);
   const [codesFor, setCodesFor] = useState<OfferSummary | null>(null);
@@ -87,7 +87,7 @@ export function OffersPage() {
   });
 
   const canCreate = hasPermission("create:offers");
-  const openCreate = () => { setEditingId(null); setModalOpen(true); };
+  const openCreate = () => { setEditing(null); setModalOpen(true); };
 
   const columns: Column<OfferSummary>[] = [
     {
@@ -142,7 +142,7 @@ export function OffersPage() {
             </Button>
           )}
           {hasPermission("update:offers") && (
-            <IconButton label="تعديل" onClick={() => { setEditingId(o.id); setModalOpen(true); }}>
+            <IconButton label="تعديل" onClick={() => { setEditing(o); setModalOpen(true); }}>
               <Pencil className="size-[16px]" />
             </IconButton>
           )}
@@ -225,7 +225,7 @@ export function OffersPage() {
         </div>
       )}
 
-      {modalOpen && <OfferModal offerId={editingId} onClose={() => setModalOpen(false)} />}
+      {modalOpen && <OfferModal offerId={editing?.id ?? null} codesLeft={editing?.codes_unused ?? 0} onClose={() => setModalOpen(false)} />}
       {codesFor && <OfferCodesModal offer={codesFor} onClose={() => setCodesFor(null)} />}
       <ConfirmDialog
         open={confirmDel != null}
@@ -242,7 +242,7 @@ export function OffersPage() {
 
 const EMPTY: OfferBody = { name: "", brief: "", grade_id: "", price: 0, discount: null, slug: "", status: "active", lecture_ids: [] };
 
-function OfferModal({ offerId, onClose }: { offerId: string | null; onClose: () => void }) {
+function OfferModal({ offerId, codesLeft, onClose }: { offerId: string | null; codesLeft: number; onClose: () => void }) {
   const qc = useQueryClient();
   const isEdit = offerId != null;
   const [form, setForm] = useState<OfferBody>(EMPTY);
@@ -410,10 +410,19 @@ function OfferModal({ offerId, onClose }: { offerId: string | null; onClose: () 
 
           <div className="flex flex-col gap-8">
             <span className="text-caption font-semibold text-charcoal">المحاضرات المضمّنة في الباقة</span>
+            {codesLeft > 0 && (
+              <p className="flex items-start gap-8 rounded-buttons bg-gold-soft px-12 py-10 text-body-sm text-gold-fg">
+                <AlertCircle className="mt-[2px] size-[16px] shrink-0" aria-hidden />
+                <span>
+                  لهذا العرض <bdi className="font-numeric font-bold">{formatNumber(codesLeft)}</bdi> كود لم يُستخدم بعد. يفتح الكود محاضرات العرض
+                  كما هي وقت استخدامه، فأي محاضرة تزيلها هنا لن تفتحها هذه الأكواد.
+                </span>
+              </p>
+            )}
             {!form.grade_id ? (
               <p className="text-caption text-mid-gray">اختر الصف أولًا لعرض محاضراته.</p>
             ) : (
-              <BundleEditor gradeId={form.grade_id} selected={form.lecture_ids} onToggle={toggleLecture} />
+              <BundleEditor gradeId={form.grade_id} saved={detailQ.data?.lecture_ids ?? []} selected={form.lecture_ids} onToggle={toggleLecture} />
             )}
           </div>
         </div>
@@ -422,30 +431,45 @@ function OfferModal({ offerId, onClose }: { offerId: string | null; onClose: () 
   );
 }
 
-function BundleEditor({ gradeId, selected, onToggle }: { gradeId: string; selected: string[]; onToggle: (id: string) => void }) {
+/** The grade's online lectures. Center ones are free for everyone, so they are not for sale in an offer:
+ *  only those `saved` in it already (older offers) are listed, to be taken out. */
+function BundleEditor({ gradeId, saved, selected, onToggle }: { gradeId: string; saved: string[]; selected: string[]; onToggle: (id: string) => void }) {
   const coursesQ = useQuery({ queryKey: ["courses", { grade_id: gradeId, all: true }], queryFn: () => listCourses({ grade_id: gradeId, size: 200 }) });
   if (coursesQ.isLoading) return <Loader />;
   if (coursesQ.isError) return <ErrorState message="تعذّر تحميل الكورسات" error={coursesQ.error} onRetry={() => coursesQ.refetch()} />;
-  const courses = coursesQ.data?.content ?? [];
+  const courses = (coursesQ.data?.content ?? []).filter((c) => c.type !== "center" || saved.length > 0);
   if (courses.length === 0) {
-    return <EmptyState compact icon={BookOpen} title="لا توجد كورسات لهذا الصف" hint="أضف كورسات ومحاضرات لهذا الصف من صفحة الكورسات." />;
+    return <EmptyState compact icon={BookOpen} title="لا توجد كورسات أونلاين لهذا الصف" hint="أضف كورسات ومحاضرات لهذا الصف من صفحة الكورسات." />;
   }
   return (
     <div className="flex flex-col gap-12">
       {courses.map((c) => (
-        <CourseLectures key={c.id} courseId={c.id} courseName={c.name} selected={selected} onToggle={onToggle} />
+        <CourseLectures key={c.id} courseId={c.id} courseName={c.name} only={c.type === "center" ? saved : null} selected={selected} onToggle={onToggle} />
       ))}
     </div>
   );
 }
 
-function CourseLectures({ courseId, courseName, selected, onToggle }: { courseId: string; courseName: string; selected: string[]; onToggle: (id: string) => void }) {
+function CourseLectures({
+  courseId,
+  courseName,
+  only,
+  selected,
+  onToggle,
+}: {
+  courseId: string;
+  courseName: string;
+  /** List just these lectures (null = all). */
+  only: string[] | null;
+  selected: string[];
+  onToggle: (id: string) => void;
+}) {
   const lecturesQ = useQuery({ queryKey: ["lectures", courseId], queryFn: () => listLectures(courseId) });
   if (lecturesQ.isLoading) return <Loader />;
   if (lecturesQ.isError) {
     return <ErrorState message={`تعذّر تحميل محاضرات «${courseName}»`} error={lecturesQ.error} onRetry={() => lecturesQ.refetch()} />;
   }
-  const lectures = lecturesQ.data ?? [];
+  const lectures = (lecturesQ.data ?? []).filter((l) => !only || only.includes(l.id));
   if (lectures.length === 0) return null;
   return (
     <div className="rounded-buttons border border-fog p-12">

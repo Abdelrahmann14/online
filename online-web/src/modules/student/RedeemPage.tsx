@@ -4,10 +4,17 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button, Card, Field, PageHeader, SearchInput } from "@/components/ui";
 import { BookOpen, Check, CircleCheck, Layers, Ticket } from "@/components/icons";
 import { errorMessage } from "@/lib/api";
-import { formatMoney, formatNumber } from "@/lib/format";
+import { formatCourses, formatLectures, formatMoney } from "@/lib/format";
 import { buyLecture, checkCode, redeem, type BuyableLecture, type CheckResult } from "./redeemApi";
 
-type Done = { lectureId?: string; lectureName?: string; offerName?: string | null; count: number };
+type Done = {
+  lectureId?: string;
+  lectureName?: string;
+  offerName?: string | null;
+  count: number;
+  /** The lecture is open but the code was not needed: it can still be used. */
+  unspent?: boolean;
+};
 
 /**
  * Redeem a code in two steps: check it (nothing is spent), then, for a grade
@@ -17,10 +24,11 @@ type Done = { lectureId?: string; lectureName?: string; offerName?: string | nul
 export function RedeemPage() {
   // Arriving from a locked lecture (/user/redeem/:lectureId) → that lecture is preselected.
   const { lectureId } = useParams();
-  // A code handed over by a link (e.g. the birthday gift) arrives typed in.
-  const [params] = useSearchParams();
+  // A code handed over by a link (e.g. the birthday gift) arrives in ?code=.
+  const [params, setParams] = useSearchParams();
+  const linked = params.get("code");
   const qc = useQueryClient();
-  const [code, setCode] = useState(() => params.get("code") ?? "");
+  const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [checked, setChecked] = useState<{ code: string; result: CheckResult } | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
@@ -29,27 +37,32 @@ export function RedeemPage() {
   const refresh = () => {
     qc.invalidateQueries({ queryKey: ["catalog"] });
     qc.invalidateQueries({ queryKey: ["stats"] });
+    // The code may be the one in the birthday box, which then says it was used.
+    qc.invalidateQueries({ queryKey: ["birthday-gift"] });
   };
 
   const legacy = useMutation({
     mutationFn: (c: string) => redeem(c),
     onSuccess: (r) => {
       refresh();
-      setDone({ lectureId, count: r.enrolled_lectures, offerName: r.offer_name });
+      // Coming from a locked lecture, the code may have opened other ones.
+      const opened = r.lecture_ids ?? [];
+      const target = opened.find((id) => id === lectureId) ?? (opened.length === 1 ? opened[0] : undefined);
+      setDone({ lectureId: target, count: r.enrolled_lectures, offerName: r.offer_name });
     },
     onError: (e) => setError(errorMessage(e, "تعذّر تفعيل الكود")),
   });
 
   const check = useMutation({
-    mutationFn: () => checkCode(code.trim()),
-    onSuccess: (r) => {
+    mutationFn: (c: string) => checkCode(c),
+    onSuccess: (r, c) => {
       setError(null);
       if (r.target_type !== "grade") {
         // An offer code (or an older lecture code) opens its content straight away.
-        legacy.mutate(code.trim());
+        legacy.mutate(c);
         return;
       }
-      setChecked({ code: code.trim(), result: r });
+      setChecked({ code: c, result: r });
       setPicked(r.lectures.some((l) => l.id === lectureId) ? lectureId! : null);
     },
     onError: (e) => setError(errorMessage(e, "تعذّر التحقق من الكود. حاول مرة أخرى")),
@@ -57,9 +70,15 @@ export function RedeemPage() {
 
   const buy = useMutation({
     mutationFn: (l: BuyableLecture) => buyLecture(l.id, checked!.code),
-    onSuccess: (_, l) => {
+    onMutate: () => setError(null),
+    onSuccess: (r, l) => {
       refresh();
-      setDone({ lectureId: l.id, lectureName: l.name, count: 1 });
+      setDone({
+        lectureId: l.id,
+        lectureName: l.name,
+        count: r.enrolled_lectures,
+        unspent: r.enrolled_lectures === 0 || r.target_type === "free",
+      });
     },
     onError: (e) => setError(errorMessage(e, "تعذّر فتح المحاضرة بالكود")),
   });
@@ -74,9 +93,9 @@ export function RedeemPage() {
 
   const lectures = checked?.result.lectures ?? [];
   const groups = useMemo(() => {
-    const m = new Map<string, { course: string; items: BuyableLecture[] }>();
+    const m = new Map<string, { id: string; course: string; items: BuyableLecture[] }>();
     for (const l of lectures) {
-      const g = m.get(l.course_id) ?? { course: l.course_name, items: [] };
+      const g = m.get(l.course_id) ?? { id: l.course_id, course: l.course_name, items: [] };
       g.items.push(l);
       m.set(l.course_id, g);
     }
@@ -92,11 +111,17 @@ export function RedeemPage() {
       .filter((g) => g.items.length > 0);
   }, [groups, find]);
 
-  // A code handed over by a link (the birthday gift) is checked straight away.
+  // A code handed over by a link is checked straight away, also when this page
+  // is already open (the gift box sits on it too). It leaves the address then,
+  // so a refresh or the back button doesn't try a used code again.
   useEffect(() => {
-    if (params.get("code")) check.mutate();
+    if (!linked) return;
+    reset();
+    setCode(linked.toUpperCase());
+    check.mutate(linked.trim());
+    setParams({}, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [linked]);
 
   return (
     <div className={`mx-auto flex w-full flex-col gap-24 ${checked && !done ? "max-w-6xl" : "max-w-lg"}`}>
@@ -110,21 +135,23 @@ export function RedeemPage() {
           <span className="flex size-[56px] items-center justify-center rounded-pills bg-success-soft text-success-fg">
             <CircleCheck className="size-[28px]" />
           </span>
-          <p className="text-body font-bold text-strong">تم تفعيل الكود</p>
+          <p className="text-body font-bold text-strong">{done.unspent ? "لم يتم استخدام الكود" : "تم تفعيل الكود"}</p>
           <p className="text-body-sm text-charcoal">
-            {done.offerName ? (
+            {done.unspent ? (
               <>
-                تم فتح عرض <span className="font-bold text-strong">«{done.offerName}»</span>، وتمت إضافة{" "}
-                <span className="font-numeric font-bold">{done.count}</span> محاضرة إلى حسابك.
+                محاضرة <span className="font-bold text-strong">«{done.lectureName}»</span> مفتوحة في حسابك دون الحاجة إلى الكود. احتفظ به
+                لمحاضرة أخرى.
+              </>
+            ) : done.offerName ? (
+              <>
+                تم فتح عرض <span className="font-bold text-strong">«{done.offerName}»</span>. أضيف إلى حسابك: {formatLectures(done.count)}.
               </>
             ) : done.lectureName ? (
               <>
                 تمت إضافة محاضرة <span className="font-bold text-strong">«{done.lectureName}»</span> إلى حسابك.
               </>
             ) : (
-              <>
-                تمت إضافة <span className="font-numeric font-bold">{done.count}</span> محاضرة إلى حسابك.
-              </>
+              <>أضيف إلى حسابك: {formatLectures(done.count)}.</>
             )}
           </p>
           <div className="mt-8 flex flex-wrap justify-center gap-8">
@@ -149,7 +176,7 @@ export function RedeemPage() {
               </span>
               <p className="text-body font-bold text-strong">لا توجد محاضرات متاحة للشراء حاليًا</p>
               <p className="max-w-[26rem] text-body-sm text-charcoal">
-                فتحت جميع المحاضرات المدفوعة في صفك. لم يتم استخدام الكود، فاحتفظ به حتى تتم إضافة محاضرة جديدة.
+                لا توجد في صفك محاضرة مدفوعة لم تفتحها بعد. لم يتم استخدام الكود، فاحتفظ به حتى تتم إضافة محاضرة جديدة.
               </p>
               <Button variant="ghost" onClick={reset}>
                 غيّر الكود
@@ -166,7 +193,7 @@ export function RedeemPage() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-body-sm font-bold text-strong">
-                      الكود صالح{checked.result.grade_name ? ` لـ${checked.result.grade_name}` : ""}
+                      الكود صالح{checked.result.grade_name ? ` · ${checked.result.grade_name}` : ""}
                     </p>
                     <bdi dir="ltr" className="font-numeric text-caption tracking-[0.15em] text-charcoal">
                       {checked.code}
@@ -180,8 +207,7 @@ export function RedeemPage() {
                   <div>
                     <h2 id="pick-title" className="text-body font-bold text-strong">اختر المحاضرة التي سيفتحها الكود</h2>
                     <p className="text-body-sm text-mid-gray">
-                      <bdi className="font-numeric">{formatNumber(lectures.length)}</bdi> محاضرة متاحة في{" "}
-                      <bdi className="font-numeric">{formatNumber(groups.length)}</bdi> كورس
+                      المتاح لك: {formatLectures(lectures.length)} في {formatCourses(groups.length)}
                     </p>
                   </div>
                   {lectures.length > 6 && <SearchInput className="w-full sm:w-[16rem]" value={find} onChange={setFind} placeholder="ابحث عن محاضرة أو كورس" />}
@@ -189,13 +215,11 @@ export function RedeemPage() {
                 <div className="flex flex-col gap-16" role="radiogroup" aria-labelledby="pick-title">
                   {shownGroups.length === 0 && <p className="py-16 text-center text-body-sm text-mid-gray">لا توجد محاضرة بهذا الاسم.</p>}
                   {shownGroups.map((g) => (
-                    <section key={g.course} className="rounded-cards border border-fog bg-pure-white p-16 shadow-card">
+                    <section key={g.id} className="rounded-cards border border-fog bg-pure-white p-16 shadow-card">
                       <div className="mb-12 flex items-center gap-8">
                         <BookOpen className="size-[16px] shrink-0 text-brand" aria-hidden />
                         <p className="min-w-0 flex-1 truncate text-body-sm font-bold text-strong">{g.course}</p>
-                        <span className="text-caption text-mid-gray">
-                          <bdi className="font-numeric">{formatNumber(g.items.length)}</bdi> محاضرة
-                        </span>
+                        <span className="shrink-0 text-caption text-mid-gray">{formatLectures(g.items.length)}</span>
                       </div>
                       <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
                         {g.items.map((l) => {
@@ -253,7 +277,7 @@ export function RedeemPage() {
                   </span>
                   <div className="min-w-0 flex-1">
                     <p className="text-body-sm font-bold text-strong">
-                      الكود صالح{checked.result.grade_name ? ` لـ${checked.result.grade_name}` : ""}
+                      الكود صالح{checked.result.grade_name ? ` · ${checked.result.grade_name}` : ""}
                     </p>
                     <bdi dir="ltr" className="font-numeric text-caption tracking-[0.15em] text-charcoal">
                       {checked.code}
@@ -293,7 +317,7 @@ export function RedeemPage() {
           <form
             onSubmit={(e) => {
               e.preventDefault();
-              if (code.trim()) check.mutate();
+              if (code.trim()) check.mutate(code.trim());
             }}
             className="flex flex-col gap-16"
           >
@@ -332,7 +356,8 @@ function Steps({ step }: { step: 1 | 2 }) {
         const done = n < step;
         const now = n === step;
         return (
-          <li key={label} className="flex min-w-0 flex-1 items-center gap-8" aria-current={now ? "step" : undefined}>
+          // The current step takes the room its name needs: on phones an equal third cut it short.
+          <li key={label} className={`flex min-w-0 items-center gap-8 ${now ? "flex-auto" : "flex-1"}`} aria-current={now ? "step" : undefined}>
             <span
               className={`flex size-[26px] shrink-0 items-center justify-center rounded-full font-numeric text-caption font-bold ${
                 done ? "bg-success-soft text-success-fg" : now ? "bg-aubergine text-white" : "bg-fog text-mid-gray"

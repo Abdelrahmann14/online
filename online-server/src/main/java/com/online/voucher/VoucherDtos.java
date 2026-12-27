@@ -12,9 +12,9 @@ import java.util.UUID;
 public final class VoucherDtos {
     private VoucherDtos() {}
 
+    /** New codes are for a grade or an offer; codes of one lecture are only older ones. */
     public record GenerateRequest(
-            @NotNull(message = "نوع الكود مطلوب") @Pattern(regexp = "lecture|offer|grade", message = "نوع الكود غير صالح") String target_type,
-            UUID lecture_id,
+            @NotNull(message = "نوع الكود مطلوب") @Pattern(regexp = "offer|grade", message = "نوع الكود غير صالح") String target_type,
             UUID offer_id,
             UUID grade_id,
             @Min(value = 1, message = "العدد 1 على الأقل") @Max(value = 1000, message = "العدد الأقصى 1000") int amount) {}
@@ -25,19 +25,17 @@ public final class VoucherDtos {
             UUID id, String target_type, UUID lecture_id, UUID offer_id, UUID grade_id,
             int amount, long used, long voided, Instant created_at) {}
 
-    public record VoucherRow(String code, String status, Instant redeemed_at) {}
-
     /** One code generator: a staff id (or "system:birthday") with a display name. */
     public record CodeCreator(String id, String name, long codes) {}
 
     public record RedeemRequest(String code) {}
 
-    /** offer_name: the offer an offer code opened (null for other codes). */
-    public record RedeemResult(String target_type, int enrolled_lectures, String offer_name) {
-        public RedeemResult(String target_type, int enrolled_lectures) {
-            this(target_type, enrolled_lectures, null);
-        }
-    }
+    /**
+     * enrolled_lectures: how many were newly opened (0 = the student had it, no code was spent).
+     * offer_name: the offer an offer code opened (null for other codes).
+     * lecture_ids: every lecture the code covers, now open to the student.
+     */
+    public record RedeemResult(String target_type, int enrolled_lectures, String offer_name, List<UUID> lecture_ids) {}
 
     /** A paid online lecture a grade code can open for this student. */
     public record BuyableLecture(UUID id, String name, java.math.BigDecimal price, UUID course_id, String course_name) {}

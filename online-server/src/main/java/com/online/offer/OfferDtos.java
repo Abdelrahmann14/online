@@ -1,5 +1,6 @@
 package com.online.offer;
 
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
@@ -26,9 +27,11 @@ public final class OfferDtos {
             @jakarta.validation.constraints.Size(max = 190, message = "اسم العرض طويل جداً (190 حرفاً كحد أقصى)") String name,
             @jakarta.validation.constraints.Size(max = 2000, message = "وصف العرض طويل جداً (2000 حرف كحد أقصى)") String brief,
             @NotNull(message = "الصف مطلوب") UUID grade_id,
-            @NotNull(message = "السعر مطلوب") @PositiveOrZero(message = "السعر غير صالح") BigDecimal price,
-            @PositiveOrZero(message = "الخصم غير صالح") BigDecimal discount,
+            @NotNull(message = "السعر مطلوب") @PositiveOrZero(message = "السعر غير صالح")
+            @Digits(integer = 8, fraction = 2, message = "السعر غير صالح") BigDecimal price,
+            @PositiveOrZero(message = "الخصم غير صالح")
+            @Digits(integer = 8, fraction = 2, message = "الخصم غير صالح") BigDecimal discount,
             @jakarta.validation.constraints.Size(max = 190, message = "الرابط طويل جداً") String slug,
             @Pattern(regexp = "active|inactive", message = "الحالة غير صالحة") String status,
-            List<UUID> lecture_ids) {}
+            @jakarta.validation.constraints.Size(max = 1000, message = "عدد المحاضرات أكبر من المسموح") List<UUID> lecture_ids) {}
 }

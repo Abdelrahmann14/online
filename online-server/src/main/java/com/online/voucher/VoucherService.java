@@ -1,14 +1,13 @@
 package com.online.voucher;
 
-import com.online.catalog.lecture.LectureRepository;
 import com.online.common.exception.BusinessRuleException;
 import com.online.common.exception.ResourceNotFoundException;
+import com.online.common.util.PhoneNumbers;
 import com.online.offer.repository.OfferRepository;
 import com.online.voucher.VoucherDtos.BatchSummary;
 import com.online.voucher.VoucherDtos.GenerateRequest;
 import com.online.voucher.VoucherDtos.GenerateResult;
 import com.online.voucher.VoucherDtos.VoucherAudit;
-import com.online.voucher.VoucherDtos.VoucherRow;
 import com.online.catalog.grade.GradeRepository;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -41,33 +40,41 @@ public class VoucherService {
     private static final int CODE_LEN = 10;
     /** Rounds of redrawing codes that already exist before giving up. */
     private static final int CODE_ROUNDS = 12;
+    /** Codes stopped per UPDATE (one statement carries at most 65,535 parameters). */
+    private static final int VOID_CHUNK = 10_000;
     private final SecureRandom random = new SecureRandom();
 
     private final VoucherRepository vouchers;
     private final VoucherBatchRepository batches;
-    private final LectureRepository lectures;
     private final OfferRepository offers;
     private final GradeRepository grades;
     private final NamedParameterJdbcTemplate jdbc;
 
     public VoucherService(VoucherRepository vouchers, VoucherBatchRepository batches,
-                          LectureRepository lectures, OfferRepository offers,
-                          GradeRepository grades, NamedParameterJdbcTemplate jdbc) {
+                          OfferRepository offers, GradeRepository grades, NamedParameterJdbcTemplate jdbc) {
         this.vouchers = vouchers;
         this.batches = batches;
-        this.lectures = lectures;
         this.offers = offers;
         this.grades = grades;
         this.jdbc = jdbc;
     }
 
+    /** A staff account's name; an account deleted since says so, never "the system". */
+    private static String staffName(String user, String id) {
+        return """
+                coalesce(nullif(trim(coalesce(%1$s.first_name, '') || ' ' || coalesce(%1$s.second_name, '')), ''),
+                         case when %2$s = 'system:birthday' then 'هدية عيد ميلاد'
+                              when %2$s like '%%-%%-%%-%%-%%' then 'حساب محذوف' end)""".formatted(user, id);
+    }
+
     private static final String AUDIT_SELECT = """
             select v.id, v.code, v.status, v.target_type, v.batch_id, v.created_at, v.redeemed_at, v.redeemed_by,
                    v.voided_at,
-                   nullif(trim(coalesce(vu.first_name, '') || ' ' || coalesce(vu.second_name, '')), '') as voided_by_name,
+                   """ + staffName("vu", "v.voided_by") + """
+                    as voided_by_name,
                    g.label_ar                                  as grade_name,
-                   coalesce(nullif(trim(coalesce(cu.first_name, '') || ' ' || coalesce(cu.second_name, '')), ''),
-                            case when v.created_by = 'system:birthday' then 'هدية عيد ميلاد' end) as created_by_name,
+                   """ + staffName("cu", "v.created_by") + """
+                    as created_by_name,
                    nullif(trim(coalesce(ru.first_name, '') || ' ' || coalesce(ru.second_name, '')), '') as redeemed_by_name,
                    ru.phone                                    as redeemed_by_phone,
                    ul.name as lecture_name, uc.name as course_name, o.name as offer_name
@@ -117,8 +124,12 @@ public class VoucherService {
         String q = f.q(), status = f.status(), createdBy = f.createdBy();
         UUID gradeId = f.gradeId(), offerId = f.offerId();
         if (q != null && !q.isBlank()) {
-            where.append(" and (v.code ilike :q or ru.phone ilike :q or (coalesce(ru.first_name,'') || ' ' || coalesce(ru.second_name,'')) ilike :q)");
-            p.addValue("q", "%" + q.trim() + "%");
+            where.append(" and (v.code ilike :code or ru.phone ilike :digits or (coalesce(ru.first_name,'') || ' ' || coalesce(ru.second_name,'')) ilike :q)");
+            String code = RedeemService.normalize(q);
+            p.addValue("q", contains(q.trim()));
+            p.addValue("digits", contains(PhoneNumbers.asciiDigits(q.trim())));
+            // Pasted with spaces or direction marks, a code is still found; a text with nothing of a code in it matches none.
+            p.addValue("code", code.isEmpty() ? "" : contains(code));
         }
         if (status != null && !status.isBlank()) {
             where.append(" and v.status = :status");
@@ -151,6 +162,11 @@ public class VoucherService {
         return where.toString();
     }
 
+    /** LIKE pattern: the text anywhere, taken literally (a typed % or _ is no wildcard: «إيقاف الكل» stops what it matches). */
+    static String contains(String text) {
+        return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
+    }
+
     /* ── Stopping (voiding) codes ── */
 
     /** Stops one unused code. A used or already stopped code: 409. */
@@ -175,22 +191,28 @@ public class VoucherService {
      */
     @Transactional
     public int voidMatching(CodeFilter f, Long expected, String actor) {
+        if (expected == null) throw BusinessRuleException.invalid("راجع عدد الأكواد التي ستتوقف أولًا، ثم حاول مرة أخرى");
         CodeFilter unused = new CodeFilter(f.q(), "unused", f.gradeId(), f.createdBy(), f.offerId(), f.batchId(),
                 f.from(), f.to());
         MapSqlParameterSource p = new MapSqlParameterSource("a", actor);
         String ids = "select v.id from (" + AUDIT_SELECT + where(unused, p) + ") v";
         // Lock the matching rows first, so a redeem racing this can't spend one
-        // that is being stopped (and the count below is exact).
-        List<UUID> matching = jdbc.queryForList("select id from voucher where id in (" + ids + ") for update",
-                p, UUID.class);
-        if (expected != null && expected != matching.size()) {
+        // that is being stopped (and the count below is exact). In id order: two
+        // staff stopping overlapping codes wait for each other instead of deadlocking.
+        List<UUID> matching = jdbc.queryForList("select id from voucher where id in (" + ids
+                + ") and status = 'unused' order by id for update", p, UUID.class);
+        if (expected != matching.size()) {
             throw new BusinessRuleException("تغيّر عدد الأكواد المطابقة (" + matching.size()
                     + " الآن). راجع القائمة وحاول مرة أخرى");
         }
-        if (matching.isEmpty()) return 0;
-        return jdbc.update("update voucher set status = 'void', voided_at = now(), voided_by = :a "
-                        + "where id in (:ids) and status = 'unused'",
-                new MapSqlParameterSource("a", actor).addValue("ids", matching));
+        int stopped = 0;
+        for (int i = 0; i < matching.size(); i += VOID_CHUNK) {
+            stopped += jdbc.update("update voucher set status = 'void', voided_at = now(), voided_by = :a "
+                            + "where id in (:ids) and status = 'unused'",
+                    new MapSqlParameterSource("a", actor)
+                            .addValue("ids", matching.subList(i, Math.min(i + VOID_CHUNK, matching.size()))));
+        }
+        return stopped;
     }
 
     /** Who has generated codes (staff, or the system for birthday gifts), most codes first. */
@@ -198,9 +220,8 @@ public class VoucherService {
     public List<VoucherDtos.CodeCreator> creators() {
         return jdbc.query("""
                 select v.created_by,
-                       coalesce(nullif(trim(coalesce(cu.first_name, '') || ' ' || coalesce(cu.second_name, '')), ''),
-                                case when v.created_by = 'system:birthday' then 'هدية عيد ميلاد' end,
-                                v.created_by) as name,
+                       coalesce(""" + staffName("cu", "v.created_by") + """
+                , v.created_by) as name,
                        count(*) as codes
                 from voucher v
                 left join app_user cu on cu.id::text = v.created_by
@@ -222,14 +243,11 @@ public class VoucherService {
         validateTarget(req);
         VoucherBatch batch = new VoucherBatch();
         boolean grade = "grade".equals(req.target_type());
-        boolean offer = "offer".equals(req.target_type());
-        // An offer / lecture code belongs to its offer's / lecture's grade (never
-        // the grade sent in the request), so lists and filters group it right.
+        // An offer code belongs to its offer's grade (never the grade sent in
+        // the request), so lists and filters group it right.
         UUID gradeId = grade ? req.grade_id()
-                : offer ? offers.findById(req.offer_id()).map(o -> o.getGradeId()).orElse(null)
-                : lectureGrade(req.lecture_id());
+                : offers.findById(req.offer_id()).map(o -> o.getGradeId()).orElse(null);
         batch.setTargetType(req.target_type());
-        batch.setLectureId(grade || offer ? null : req.lecture_id());
         batch.setOfferId(grade ? null : req.offer_id());
         batch.setGradeId(gradeId);
         batch.setAmount(req.amount());
@@ -249,7 +267,6 @@ public class VoucherService {
             v.setCode(code);
             v.setTargetType(req.target_type());
             // A grade code names only its grade; the lecture is the student's pick.
-            v.setLectureId(grade || offer ? null : req.lecture_id());
             v.setOfferId(grade ? null : req.offer_id());
             v.setGradeId(gradeId);
             v.setBatchId(batch.getId());
@@ -296,27 +313,10 @@ public class VoucherService {
                 voided.getOrDefault(b.getId(), 0L), b.getCreatedAt()));
     }
 
-    @Transactional(readOnly = true)
-    public List<VoucherRow> listBatchVouchers(UUID batchId) {
-        return vouchers.findByBatchIdOrderByCreatedAtAsc(batchId).stream()
-                .map(v -> new VoucherRow(v.getCode(), v.getStatus(), v.getRedeemedAt()))
-                .toList();
-    }
-
-    private UUID lectureGrade(UUID lectureId) {
-        List<UUID> g = jdbc.queryForList("select c.grade_id from lecture l join course c on c.id = l.course_id where l.id = :l",
-                new MapSqlParameterSource("l", lectureId), UUID.class);
-        return g.isEmpty() ? null : g.get(0);
-    }
-
     private void validateTarget(GenerateRequest req) {
         if ("grade".equals(req.target_type())) {
             if (req.grade_id() == null || !grades.existsById(req.grade_id())) {
                 throw new ResourceNotFoundException("اختر الصف");
-            }
-        } else if ("lecture".equals(req.target_type())) {
-            if (req.lecture_id() == null || !lectures.existsById(req.lecture_id())) {
-                throw new ResourceNotFoundException("المحاضرة غير موجودة");
             }
         } else {
             if (req.offer_id() == null || !offers.existsById(req.offer_id())) {

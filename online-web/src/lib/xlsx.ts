@@ -17,7 +17,7 @@ export type Sheet = {
 const esc = (s: string) =>
   s
     // Characters XML 1.0 cannot carry at all.
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
@@ -29,8 +29,13 @@ function colName(i: number): string {
   return s;
 }
 
+/** Style 2 in STYLES: text that stays text. A cell typed as text never runs, but
+ *  double-clicking one that reads "=..." (a name a student chose) would turn it
+ *  into a formula without this mark. */
+const looksLikeFormula = (v: Cell) => typeof v === "string" && /^[=+\-@\t\r]/.test(v);
+
 function cellXml(v: Cell, ref: string, style: number): string {
-  const s = style ? ` s="${style}"` : "";
+  const s = style ? ` s="${style}"` : looksLikeFormula(v) ? ` s="2"` : "";
   if (v == null || v === "") return `<c r="${ref}"${s}/>`;
   if (typeof v === "number" && Number.isFinite(v)) return `<c r="${ref}"${s}><v>${v}</v></c>`;
   return `<c r="${ref}"${s} t="inlineStr"><is><t xml:space="preserve">${esc(String(v))}</t></is></c>`;
@@ -67,9 +72,10 @@ const STYLES =
   `<fill><patternFill patternType="solid"><fgColor rgb="FF611F69"/><bgColor indexed="64"/></patternFill></fill></fills>` +
   `<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>` +
   `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
-  `<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>` +
+  `<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>` +
   `<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1" applyAlignment="1">` +
-  `<alignment horizontal="center" vertical="center"/></xf></cellXfs></styleSheet>`;
+  `<alignment horizontal="center" vertical="center"/></xf>` +
+  `<xf numFmtId="49" fontId="0" fillId="0" borderId="0" xfId="0" quotePrefix="1" applyNumberFormat="1"/></cellXfs></styleSheet>`;
 
 function parts(sheet: Sheet): [string, string][] {
   const name = esc(sheet.name.replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "Sheet1");
@@ -96,7 +102,7 @@ function parts(sheet: Sheet): [string, string][] {
       "xl/workbook.xml",
       `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>` +
         `<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">` +
-        `<bookViews><workbookView rightToLeft="1"/></bookViews>` +
+        `<bookViews><workbookView/></bookViews>` +
         `<sheets><sheet name="${name}" sheetId="1" r:id="rId1"/></sheets>` +
         `<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">'${name.replace(/'/g, "''")}'!$A$1:$${colName(sheet.headers.length - 1)}$${sheet.rows.length + 1}</definedName></definedNames>` +
         `</workbook>`,

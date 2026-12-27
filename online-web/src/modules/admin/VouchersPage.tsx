@@ -1,8 +1,8 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useAuth } from "@/auth/AuthContext";
-import { useDebounced } from "@/lib/hooks";
+import { useClientPaging, useDebounced } from "@/lib/hooks";
 import {
   Badge,
   Button,
@@ -54,15 +54,28 @@ export async function copyCodes(codes: string[]) {
 /**
  * Every code matching the filters: walks all pages, 200 at a time (the
  * server's page cap), until the last page. No silent cap.
+ *
+ * The list is newest-first by last event, so a code used while the pages are
+ * read jumps to the top and pushes the rest down: one code comes twice (kept
+ * once) and that one is missed. Reading the first page again picks it up.
  */
 export async function fetchAllCodes(params: Omit<VoucherAuditParams, "page" | "size">): Promise<VoucherAudit[]> {
-  const all: VoucherAudit[] = [];
-  for (let p = 0; ; p++) {
-    const r = await listVoucherAudit({ ...params, page: p, size: 200 });
-    all.push(...r.content);
-    if (r.content.length === 0 || p + 1 >= r.total_pages) break;
-  }
-  return all;
+  const all = new Map<string, VoucherAudit>();
+  const read = async (page: number) => {
+    const r = await listVoucherAudit({ ...params, page, size: 200 });
+    r.content.forEach((v) => all.set(v.id, v));
+    return r;
+  };
+  let last = await read(0);
+  for (let p = 1; last.content.length > 0 && p < last.total_pages; p++) last = await read(p);
+  if (all.size < last.total_elements) await read(0);
+  return [...all.values()];
+}
+
+/** How many codes one request may make; undefined = fine (or nothing typed yet). */
+export function amountError(amount: string): string | undefined {
+  const n = Number(amount);
+  return amount.trim() !== "" && (!Number.isInteger(n) || n < 1 || n > 1000) ? "العدد من 1 إلى 1000" : undefined;
 }
 
 const STATUS_TEXT: Record<VoucherAudit["status"], string> = { unused: "غير مستخدم", used: "مستخدم", void: "موقوف" };
@@ -120,7 +133,7 @@ export function VouchersPage() {
   const { hasPermission } = useAuth();
   const canCreate = hasPermission("create:vouchers");
   const [gradeId, setGradeId] = useState<string | null>(null);
-  const [amount, setAmount] = useState(10);
+  const [amount, setAmount] = useState("10");
   const [result, setResult] = useState<GenerateResult | null>(null);
   const [viewBatch, setViewBatch] = useState<VoucherBatch | null>(null);
 
@@ -138,7 +151,7 @@ export function VouchersPage() {
   const gradeName = (id: string | null) => (gradesQ.data ?? []).find((g) => g.id === id)?.label_ar ?? "بدون صف";
 
   const gen = useMutation({
-    mutationFn: () => generateVouchers({ target_type: "grade", grade_id: gradeId ?? undefined, amount }),
+    mutationFn: () => generateVouchers({ target_type: "grade", grade_id: gradeId ?? undefined, amount: Number(amount) }),
     onSuccess: (r) => {
       setResult(r);
       toast.success(`تم توليد ${formatNumber(r.amount)} كود`);
@@ -149,7 +162,8 @@ export function VouchersPage() {
     onError: (e) => toast.error(errorMessage(e, "تعذّر توليد الأكواد")),
   });
 
-  const canGenerate = amount > 0 && amount <= 1000 && !!gradeId;
+  const amountInvalid = amountError(amount);
+  const canGenerate = !!amount && !amountInvalid && !!gradeId;
 
   const columns: Column<VoucherBatch>[] = [
     {
@@ -199,9 +213,17 @@ export function VouchersPage() {
             <Ticket className="size-5 text-brand" />
             توليد أكواد
           </h2>
-          <div className="grid grid-cols-1 gap-16 sm:grid-cols-[minmax(0,1fr)_12rem]">
+          {gradesQ.isError && <ErrorState message="تعذّر تحميل الصفوف" error={gradesQ.error} onRetry={() => gradesQ.refetch()} />}
+          <div className="grid grid-cols-1 items-start gap-16 sm:grid-cols-[minmax(0,1fr)_12rem]">
             <Select label="الصف" value={gradeId} onChange={(v) => { setGradeId(v || null); setResult(null); }} options={gradeOpts} />
-            <Field label="العدد" type="number" dir="ltr" value={String(amount)} onChange={(e) => setAmount(Number(e.target.value) || 0)} />
+            <Field
+              label="العدد"
+              inputMode="numeric"
+              dir="ltr"
+              value={amount}
+              error={amountInvalid}
+              onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, "").slice(0, 4))}
+            />
           </div>
           <div>
             <Button loading={gen.isPending} disabled={!canGenerate} onClick={() => gen.mutate()}>
@@ -213,7 +235,7 @@ export function VouchersPage() {
             <Card className="flex flex-col gap-12 !border-gold/40 !bg-gold-soft !p-16 !shadow-none">
               <div className="flex flex-wrap items-center justify-between gap-8">
                 <span className="text-caption font-bold text-gold-fg">
-                  تم توليد <span className="font-numeric">{formatNumber(result.amount)}</span> كود لـ{gradeName(gradeId)}
+                  تم توليد <span className="font-numeric">{formatNumber(result.amount)}</span> كود · {gradeName(gradeId)}
                 </span>
                 <div className="flex flex-wrap gap-8">
                   <Button
@@ -225,7 +247,7 @@ export function VouchersPage() {
                           name: "الأكواد",
                           headers: ["الكود", "الصف", "تاريخ التوليد"],
                           widths: [16, 24, 20],
-                          rows: result.codes.map((c) => [c, gradeName(gradeId), formatDateTime(new Date().toISOString())]),
+                          rows: result.codes.map((c) => [c, gradeName(gradeId), formatDateTime(new Date(gen.submittedAt))]),
                         },
                         `أكواد ${gradeName(gradeId)} ${stamp()}`,
                       )
@@ -331,6 +353,11 @@ function CodeHistory({ gradeOpts }: { gradeOpts: Option[] }) {
     enabled: canVoid,
   });
   const unusedCount = unusedQ.data?.total_elements ?? 0;
+  // Stopping the last code of the last page (in «غير مستخدمة») steps back to the last page that exists.
+  const totalPages = auditQ.data?.total_pages;
+  useEffect(() => {
+    if (totalPages != null && !auditQ.isPlaceholderData && page > Math.max(0, totalPages - 1)) setPage(Math.max(0, totalPages - 1));
+  }, [totalPages, page, auditQ.isPlaceholderData]);
   const rows = auditQ.data?.content ?? [];
   const filtering = !!(dq || status || grade || creator || from || to);
 
@@ -339,6 +366,7 @@ function CodeHistory({ gradeOpts }: { gradeOpts: Option[] }) {
     qc.invalidateQueries({ queryKey: ["batches"] });
     qc.invalidateQueries({ queryKey: ["batch-codes"] });
     qc.invalidateQueries({ queryKey: ["offer-codes"] });
+    qc.invalidateQueries({ queryKey: ["offers"] }); // each shows how many of its codes are left
   };
 
   const voidOne = useMutation({
@@ -410,7 +438,7 @@ function CodeHistory({ gradeOpts }: { gradeOpts: Option[] }) {
             options={[{ value: "", label: "كل الصفوف" }, ...gradeOpts]} placeholder="كل الصفوف" />
         </div>
         <div className="w-full sm:w-[14rem]">
-          <Select label="اتولد بواسطة" value={creator} onChange={(v) => { setCreator(v || null); setPage(0); }}
+          <Select label="ولّده" value={creator} onChange={(v) => { setCreator(v || null); setPage(0); }}
             options={[{ value: "", label: "الكل" }, ...creatorOpts]} placeholder="الكل" />
         </div>
         <div className="w-full sm:w-[15rem]">
@@ -574,6 +602,7 @@ function BatchCodesModal({ batch, gradeName, onClose }: { batch: VoucherBatch; g
   const codesQ = useQuery({ queryKey: ["batch-codes", batch.id], queryFn: () => listBatchCodes(batch.id) });
   const codes = codesQ.data ?? [];
   const unused = codes.filter((v) => v.status === "unused");
+  const paging = useClientPaging(codes, 25);
   return (
     <Modal
       open
@@ -605,7 +634,11 @@ function BatchCodesModal({ batch, gradeName, onClose }: { batch: VoucherBatch; g
       ) : codes.length === 0 ? (
         <EmptyState icon={Ticket} title="لا توجد أكواد في هذه الدفعة" compact />
       ) : (
-        <Table columns={AUDIT_COLUMNS.filter((c) => c.header !== "الهدف" && c.header !== "الدفعة")} rows={codes} keyOf={(v) => v.id} />
+        <>
+          <TableBar label="عدد الأكواد" total={paging.total} size={paging.size} onSize={paging.setSize} />
+          <Table columns={AUDIT_COLUMNS.filter((c) => c.header !== "الهدف" && c.header !== "الدفعة")} rows={paging.pageRows} keyOf={(v) => v.id} />
+          <Pagination page={paging.page} totalPages={paging.totalPages} onPage={paging.setPage} />
+        </>
       )}
     </Modal>
   );

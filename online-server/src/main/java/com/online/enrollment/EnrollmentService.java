@@ -13,11 +13,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 @Service
 public class EnrollmentService {
@@ -60,27 +63,48 @@ public class EnrollmentService {
         Map<UUID, Course> courseMap = courses.findAllById(
                 lectureMap.values().stream().map(Lecture::getCourseId).distinct().toList())
                 .stream().collect(Collectors.toMap(Course::getId, Function.identity()));
+        Map<String, String> staff = staffNames(rows);
         return rows.stream().map(e -> {
             Lecture l = lectureMap.get(e.getLectureId());
             Course c = l != null ? courseMap.get(l.getCourseId()) : null;
             return new MemberLecture(e.getId(), e.getLectureId(),
                     l != null ? l.getName() : "?", c != null ? c.getName() : "",
-                    e.getSource(), e.getStatus(), e.getCreatedAt());
+                    e.getSource(), e.getStatus(), e.getCreatedAt(),
+                    staff.get(e.getGrantedBy()), staff.get(e.getRevokedBy()), e.getRevokedAt());
         }).toList();
     }
 
+    /** Account id -> name of everyone who gave or took back one of these by hand. */
+    private Map<String, String> staffNames(List<Enrollment> rows) {
+        List<UUID> ids = rows.stream().flatMap(e -> Stream.of(e.getGrantedBy(), e.getRevokedBy()).filter(Objects::nonNull))
+                .distinct().map(UUID::fromString).toList();
+        Map<String, String> names = new HashMap<>();
+        ids.forEach(id -> names.put(id.toString(), "حساب محذوف"));
+        if (!ids.isEmpty()) {
+            users.findAllById(ids).forEach(u -> names.put(u.getId().toString(),
+                    (u.getFirstName() + " " + (u.getSecondName() == null ? "" : u.getSecondName())).strip()));
+        }
+        return names;
+    }
+
+    /** Staff open a lecture for a student by hand; {@code actor} is kept on the row. */
     @Transactional
-    public void enrollManual(UUID userId, UUID lectureId) {
+    public void enrollManual(UUID userId, UUID lectureId, String actor) {
         if (!lectures.existsById(lectureId)) throw new ResourceNotFoundException("المحاضرة غير موجودة");
         if (!users.existsById(userId)) throw new ResourceNotFoundException("الطالب غير موجود");
         Enrollment existing = enrollments.findByUserIdAndLectureId(userId, lectureId).orElse(null);
         if (existing != null) {
             if ("active".equals(existing.getStatus())) return; // already has it; keep its source
-            // Reactivated by the admin: the access now comes from this manual grant.
+            // Taken back earlier, given again now. What the student paid for with a
+            // code stays that purchase (its code, date and place in the statistics);
+            // anything else is a new grant from today.
             existing.setStatus("active");
-            existing.setSource("manual");
-            existing.setVoucherId(null);
+            existing.setGrantedBy(actor);
             existing.setUpdatedAt(Instant.now());
+            if (existing.getVoucherId() == null) {
+                existing.setSource("manual");
+                existing.setCreatedAt(Instant.now());
+            }
             enrollments.save(existing);
             return;
         }
@@ -88,15 +112,20 @@ public class EnrollmentService {
         e.setUserId(userId);
         e.setLectureId(lectureId);
         e.setSource("manual");
+        e.setGrantedBy(actor);
         e.setStatus("active");
         enrollments.save(e);
     }
 
+    /** Takes the access back. Watched videos, attempts and notes stay; giving it again brings them back into reach. */
     @Transactional
-    public void revoke(UUID enrollmentId) {
+    public void revoke(UUID enrollmentId, String actor) {
         Enrollment e = enrollments.findById(enrollmentId)
                 .orElseThrow(() -> new ResourceNotFoundException("الاشتراك غير موجود"));
+        if ("revoked".equals(e.getStatus())) return; // keep who did it first
         e.setStatus("revoked");
+        e.setRevokedBy(actor);
+        e.setRevokedAt(Instant.now());
         e.setUpdatedAt(Instant.now());
         enrollments.save(e);
     }

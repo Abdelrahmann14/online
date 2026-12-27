@@ -15,8 +15,8 @@ import org.springframework.data.domain.Persistable;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Access grant: a user may use a lecture. Created by redeem/offer (Phase 5);
- *  read here from Phase 2 to compute locked state. */
+/** Access grant: a user may use a lecture. Made by a code, an offer, a free
+ *  "buy" or staff; every access check (content, videos, exams, files) reads it. */
 @Getter
 @Setter
 @Entity
@@ -40,6 +40,17 @@ public class Enrollment implements Persistable<UUID> {
 
     @Column(nullable = false)
     private String status = "active";
+
+    /** The staff member who gave it by hand (null: a code, or a free lecture the student took). */
+    @Column(name = "granted_by")
+    private String grantedBy;
+
+    /** Who last took it back, and when; kept when it is given again. */
+    @Column(name = "revoked_by")
+    private String revokedBy;
+
+    @Column(name = "revoked_at")
+    private Instant revokedAt;
 
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();

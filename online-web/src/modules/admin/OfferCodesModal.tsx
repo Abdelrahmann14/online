@@ -2,14 +2,15 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useAuth } from "@/auth/AuthContext";
-import { Button, EmptyState, ErrorState, Field, Loader, Modal, Table } from "@/components/ui";
+import { Button, EmptyState, ErrorState, Field, Loader, Modal, Pagination, Table, TableBar } from "@/components/ui";
 import { AlertCircle, Copy, FileSpreadsheet, Ticket } from "@/components/icons";
 import { errorMessage } from "@/lib/api";
-import { formatDateTime, formatNumber } from "@/lib/format";
+import { formatDateTime, formatLectures, formatNumber } from "@/lib/format";
+import { useClientPaging } from "@/lib/hooks";
 import { downloadXlsx } from "@/lib/xlsx";
 import { generateVouchers } from "./api";
 import type { GenerateResult, OfferSummary, VoucherAudit } from "./types";
-import { AUDIT_COLUMNS, copyCodes, downloadAudit, fetchAllCodes, stamp } from "./VouchersPage";
+import { AUDIT_COLUMNS, amountError, copyCodes, downloadAudit, fetchAllCodes, stamp } from "./VouchersPage";
 
 /** Every code of one offer (all pages, no cap). */
 const allOfferCodes = (offerId: string): Promise<VoucherAudit[]> => fetchAllCodes({ offer_id: offerId });
@@ -31,8 +32,10 @@ export function OfferCodesModal({ offer, onClose }: { offer: OfferSummary; onClo
   const unused = codes.filter((c) => c.status === "unused");
   const used = codes.filter((c) => c.status === "used").length;
 
+  const paging = useClientPaging(codes, 25);
+
   const n = Number(amount);
-  const amountError = amount.trim() === "" ? undefined : !Number.isInteger(n) || n < 1 || n > 1000 ? "العدد من 1 إلى 1000" : undefined;
+  const amountInvalid = amountError(amount);
   const empty = offer.lecture_count === 0;
 
   const gen = useMutation({
@@ -79,8 +82,7 @@ export function OfferCodesModal({ offer, onClose }: { offer: OfferSummary; onClo
     >
       <div className="flex flex-col gap-20">
         <p className="rounded-buttons bg-canvas px-12 py-10 text-body-sm text-charcoal">
-          كل كود يفتح محاضرات هذا العرض فقط (<bdi className="font-numeric font-bold text-strong">{formatNumber(offer.lecture_count)}</bdi>{" "}
-          محاضرة)
+          كل كود يفتح محاضرات هذا العرض فقط (<span className="font-bold text-strong">{formatLectures(offer.lecture_count)}</span>)
           {offer.grade_label ? <>، لطلاب {offer.grade_label}</> : null}، ولا يمكن استخدامه في محاضرة أو عرض آخر.
         </p>
 
@@ -101,11 +103,11 @@ export function OfferCodesModal({ offer, onClose }: { offer: OfferSummary; onClo
                   inputMode="numeric"
                   dir="ltr"
                   value={amount}
-                  error={amountError}
+                  error={amountInvalid}
                   onChange={(e) => setAmount(e.target.value.replace(/[^0-9]/g, "").slice(0, 4))}
                 />
               </div>
-              <Button loading={gen.isPending} disabled={empty || !!amountError || !n} onClick={() => gen.mutate()}>
+              <Button loading={gen.isPending} disabled={empty || !!amountInvalid || !n} onClick={() => gen.mutate()}>
                 <Ticket className="size-[16px]" />
                 ولّد أكواد للعرض
               </Button>
@@ -128,7 +130,7 @@ export function OfferCodesModal({ offer, onClose }: { offer: OfferSummary; onClo
                             name: "الأكواد",
                             headers: ["الكود", "العرض", "الصف", "تاريخ التوليد"],
                             widths: [16, 28, 22, 20],
-                            rows: result.codes.map((c) => [c, offer.name, offer.grade_label, formatDateTime(new Date())]),
+                            rows: result.codes.map((c) => [c, offer.name, offer.grade_label, formatDateTime(new Date(gen.submittedAt))]),
                           },
                           `${fileBase} جديدة ${stamp()}`,
                         )
@@ -173,7 +175,11 @@ export function OfferCodesModal({ offer, onClose }: { offer: OfferSummary; onClo
           ) : codes.length === 0 ? (
             <EmptyState compact icon={Ticket} title="لا توجد أكواد لهذا العرض بعد" />
           ) : (
-            <Table columns={AUDIT_COLUMNS.filter((c) => c.header !== "الهدف")} rows={codes} keyOf={(v) => v.id} />
+            <div>
+              <TableBar size={paging.size} onSize={paging.setSize} />
+              <Table columns={AUDIT_COLUMNS.filter((c) => c.header !== "الهدف")} rows={paging.pageRows} keyOf={(v) => v.id} />
+              <Pagination page={paging.page} totalPages={paging.totalPages} onPage={paging.setPage} />
+            </div>
           )}
         </div>
       </div>

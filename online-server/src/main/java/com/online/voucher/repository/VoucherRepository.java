@@ -7,7 +7,6 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -21,11 +20,4 @@ public interface VoucherRepository extends JpaRepository<Voucher, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select v from Voucher v where v.code = :code")
     Optional<Voucher> findByCodeForUpdate(@Param("code") String code);
-
-    List<Voucher> findByBatchIdOrderByCreatedAtAsc(UUID batchId);
-
-    long countByBatchIdAndStatus(UUID batchId, String status);
-
-    @Query("select v.status, count(v) from Voucher v group by v.status")
-    List<Object[]> countByStatusGrouped();
 }

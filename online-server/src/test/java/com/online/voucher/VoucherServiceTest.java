@@ -22,7 +22,7 @@ import static org.mockito.Mockito.when;
 class VoucherServiceTest {
 
     private final NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
-    private final VoucherService service = new VoucherService(null, null, null, null, null, jdbc);
+    private final VoucherService service = new VoucherService(null, null, null, null, jdbc);
 
     /** The codes each collision lookup asked about, copied (the service reuses its set). */
     private final List<List<String>> asked = new ArrayList<>();
@@ -51,6 +51,13 @@ class VoucherServiceTest {
                 .containsAll(asked.get(0).subList(3, 10))
                 .containsAll(asked.get(1))
                 .allMatch(c -> c.matches("[A-HJ-NP-Z2-9]{10}"));
+    }
+
+    @Test
+    void searchTextIsMatchedLiterally() {
+        // «إيقاف الكل» stops what the search matches: a typed _ or % must not match everything.
+        assertThat(VoucherService.contains("50%_off\\")).isEqualTo("%50\\%\\_off\\\\%");
+        assertThat(VoucherService.contains("محمد")).isEqualTo("%محمد%");
     }
 
     @Test

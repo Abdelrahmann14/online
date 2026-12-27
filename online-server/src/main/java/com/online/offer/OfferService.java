@@ -17,6 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 import com.online.offer.repository.OfferLectureRepository;
 import com.online.offer.repository.OfferRepository;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -129,7 +130,7 @@ public class OfferService {
     @Transactional
     public OfferDetail create(OfferRequest req) {
         String slug = resolveSlug(req.slug(), null);
-        requireBundleInGrade(req.grade_id(), req.lecture_ids());
+        requireBundle(req.grade_id(), req.lecture_ids(), List.of());
         Offer o = new Offer();
         apply(o, req, slug);
         offers.save(o);
@@ -139,9 +140,13 @@ public class OfferService {
 
     @Transactional
     public OfferDetail update(UUID id, OfferRequest req) {
-        Offer o = load(id);
+        // Locked, so two staff saving the same offer at once go one after the
+        // other: the lectures end up as the last of them chose, never a mix of both.
+        Offer o = em.find(Offer.class, id, LockModeType.PESSIMISTIC_WRITE);
+        if (o == null) throw notFound();
         String slug = resolveSlug(req.slug(), o);
-        requireBundleInGrade(req.grade_id(), req.lecture_ids());
+        if (!o.getGradeId().equals(req.grade_id())) requireNoCodesLeft(id);
+        requireBundle(req.grade_id(), req.lecture_ids(), currentLectures(id));
         apply(o, req, slug);
         offers.save(o);
         offerLectures.deleteByOfferId(id);
@@ -179,17 +184,45 @@ public class OfferService {
         o.markPublishedIfActive();
     }
 
-    /** Every bundled lecture must exist and belong to a course of the offer's grade. */
-    private void requireBundleInGrade(UUID gradeId, List<UUID> lectureIds) {
+    /**
+     * The ids alone, not the entities: setBundle's save() of a row loaded here
+     * would find it still managed and insert nothing after the delete.
+     */
+    @SuppressWarnings("unchecked")
+    private List<UUID> currentLectures(UUID id) {
+        return em.createNativeQuery("select lecture_id from offer_lecture where offer_id = :id")
+                .setParameter("id", id).getResultList();
+    }
+
+    /** An offer's codes work only for its grade: moving it would leave the codes already handed out useless. */
+    private void requireNoCodesLeft(UUID id) {
+        long unused = ((Number) em.createNativeQuery("select count(*) from voucher where offer_id = :id and status = 'unused'")
+                .setParameter("id", id).getSingleResult()).longValue();
+        if (unused > 0) {
+            throw new BusinessRuleException("لا يمكن تغيير صف العرض لأن له أكوادًا لم تُستخدم بعد (" + unused
+                    + "). أوقف هذه الأكواد أولًا، أو أنشئ عرضًا جديدًا للصف الآخر");
+        }
+    }
+
+    /**
+     * Every bundled lecture must exist and belong to a course of the offer's
+     * grade. Center lectures are free for everyone, so none may be added to
+     * something sold (one that is in the offer already may stay).
+     */
+    private void requireBundle(UUID gradeId, List<UUID> lectureIds, List<UUID> current) {
         if (gradeId == null || lectureIds == null || lectureIds.isEmpty()) return;
         List<UUID> ids = lectureIds.stream().filter(java.util.Objects::nonNull).distinct().toList();
         if (ids.isEmpty()) return;
-        long inGrade = ((Number) em.createNativeQuery("""
-                select count(*) from lecture l join course c on c.id = l.course_id
+        @SuppressWarnings("unchecked")
+        List<Object[]> found = em.createNativeQuery("""
+                select l.id, c.type from lecture l join course c on c.id = l.course_id
                 where l.id in (:ids) and c.grade_id = :g""")
-                .setParameter("ids", ids).setParameter("g", gradeId).getSingleResult()).longValue();
-        if (inGrade != ids.size()) {
+                .setParameter("ids", ids).setParameter("g", gradeId).getResultList();
+        if (found.size() != ids.size()) {
             throw BusinessRuleException.invalid("يجب أن تكون كل محاضرات العرض من صف العرض نفسه");
+        }
+        if (found.stream().anyMatch(r -> "center".equals(r[1]) && !current.contains((UUID) r[0]))) {
+            throw BusinessRuleException.invalid("محاضرات السنتر مجانية، ولا يمكن إضافتها إلى عرض");
         }
     }
 
@@ -211,7 +244,11 @@ public class OfferService {
     }
 
     private Offer load(UUID id) {
-        return offers.findById(id).orElseThrow(() -> new ResourceNotFoundException("العرض غير موجود"));
+        return offers.findById(id).orElseThrow(OfferService::notFound);
+    }
+
+    private static ResourceNotFoundException notFound() {
+        return new ResourceNotFoundException("العرض غير موجود");
     }
 
     private Map<UUID, Long> lectureCounts(List<UUID> ids) {

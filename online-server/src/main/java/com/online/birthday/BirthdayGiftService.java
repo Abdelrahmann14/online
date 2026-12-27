@@ -57,6 +57,8 @@ public class BirthdayGiftService {
             /* Only once opened. */
             String code,
             Boolean code_used,
+            /* Stopped by staff: it opens nothing any more. */
+            Boolean code_stopped,
             Instant opened_at) {}
 
     /** birthDateSet: the day (Cairo) the birth-date answer was last written. */
@@ -162,7 +164,8 @@ public class BirthdayGiftService {
         int age = day.getYear() - s.birthDate().getYear();
         return new BirthdayGift(state, day, s.firstName(), s.gender(), age >= 5 && age <= 30 ? age : null, s.gradeLabel(),
                 o == null ? null : o.code(),
-                o == null ? null : !"unused".equals(o.codeStatus()),
+                o == null ? null : "used".equals(o.codeStatus()),
+                o == null ? null : "void".equals(o.codeStatus()),
                 o == null ? null : o.openedAt());
     }
 

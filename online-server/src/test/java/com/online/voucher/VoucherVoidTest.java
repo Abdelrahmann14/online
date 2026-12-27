@@ -1,7 +1,6 @@
 package com.online.voucher;
 
 import com.online.catalog.grade.GradeRepository;
-import com.online.catalog.lecture.LectureRepository;
 import com.online.common.exception.BusinessRuleException;
 import com.online.offer.repository.OfferRepository;
 import com.online.voucher.VoucherService.CodeFilter;
@@ -33,7 +32,7 @@ class VoucherVoidTest {
     private final NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
     private final VoucherRepository vouchers = mock(VoucherRepository.class);
     private final VoucherService service = new VoucherService(vouchers, mock(VoucherBatchRepository.class),
-            mock(LectureRepository.class), mock(OfferRepository.class), mock(GradeRepository.class), jdbc);
+            mock(OfferRepository.class), mock(GradeRepository.class), jdbc);
 
     private final UUID grade = UUID.randomUUID();
     private final Instant from = Instant.parse("2026-12-01T00:00:00Z");
@@ -53,7 +52,7 @@ class VoucherVoidTest {
 
         assertThat(n).isEqualTo(3);
         String select = sql.getValue();
-        assertThat(select).contains("for update").contains("v.status = :status")
+        assertThat(select).endsWith("and status = 'unused' order by id for update").contains("v.status = :status")
                 .contains("coalesce(v.grade_id, uc.grade_id, o.grade_id) = :grade")
                 .contains("v.created_by = :creator").contains("v.created_at >= :from").contains("v.created_at < :to");
         MapSqlParameterSource p = (MapSqlParameterSource) params.getValue();
@@ -78,6 +77,23 @@ class VoucherVoidTest {
         assertThatThrownBy(() -> service.voidMatching(filter, 3L, "admin-1"))
                 .isInstanceOf(BusinessRuleException.class).hasMessageContaining("تغيّر عدد الأكواد");
         verify(jdbc, never()).update(anyString(), any(SqlParameterSource.class));
+    }
+
+    @Test
+    void withoutTheCountTheConfirmShowedNothingIsStopped() {
+        assertThatThrownBy(() -> service.voidMatching(filter, null, "admin-1")).isInstanceOf(BusinessRuleException.class);
+        verify(jdbc, never()).update(anyString(), any(SqlParameterSource.class));
+    }
+
+    @Test
+    void manyCodesAreStoppedInSeveralStatements() {
+        List<UUID> matching = java.util.stream.IntStream.range(0, 25_000).mapToObj(i -> UUID.randomUUID()).toList();
+        when(jdbc.queryForList(anyString(), any(SqlParameterSource.class), eq(UUID.class))).thenReturn(matching);
+        when(jdbc.update(anyString(), any(SqlParameterSource.class))).thenAnswer(inv ->
+                ((List<?>) ((MapSqlParameterSource) inv.getArgument(1)).getValue("ids")).size());
+
+        assertThat(service.voidMatching(filter, 25_000L, "admin-1")).isEqualTo(25_000);
+        verify(jdbc, org.mockito.Mockito.times(3)).update(anyString(), any(SqlParameterSource.class));
     }
 
     @Test
