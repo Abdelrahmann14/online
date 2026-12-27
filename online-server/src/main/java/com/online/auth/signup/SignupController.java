@@ -5,6 +5,7 @@ import com.online.auth.signup.SignupDtos.SignupOptions;
 import com.online.auth.signup.SignupDtos.SignupRequest;
 import com.online.auth.signup.SignupDtos.SignupResult;
 import com.online.common.exception.TooManyAttemptsException;
+import com.online.common.web.ClientIp;
 import com.online.whatsapp.PhoneCodeService.CodeSent;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -79,9 +80,7 @@ public class SignupController {
         return service.codeState(id);
     }
 
-    /** The TCP peer. X-Forwarded-For is client-controlled, so it's never read here;
-     *  behind a proxy, server.forward-headers-strategy makes Spring resolve it. */
-    private String clientIp(HttpServletRequest http) {
-        return http.getRemoteAddr();
+    private static String clientIp(HttpServletRequest http) {
+        return ClientIp.of(http);
     }
 }
