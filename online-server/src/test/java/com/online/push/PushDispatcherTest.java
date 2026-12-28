@@ -11,11 +11,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.jdbc.core.namedparam.SqlParameterSource;
 
 import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -136,6 +138,20 @@ class PushDispatcherTest {
             dispatcher.notices();
             verify(notices, atLeast(2)).recent(broken);
         });
+    }
+
+    @Test
+    void aQuestionOpensItsOwnConversation() {
+        UUID item = UUID.randomUUID();
+        UUID teacher = UUID.randomUUID();
+        when(jdbc.queryForList(anyString(), any(SqlParameterSource.class))).thenReturn(List.of(Map.of("student_id", student,
+                "body", "ما الفرق؟", "video_item_id", item, "video_title", "النحو", "first_name", "منى", "second_name", "علي")));
+        when(subscriptions.subscribedStaff(student)).thenReturn(List.of(teacher));
+
+        dispatcher.onQuestion(new FeedbackService.QuestionAsked(UUID.randomUUID()));
+
+        verify(push, timeout(2000)).send(eq(teacher), argThat((Message m) ->
+                m.link().equals("/admin/comments?t=" + student + ":" + item) && m.title().equals("سؤال جديد من منى علي")));
     }
 
     /** The job that sent the last one may still be finishing: a check in that moment waits for the next. */

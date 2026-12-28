@@ -107,17 +107,18 @@ class PushDispatcher {
     }
 
     private void reply(UUID commentId) {
-        // Same visibility as the bell: no reply under a hidden lecture or course,
-        // and none to a suspended student.
+        // Same visibility as the bell: no reply the student can't open (the video or
+        // its lecture hidden, or taken back from them), and none to a suspended one.
         List<Map<String, Object>> rows = jdbc.queryForList("""
                 select c.student_id, c.body, c.video_item_id, coalesce(v.title, 'فيديو') as video_title,
                        l.id as lecture_id, u.first_name
                 from video_comment c
                 join app_user st on st.id = c.student_id and st.status = 'active'
-                join lecture_item li on li.id = c.video_item_id
+                join lecture_item li on li.id = c.video_item_id and li.published_at is not null
                 left join video v on v.lecture_item_id = c.video_item_id
                 join lecture l on l.id = li.lecture_id and l.status = 'active'
                 join course co on co.id = l.course_id and co.status = 'active'
+                join enrollment e on e.user_id = c.student_id and e.lecture_id = l.id and e.status = 'active'
                 left join app_user u on u.id = c.author_id
                 where c.id = :id and c.from_staff""", new MapSqlParameterSource("id", commentId));
         if (rows.isEmpty()) return;
@@ -159,7 +160,7 @@ class PushDispatcher {
         Message m = new Message(
                 "سؤال جديد" + (name.isEmpty() ? "" : " من " + name),
                 "على «" + r.get("video_title") + "»: " + r.get("body"),
-                "/admin/comments",
+                "/admin/comments?t=" + student + ":" + r.get("video_item_id"), // that conversation, open
                 null,
                 "question:" + student + ":" + r.get("video_item_id"),
                 feedback.unreadForStaff());
