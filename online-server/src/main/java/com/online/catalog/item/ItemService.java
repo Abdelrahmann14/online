@@ -28,6 +28,9 @@ import java.util.stream.Collectors;
 @Service
 public class ItemService {
 
+    /** A day: longer is a typing mistake, and an exam without a limit has no duration at all. */
+    private static final int MAX_MINUTES = 24 * 60;
+
     private final LectureItemRepository items;
     private final VideoRepository videos;
     private final ExamRepository exams;
@@ -48,6 +51,7 @@ public class ItemService {
     @Transactional(readOnly = true)
     public List<ItemDto> listByLecture(UUID lectureId) {
         List<LectureItem> rows = items.findByLectureIdOrderBySortOrderAsc(lectureId);
+        if (rows.isEmpty() && !lectures.existsById(lectureId)) throw new ResourceNotFoundException("المحاضرة غير موجودة");
         List<UUID> ids = rows.stream().map(LectureItem::getId).toList();
         Map<UUID, Video> videoMap = ids.isEmpty() ? Map.of()
                 : videos.findByLectureItemIdIn(ids).stream().collect(Collectors.toMap(Video::getLectureItemId, Function.identity()));
@@ -173,6 +177,8 @@ public class ItemService {
      */
     @Transactional
     public void delete(UUID itemId) {
+        // Whatever a student does with it at this moment is either seen below or waits and finds no item.
+        jdbc.queryForList("select id from lecture_item where id = :i for update", new MapSqlParameterSource("i", itemId));
         LectureItem item = items.findById(itemId)
                 .orElseThrow(() -> new ResourceNotFoundException("العنصر غير موجود"));
         if (hasStudentData(itemId)) {
@@ -257,7 +263,7 @@ public class ItemService {
             throw new BusinessRuleException(HttpStatus.UNPROCESSABLE_ENTITY, "عدد المشاهدات يجب أن يكون 1 على الأقل");
         }
         v.setTitle(in.title().strip());
-        v.setDescription(in.description());
+        v.setDescription(in.description() == null || in.description().isBlank() ? null : in.description().strip());
         v.setExternalRef(in.external_ref());
         v.setDurationSeconds(in.duration_seconds());
         v.setMaxViews(in.max_views());
@@ -272,6 +278,8 @@ public class ItemService {
         }
         if (in.duration_minutes() != null && in.duration_minutes() < 0) {
             errors.put("exam.duration_minutes", "مدة الامتحان لا تكون سالبة (0 = بدون وقت محدد)");
+        } else if (in.duration_minutes() != null && in.duration_minutes() > MAX_MINUTES) {
+            errors.put("exam.duration_minutes", "أقصى مدة " + MAX_MINUTES + " دقيقة (يوم كامل). اترك الخانة فارغة لامتحان بدون وقت محدد");
         }
         if (in.max_attempts() != null && in.max_attempts() < 1) {
             errors.put("exam.max_attempts", "عدد المحاولات يجب أن يكون 1 على الأقل");

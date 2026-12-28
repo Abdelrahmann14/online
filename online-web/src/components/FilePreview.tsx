@@ -3,7 +3,7 @@
 // the middle (PDF / image / video / audio / text) and prev/next between the
 // lecture's files. Bytes come through the authenticated API as a blob; every
 // object URL made here is revoked when the viewer closes.
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import toast from "react-hot-toast";
 import {
@@ -28,7 +28,7 @@ import {
 } from "@/components/icons";
 import { API_BASE_URL, ApiError, errorMessage } from "@/lib/api";
 import { getToken } from "@/lib/session";
-import { downloadFile } from "@/lib/download";
+import { downloadFile, filenameOf, saveBlob } from "@/lib/download";
 import { KIND_LABEL, fileKind, formatBytes, mimeFor, previewable, type FileKind } from "@/lib/fileKind";
 
 export type PreviewFile = {
@@ -144,19 +144,10 @@ async function fetchMaterial(
     blob = await res.blob();
   }
 
-  const disposition = res.headers.get("content-disposition") ?? "";
-  const star = /filename\*=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
-  const plain = /filename="?([^";]+)"?/i.exec(disposition);
-  let filename = file.title;
-  try {
-    filename = star ? decodeURIComponent(star[1]) : plain ? plain[1] : file.title;
-  } catch {
-    // Malformed header: keep the title.
-  }
-
+  const filename = filenameOf(res, file.title);
   if (kind === "text") {
     const truncated = blob.size > TEXT_LIMIT;
-    const text = await blob.slice(0, TEXT_LIMIT).text();
+    const text = await readText(blob.slice(0, TEXT_LIMIT));
     return { blob, url: null, text, truncated, filename };
   }
   // Servers may label files application/octet-stream; the viewer needs the real type.
@@ -166,16 +157,20 @@ async function fetchMaterial(
   return { blob: typed, url: URL.createObjectURL(typed), filename };
 }
 
-function saveBlob(blob: Blob, name: string) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+/** Text files here often come from an Arabic Windows: not UTF-8 means Windows-1256. */
+async function readText(part: Blob): Promise<string> {
+  const bytes = new Uint8Array(await part.arrayBuffer());
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return new TextDecoder("utf-16le").decode(bytes);
+  try {
+    // stream: a letter cut in half at the end of the part is not an error.
+    return new TextDecoder("utf-8", { fatal: true }).decode(bytes, { stream: true });
+  } catch {
+    return new TextDecoder("windows-1256").decode(bytes);
+  }
 }
+
+/** Phones' browsers mostly can't show a PDF inside a page: it would be a blank box. */
+const canShowPdf = () => navigator.pdfViewerEnabled !== false;
 
 /* ─────────────────────────────── viewer ─────────────────────────────── */
 
@@ -203,6 +198,7 @@ function Viewer({
   const [attempt, setAttempt] = useState(0);
   const [downloading, setDownloading] = useState(false);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
 
   const hasPrev = index > 0;
   const hasNext = index < files.length - 1;
@@ -216,7 +212,7 @@ function Viewer({
       setState({ status: "ready", data: hit });
       return;
     }
-    if (!previewable(kind)) {
+    if (!previewable(kind) || (kind === "pdf" && !canShowPdf())) {
       setState({ status: "unsupported" });
       return;
     }
@@ -301,6 +297,16 @@ function Viewer({
     return () => window.removeEventListener("keydown", onKey, true);
   }, []);
 
+  // Tab stays in the viewer: the page behind it is covered.
+  function onTab(e: ReactKeyboardEvent<HTMLDivElement>) {
+    if (e.key !== "Tab") return;
+    const all = [...(rootRef.current?.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), iframe, video, audio") ?? [])];
+    const from = e.shiftKey ? all[0] : all[all.length - 1];
+    if (document.activeElement !== from) return;
+    e.preventDefault();
+    (e.shiftKey ? all[all.length - 1] : all[0]).focus();
+  }
+
   async function download() {
     if (state.status === "ready") {
       saveBlob(state.data.blob, state.data.filename || file.title);
@@ -356,7 +362,9 @@ function Viewer({
             )}
           </p>
         </div>
-        <p className="text-body-sm text-white/80">المعاينة غير متاحة لهذا النوع من الملفات</p>
+        <p className="text-body-sm text-white/80">
+          {kind === "pdf" ? "متصفحك لا يعرض ملفات PDF داخل الصفحة. نزّل الملف لفتحه" : "المعاينة غير متاحة لهذا النوع من الملفات"}
+        </p>
         <DownloadButton busy={downloading} onClick={download} />
       </CenterCard>
     );
@@ -407,6 +415,8 @@ function Viewer({
 
   return createPortal(
     <div
+      ref={rootRef}
+      onKeyDown={onTab}
       role="dialog"
       aria-modal="true"
       aria-label={`معاينة ${file.title}`}
@@ -435,7 +445,7 @@ function Viewer({
           </span>
         )}
         {kind === "pdf" && state.status === "ready" && (
-          <a href={state.data.url!} target="_blank" rel="noopener noreferrer" className={`${barBtn} hidden sm:inline-flex`} title="فتح في تبويب جديد">
+          <a href={state.data.url!} target="_blank" rel="noopener noreferrer" className={barBtn} title="فتح في تبويب جديد">
             <ExternalLink className="size-[18px]" aria-hidden />
             <span className="sr-only">فتح في تبويب جديد</span>
           </a>

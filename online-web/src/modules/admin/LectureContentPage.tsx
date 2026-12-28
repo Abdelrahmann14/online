@@ -10,6 +10,7 @@ import {
   EmptyState,
   ErrorState,
   Field,
+  FieldError,
   FloatField,
   IconButton,
   Loader,
@@ -37,7 +38,7 @@ import { youtubeId, youtubeThumb, youtubeWatchUrl } from "@/lib/youtube";
 import { loadYouTubeApi } from "@/modules/student/VideoPlayer";
 import { asciiDigits } from "@/modules/auth/dynamicFields";
 import { FilePreview, MaterialTypeIcon } from "@/components/FilePreview";
-import { KIND_LABEL, fileKind, formatBytes } from "@/lib/fileKind";
+import { KIND_LABEL, extensionOf, fileKind, formatBytes } from "@/lib/fileKind";
 import { formatDateTime } from "@/lib/format";
 import { DateTimeField } from "./DateTimeField";
 import {
@@ -77,6 +78,8 @@ export function LectureContentPage() {
 
   // Optimistic: the dropped order shows at once; a failure snaps back.
   const reorder = useMutation({
+    // One after the other: sent together, the older order could be saved last.
+    scope: { id: `reorder-items-${lectureId}` },
     mutationFn: (ids: string[]) => reorderItems(lectureId, ids),
     onMutate: async (ids) => {
       const key = ["items", lectureId];
@@ -201,8 +204,12 @@ export function LectureContentPage() {
         }
       />
 
-      {itemsQ.isError ? (
-        <ErrorState message="تعذّر تحميل محتوى المحاضرة" error={itemsQ.error} onRetry={() => itemsQ.refetch()} />
+      {itemsQ.isError || lectureQ.isError ? (
+        <ErrorState
+          message="تعذّر تحميل محتوى المحاضرة"
+          error={itemsQ.error ?? lectureQ.error}
+          onRetry={() => { itemsQ.refetch(); lectureQ.refetch(); }}
+        />
       ) : (
         <>
           <Section
@@ -309,7 +316,7 @@ export function LectureContentPage() {
                   </div>
                 }
               >
-                <p className="line-clamp-3 whitespace-pre-line text-body-sm text-mid-gray">{m.description || "بدون وصف."}</p>
+                <p className="line-clamp-3 whitespace-pre-line text-body-sm text-mid-gray [overflow-wrap:anywhere]">{m.description || "بدون وصف."}</p>
               </ContentCard>
             ))}
           </CardGrid>
@@ -431,7 +438,8 @@ function useSortable(ids: string[], onCommit: (ids: string[]) => void) {
             window.removeEventListener("pointerup", onEnd);
             window.removeEventListener("pointercancel", onEnd);
             setDragId(null);
-            if (cur.join() !== ids.join()) onCommit(cur);
+            // Cancelled (a call, a system gesture) is not dropped: the card goes back.
+            if (ev.type === "pointerup" && cur.join() !== ids.join()) onCommit(cur);
             setLive(null);
           };
           window.addEventListener("pointermove", onMove, { passive: false });
@@ -561,7 +569,7 @@ function ContentCard({
         )}
         <span className="flex size-[36px] shrink-0 items-center justify-center rounded-buttons bg-purple-haze text-brand">{icon}</span>
         <div className="min-w-0 flex-1">
-          <h3 className="line-clamp-2 text-body-sm font-bold text-strong">{title}</h3>
+          <h3 className="line-clamp-2 text-body-sm font-bold text-strong [overflow-wrap:anywhere]">{title}</h3>
           <p className="text-caption text-mid-gray">{kind}</p>
         </div>
         <div className="flex shrink-0 items-center gap-[2px]">
@@ -642,7 +650,7 @@ function VideoCard({
         </div>
       }
     >
-      <p className="line-clamp-2 whitespace-pre-line text-body-sm text-mid-gray">{v.description || "بدون وصف."}</p>
+      <p className="line-clamp-2 whitespace-pre-line text-body-sm text-mid-gray [overflow-wrap:anywhere]">{v.description || "بدون وصف."}</p>
       <Meta label="المشاهدات" value={v.max_views != null ? `${v.max_views} مرات` : "غير محدودة"} />
     </ContentCard>
   );
@@ -699,29 +707,54 @@ function Meta({ label, value }: { label: string; value: string }) {
   );
 }
 
+/** What the server accepts (FileTypes.java) and how large (app.storage.max-file-bytes). */
+const FILE_TYPES = "pdf doc docx xls xlsx ppt pptx txt csv rtf odt ods odp jpg jpeg png gif webp mp3 m4a wav ogg mp4 webm zip rar 7z".split(" ");
+const MAX_FILE_MB = 20;
+
+/** Why this file would be refused, before minutes are spent sending it. */
+function fileProblem(f: File): string | undefined {
+  if (!FILE_TYPES.includes(extensionOf(f.name))) return "نوع الملف غير مسموح. المسموح: PDF و Word و Excel و PowerPoint والصور والصوت والفيديو والملفات المضغوطة";
+  if (f.size === 0) return "الملف فارغ";
+  if (f.size > MAX_FILE_MB * 1024 * 1024) return `حجم الملف ${(f.size / 1024 / 1024).toFixed(1)} ميجابايت، والحد الأقصى ${MAX_FILE_MB}`;
+}
+
+/** A file name cut to `max` with its extension kept. The upload itself goes under
+ *  a short one: the server refuses a long Arabic name as "too large". */
+function cutName(name: string, max: number): string {
+  const ext = name.slice(name.lastIndexOf("."));
+  return name.length <= max ? name : name.slice(0, max - ext.length) + ext;
+}
+
 function MaterialModal({ open, lectureId, onClose }: { open: boolean; lectureId: string; onClose: () => void }) {
   const qc = useQueryClient();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    setTitle("");
-    setDescription("");
-    setFile(null);
-  }, [open]);
+  /** Which opening of the window an upload belongs to: it may end after the window was closed and opened again. */
+  const opening = useRef(0);
+  const problem = file ? fileProblem(file) : undefined;
 
   const up = useMutation({
-    mutationFn: () => uploadMaterial(lectureId, file!, title.trim(), description.trim()),
-    onSuccess: () => {
-      toast.success("تم رفع الملف");
+    mutationFn: (_opening: number) =>
+      uploadMaterial(lectureId, new File([file!], cutName(file!.name, 60), { type: file!.type }), title.trim() || cutName(file!.name, MAX_NAME), description.trim()),
+    onSuccess: (saved, mine) => {
+      toast.success(`تم رفع «${saved.title}»`);
       qc.invalidateQueries({ queryKey: ["materials", lectureId] });
-      onClose();
+      if (mine === opening.current) onClose();
     },
     onError: (e) => toast.error(errorMessage(e, "تعذّر رفع الملف")),
   });
+  const { reset } = up;
+
+  useEffect(() => {
+    opening.current++;
+    if (!open) return;
+    reset(); // an upload still on its way goes on by itself
+    setTitle("");
+    setDescription("");
+    setFile(null);
+  }, [open, reset]);
 
   return (
     <Modal
@@ -730,37 +763,56 @@ function MaterialModal({ open, lectureId, onClose }: { open: boolean; lectureId:
       title="إضافة ملف"
       footer={
         <>
-          <Button loading={up.isPending} disabled={!file} onClick={() => up.mutate()}>
-            رفع
+          {/* Not the button's own `loading`: that would keep the window shut in for as long as a slow line needs. */}
+          <Button disabled={!file || !!problem || up.isPending} onClick={() => up.mutate(opening.current)}>
+            {up.isPending ? "جارٍ الرفع..." : "رفع"}
           </Button>
           <Button variant="ghost" onClick={onClose}>
-            إلغاء
+            {up.isPending ? "إغلاق" : "إلغاء"}
           </Button>
         </>
       }
     >
       <div className="flex flex-col gap-16">
-        <button
-          type="button"
-          onClick={() => fileRef.current?.click()}
-          className="flex flex-col items-center justify-center gap-6 rounded-buttons border border-dashed border-field-line bg-soft-white px-16 py-24 text-center transition hover:border-accent-line"
-        >
-          <FileText className="size-[28px] text-brand" />
-          <span className="text-body-sm font-semibold text-charcoal">{file ? file.name : "اختر ملفًا"}</span>
-          <span className="text-caption text-mid-gray">{file ? "اضغط لتغيير الملف" : "PDF أو صورة أو أي ملف للطلاب"}</span>
-        </button>
-        <input ref={fileRef} type="file" className="hidden" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-        <Field label="عنوان الملف" name="material-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="اختياري" />
+        <div className="flex flex-col gap-6">
+          <button
+            type="button"
+            disabled={up.isPending}
+            onClick={() => fileRef.current?.click()}
+            className="flex flex-col items-center justify-center gap-6 rounded-buttons border border-dashed border-field-line bg-soft-white px-16 py-24 text-center transition hover:border-accent-line disabled:opacity-60"
+          >
+            <FileText className="size-[28px] text-brand" />
+            <span className="text-body-sm font-semibold text-charcoal [overflow-wrap:anywhere]">{file ? file.name : "اختر ملفًا"}</span>
+            <span className="text-caption text-mid-gray">
+              {file ? "اضغط لتغيير الملف" : `مستند أو صورة أو صوت أو فيديو أو ملف مضغوط، حتى ${MAX_FILE_MB} ميجابايت`}
+            </span>
+          </button>
+          {problem && <FieldError message={problem} />}
+        </div>
+        <input
+          ref={fileRef}
+          type="file"
+          accept={FILE_TYPES.map((t) => `.${t}`).join(",")}
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            e.target.value = ""; // so the same file can be picked again
+            if (f) setFile(f);
+          }}
+        />
+        <Field label="عنوان الملف" name="material-title" maxLength={MAX_NAME} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="اختياري" />
         <FloatField label="الوصف" htmlFor="material-description">
           <textarea
             id="material-description"
             placeholder=" "
             rows={3}
+            maxLength={2000}
             value={description}
             onChange={(e) => setDescription(e.target.value)}
             className="field-box min-h-[96px] resize-y"
           />
         </FloatField>
+        {up.isPending && <p className="text-caption text-mid-gray">يمكنك إغلاق النافذة، وسيكتمل الرفع ما دامت الصفحة مفتوحة.</p>}
       </div>
     </Modal>
   );
@@ -863,6 +915,8 @@ const examDuration = (m: number | null | undefined) => (m ? `${m} دقيقة` : 
 
 /** Longest title / name the server accepts. */
 const MAX_NAME = 190;
+/** Longest timed exam: a day. */
+const MAX_MINUTES = 24 * 60;
 
 /** Server 422 keys ("exam.pass_percentage") → this form's field names. */
 const SERVER_FIELD: Record<string, string> = {
@@ -928,41 +982,60 @@ function LimitChoice({ id, label, value, onChange }: { id: string; label: string
   );
 }
 
-/** Reads a YouTube video's length through a hidden, muted IFrame player. */
-function useYoutubeDuration(videoId: string | null, onDuration: (seconds: number) => void) {
+/** What the length line under a pasted link says when there is no length. */
+type VideoProblem = "shut" | "unread";
+const VIDEO_PROBLEM: Record<VideoProblem, string> = {
+  shut: "لن يفتح هذا الفيديو عند الطلاب. تأكد من الرابط، ومن أن الفيديو في يوتيوب ليس خاصًا ولا محذوفًا، وأن «السماح بالتضمين» مفعّل في إعداداته.",
+  unread: "تعذّرت قراءة مدة الفيديو الآن. يمكنك الحفظ، ثم فتح التعديل لاحقًا لقراءتها.",
+};
+
+/** Reads a YouTube video's length through a hidden, muted IFrame player, or
+ *  says why there is none: a wrong or private video looks like any other link
+ *  until a student presses play. */
+function useYoutubeDuration(videoId: string | null, onDuration: (seconds: number) => void): VideoProblem | null {
   const cb = useRef(onDuration);
   cb.current = onDuration;
+  const [problem, setProblem] = useState<VideoProblem | null>(null);
   useEffect(() => {
+    setProblem(null);
     if (!videoId) return;
     let cancelled = false;
     let player: { destroy: () => void } | null = null;
+    const report = (p: VideoProblem) => {
+      clearTimeout(timer);
+      if (!cancelled) setProblem(p);
+    };
+    const timer = setTimeout(() => report("unread"), 15_000);
     const mount = document.createElement("div");
     const host = document.createElement("div");
     host.setAttribute("aria-hidden", "true");
     host.style.cssText = "position:fixed;width:1px;height:1px;left:-9999px;top:0;opacity:0;pointer-events:none";
     host.appendChild(mount);
     document.body.appendChild(host);
-    loadYouTubeApi().then(() => {
-      if (cancelled || !window.YT) return;
-      player = new window.YT.Player(mount, {
-        videoId,
-        width: 1,
-        height: 1,
-        playerVars: { autoplay: 0, controls: 0 },
-        events: {
-          onReady: (e) => {
+    loadYouTubeApi()
+      .then(() => {
+        if (cancelled || !window.YT) return;
+        const events = {
+          onReady: (e: { target: { getDuration?: () => number } }) => {
             const d = Math.round(e.target.getDuration?.() ?? 0);
-            if (!cancelled && d > 0) cb.current(d);
+            if (cancelled || d <= 0) return;
+            clearTimeout(timer);
+            cb.current(d);
           },
-        },
-      });
-    });
+          // 100, 101 and 150: gone, private or not allowed outside YouTube, which does not tell them apart reliably.
+          onError: (e: { data: number }) => report([100, 101, 150].includes(e.data) ? "shut" : "unread"),
+        };
+        player = new window.YT.Player(mount, { videoId, width: 1, height: 1, playerVars: { autoplay: 0, controls: 0 }, events });
+      })
+      .catch(() => report("unread"));
     return () => {
       cancelled = true;
+      clearTimeout(timer);
       player?.destroy();
       host.remove();
     };
   }, [videoId]);
+  return problem;
 }
 
 /** 754 → "12:34", 3754 → "1:02:34". */
@@ -1027,9 +1100,12 @@ function ItemModal({ open, courseId, lectureId, item, onClose }: { open: boolean
   // Without a limit there is no last attempt to wait for.
   const answersMode: AnswersMode = e.attempts === "limited" ? e.answers_mode : "each_attempt";
   // Duration is read from YouTube itself (hidden player), never typed.
-  useYoutubeDuration(open && state.type === "video" ? videoId : null, (sec) =>
+  const videoProblem = useYoutubeDuration(open && state.type === "video" ? videoId : null, (sec) =>
     setState((s) => ({ ...s, video: { ...s.video, duration_seconds: String(sec) } })),
   );
+
+  // Not being able to ask is no news about a video whose length is already known.
+  const shownProblem = videoProblem === "unread" && v.duration_seconds ? null : videoProblem;
 
   // A result time must be ahead of now, unless it is the saved one left as is.
   const resultInPast =
@@ -1042,7 +1118,7 @@ function ItemModal({ open, courseId, lectureId, item, onClose }: { open: boolean
     url: v.url.trim() ? (videoId ? undefined : "الصق رابط فيديو يوتيوب صحيح") : submitted ? "الصق رابط فيديو يوتيوب صحيح" : undefined,
     max_views: submitted && v.views === "limited" ? countError(v.max_views) : undefined,
     name: !e.name.trim() ? (submitted ? "أدخل اسم الامتحان" : undefined) : e.name.trim().length > MAX_NAME ? `الاسم أطول من ${MAX_NAME} حرفًا` : undefined,
-    duration_minutes: e.duration_minutes !== "" && !(Number(e.duration_minutes) >= 0) ? "أدخل مدة صفرًا أو أكثر" : undefined,
+    duration_minutes: Number(e.duration_minutes) > MAX_MINUTES ? `أقصى مدة ${MAX_MINUTES} دقيقة (يوم كامل). اترك الخانة فارغة لامتحان بدون وقت محدد` : undefined,
     pass_percentage:
       passNum == null ? (submitted ? "أدخل نسبة النجاح" : undefined) : passNum < 0 || passNum > 100 ? "نسبة النجاح من 0 إلى 100" : undefined,
     max_attempts: submitted && e.attempts === "limited" ? countError(e.max_attempts) : undefined,
@@ -1112,7 +1188,7 @@ function ItemModal({ open, courseId, lectureId, item, onClose }: { open: boolean
         ? !v.title.trim() || v.title.trim().length > MAX_NAME || !videoId || (v.views === "limited" && countError(v.max_views))
         : !e.name.trim() ||
           e.name.trim().length > MAX_NAME ||
-          (e.duration_minutes !== "" && !(Number(e.duration_minutes) >= 0)) ||
+          Number(e.duration_minutes) > MAX_MINUTES ||
           passNum == null ||
           passNum < 0 ||
           passNum > 100 ||
@@ -1162,6 +1238,7 @@ function ItemModal({ open, courseId, lectureId, item, onClose }: { open: boolean
                 id="video-description"
                 placeholder=" "
                 rows={3}
+                maxLength={5000}
                 value={v.description}
                 onChange={(ev) => setVideo({ description: ev.target.value })}
                 className="field-box min-h-[96px] resize-y"
@@ -1190,8 +1267,10 @@ function ItemModal({ open, courseId, lectureId, item, onClose }: { open: boolean
                     loading="lazy"
                     className="aspect-video w-full max-w-[280px] rounded-buttons border border-fog bg-canvas object-cover"
                   />
-                  <p className="text-caption text-mid-gray">
-                    {v.duration_seconds ? (
+                  <p className={`text-caption ${shownProblem ? "font-semibold text-danger-fg" : "text-mid-gray"}`}>
+                    {shownProblem ? (
+                      VIDEO_PROBLEM[shownProblem]
+                    ) : v.duration_seconds ? (
                       <>
                         مدة الفيديو: <bdi dir="ltr" className="font-numeric font-semibold text-charcoal">{formatClock(Number(v.duration_seconds))}</bdi>
                       </>

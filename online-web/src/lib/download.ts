@@ -14,13 +14,33 @@ export async function downloadFile(path: string, fallbackName: string): Promise<
   if (!res.ok) {
     throw new ApiError(
       res.status,
-      res.status === 401 || res.status === 403 ? "لا يمكنك تنزيل هذا الملف حالياً" : "تعذّر تنزيل الملف. حاول مرة أخرى",
+      res.status === 401 || res.status === 403
+        ? "لا يمكنك تنزيل هذا الملف حالياً"
+        : res.status === 404
+          ? "الملف غير موجود، ربما تم حذفه"
+          : "تعذّر تنزيل الملف. حاول مرة أخرى",
     );
   }
-  const blob = await res.blob();
-  const disposition = res.headers.get("content-disposition") ?? "";
-  const match = /filename\*?=(?:UTF-8'')?"?([^";]+)"?/i.exec(disposition);
-  const name = match ? decodeURIComponent(match[1]) : fallbackName;
+  let blob: Blob;
+  try {
+    blob = await res.blob();
+  } catch {
+    throw new ApiError(0, "انقطع الاتصال قبل اكتمال التنزيل. حاول مرة أخرى");
+  }
+  saveBlob(blob, filenameOf(res, fallbackName));
+}
+
+/** The name the server gave the file (Content-Disposition), else `fallback`. */
+export function filenameOf(res: Response, fallback: string): string {
+  const match = /filename\*=(?:UTF-8'')?"?([^";]+)"?/i.exec(res.headers.get("content-disposition") ?? "");
+  try {
+    return match ? decodeURIComponent(match[1]) : fallback;
+  } catch {
+    return fallback; // malformed header
+  }
+}
+
+export function saveBlob(blob: Blob, name: string): void {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
@@ -28,5 +48,7 @@ export async function downloadFile(path: string, fallbackName: string): Promise<
   document.body.appendChild(a);
   a.click();
   a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // Safari asks before it saves, and a large file takes a while to be written:
+  // letting go of the address too early leaves an empty or missing file.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }

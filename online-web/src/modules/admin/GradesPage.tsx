@@ -239,8 +239,13 @@ export function GradesPage() {
             ? ""
             : deleting.courses > 0 || deleting.offers > 0
               ? `«${deleting.label_ar}» مرتبط بكورسات أو عروض، لذا لن يُحذف. انقلها إلى صف آخر أولاً، أو أخفِ الصف بدلاً من حذفه.`
-              : deleting.students > 0
-                ? `سيُحذف «${deleting.label_ar}»، وسيصبح الطلاب المسجّلون فيه (${deleting.students}) بدون صف حتى يختاروا صفاً آخر من حساباتهم.`
+              : deleting.students + (deleting.requests ?? 0) > 0
+                ? `سيُحذف «${deleting.label_ar}»، وسيصبح المسجّلون فيه بدون صف حتى يختاروا صفاً آخر من حساباتهم: ${[
+                    deleting.students > 0 && `الطلاب (${deleting.students})`,
+                    !!deleting.requests && `طلبات التسجيل التي لم تُقبل بعد (${deleting.requests})`,
+                  ]
+                    .filter(Boolean)
+                    .join("، ")}.`
                 : `سيُحذف «${deleting.label_ar}» من المنصة.`
         }
         confirmLabel="حذف"
@@ -294,6 +299,7 @@ function GradeEditor({
   });
 
   function submit() {
+    if (save.isPending) return;
     if (!label.trim()) {
       setErrors({ label_ar: "اكتب اسم الصف" });
       return;

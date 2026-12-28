@@ -33,9 +33,9 @@ public class GradeService {
 
     public record ReorderBody(@NotNull(message = "الترتيب مطلوب") List<UUID> ids) {}
 
-    /** A grade with how much points at it (drives the delete warning). */
+    /** A grade with how much points at it (drives the delete warning); requests: signups not accepted yet. */
     public record GradeAdmin(UUID id, String label_ar, String stage, int sort_order, boolean active,
-                             long courses, long offers, long students) {}
+                             long courses, long offers, long students, long requests) {}
 
     private final GradeRepository grades;
 
@@ -53,16 +53,20 @@ public class GradeService {
         Map<UUID, Long> students = counts("""
                 select grade_id, count(*) from app_user
                 where grade_id is not null and status in ('active', 'inactive') group by grade_id""");
+        Map<UUID, Long> requests = counts("""
+                select grade_id, count(*) from app_user
+                where grade_id is not null and status in ('pending', 'rejected') group by grade_id""");
         return grades.findAllByOrderBySortOrderAsc().stream()
                 .map(g -> new GradeAdmin(g.getId(), g.getLabelAr(), g.getStage(), g.getSortOrder(), g.isActive(),
                         courses.getOrDefault(g.getId(), 0L), offers.getOrDefault(g.getId(), 0L),
-                        students.getOrDefault(g.getId(), 0L)))
+                        students.getOrDefault(g.getId(), 0L), requests.getOrDefault(g.getId(), 0L)))
                 .toList();
     }
 
     @Transactional
     public GradeDto create(GradeBody body) {
         String label = clean(body.label_ar());
+        lockOrder();
         ensureUniqueLabel(label, null);
         Grade g = new Grade();
         g.setLabelAr(label);
@@ -114,6 +118,7 @@ public class GradeService {
 
     @Transactional
     public List<GradeAdmin> reorder(List<UUID> ids) {
+        lockOrder();
         Map<UUID, Grade> all = grades.findAll().stream().collect(Collectors.toMap(Grade::getId, Function.identity()));
         if (ids.size() != all.size() || !all.keySet().equals(new HashSet<>(ids))) {
             throw new BusinessRuleException("قائمة الترتيب لا تطابق الصفوف الحالية. حدّث الصفحة وحاول من جديد");
@@ -127,6 +132,11 @@ public class GradeService {
 
     private Grade load(UUID id) {
         return grades.findById(id).orElseThrow(() -> new ResourceNotFoundException("الصف غير موجود"));
+    }
+
+    /** Two orders saved at once go one after the other; a new grade never takes a place already taken. */
+    private void lockOrder() {
+        em.createNativeQuery("select count(*) from pg_advisory_xact_lock(hashtext('grade-order'))").getSingleResult();
     }
 
     private void ensureUniqueLabel(String label, UUID self) {

@@ -16,14 +16,17 @@ import org.springframework.transaction.support.TransactionSynchronization;
 import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.util.Collection;
 import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 
 @Service
 public class MaterialService {
 
     private static final Logger log = LoggerFactory.getLogger(MaterialService.class);
+
+    static final int MAX_TITLE = 190;
+    static final int MAX_DESCRIPTION = 2000;
 
     private final MaterialRepository materials;
     private final LectureRepository lectures;
@@ -40,38 +43,26 @@ public class MaterialService {
 
     @Transactional(readOnly = true)
     public List<MaterialDto> listByLecture(UUID lectureId) {
-        return materials.findByLectureIdOrderBySortOrderAsc(lectureId).stream()
-                .map(m -> MaterialDto.of(m, sizeOf(m))).toList();
+        List<Material> rows = materials.findByLectureIdOrderBySortOrderAsc(lectureId);
+        if (rows.isEmpty()) requireLecture(lectureId);
+        return rows.stream().map(m -> MaterialDto.of(m, sizeOf(m))).toList();
     }
-
-    /** File kinds a lecture may carry: documents, sheets, slides, images, audio/video, archives. */
-    static final Set<String> ALLOWED_EXTENSIONS = Set.of(
-            "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "txt", "csv", "rtf", "odt", "ods", "odp",
-            "jpg", "jpeg", "png", "gif", "webp",
-            "mp3", "m4a", "wav", "ogg", "mp4", "webm",
-            "zip", "rar", "7z");
-    static final int MAX_TITLE = 190;
-    static final int MAX_DESCRIPTION = 2000;
 
     @Transactional
     public MaterialDto upload(UUID lectureId, MultipartFile file, String title, String description, String actor) {
-        if (!lectures.existsById(lectureId)) {
-            throw new ResourceNotFoundException("المحاضرة غير موجودة");
-        }
+        requireLecture(lectureId);
         String original = file == null ? null : file.getOriginalFilename();
-        String ext = extensionOf(original);
-        if (ext == null || !ALLOWED_EXTENSIONS.contains(ext)) {
+        String ext = FileTypes.extensionOf(original);
+        if (!FileTypes.isAllowed(ext)) {
             throw BusinessRuleException.invalid("نوع الملف غير مسموح. المسموح: PDF و Word و Excel و PowerPoint "
                     + "والصور والصوت والفيديو والملفات المضغوطة");
         }
-        String name = title != null && !title.isBlank() ? title.strip() : original;
-        if (name == null || name.isBlank()) {
-            throw BusinessRuleException.invalid("اسم الملف مطلوب");
-        }
+        String name = title != null && !title.isBlank() ? title.strip() : titleFrom(original, ext);
         if (name.length() > MAX_TITLE) {
-            throw BusinessRuleException.invalid("اسم الملف طويل جداً (" + MAX_TITLE + " حرفاً كحد أقصى)");
+            throw BusinessRuleException.invalid("عنوان الملف طويل جداً (" + MAX_TITLE + " حرفاً كحد أقصى)");
         }
-        if (description != null && description.length() > MAX_DESCRIPTION) {
+        String about = description == null || description.isBlank() ? null : description.strip();
+        if (about != null && about.length() > MAX_DESCRIPTION) {
             throw BusinessRuleException.invalid("الوصف طويل جداً (" + MAX_DESCRIPTION + " حرف كحد أقصى)");
         }
         StorageService.Stored stored = storage.store(file, "materials/" + lectureId);
@@ -81,9 +72,8 @@ public class MaterialService {
         Material m = new Material();
         m.setLectureId(lectureId);
         m.setTitle(name);
-        m.setDescription(description);
-        String type = stored.contentType();
-        m.setFileType(type != null && type.length() > 255 ? "application/octet-stream" : type);
+        m.setDescription(about);
+        m.setFileType(FileTypes.typeOf(ext));
         m.setStorageKey(stored.storageKey());
         m.setSortOrder(materials.maxSortOrder(lectureId) + 1);
         m.setCreatedBy(actor);
@@ -97,21 +87,25 @@ public class MaterialService {
         return MaterialDto.of(m, stored.size());
     }
 
-    /** Lower-case extension without the dot, or null. */
-    static String extensionOf(String filename) {
-        if (filename == null) return null;
-        int dot = filename.lastIndexOf('.');
-        if (dot < 0 || dot == filename.length() - 1) return null;
-        return filename.substring(dot + 1).toLowerCase(java.util.Locale.ROOT);
+    /** No title typed: the file's own name (never a path), cut to what fits with its extension kept. */
+    static String titleFrom(String filename, String ext) {
+        String name = filename.substring(Math.max(filename.lastIndexOf('/'), filename.lastIndexOf('\\')) + 1).strip();
+        if (name.length() <= MAX_TITLE) return name;
+        return name.substring(0, MAX_TITLE - ext.length() - 1).strip() + "." + ext;
     }
 
     /** The name a download is saved under: the title, plus the stored file's
      *  extension when the title does not already end with it. */
     public static String downloadName(Material m) {
         String title = m.getTitle();
-        String ext = extensionOf(m.getStorageKey());
+        String ext = FileTypes.extensionOf(m.getStorageKey());
         if (ext == null || ext.length() > 8) return title;
         return title.toLowerCase(java.util.Locale.ROOT).endsWith("." + ext) ? title : title + "." + ext;
+    }
+
+    /** What a file is served as: by the extension it was accepted with. */
+    static String contentType(Material m) {
+        return FileTypes.typeOf(FileTypes.extensionOf(m.getStorageKey()));
     }
 
     private static void onRollback(Runnable action) {
@@ -130,17 +124,30 @@ public class MaterialService {
     public void delete(UUID id) {
         Material m = load(id);
         materials.delete(m);
-        String key = m.getStorageKey();
-        if (TransactionSynchronizationManager.isSynchronizationActive()) {
-            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-                @Override
-                public void afterCommit() {
-                    deleteFile(key);
-                }
-            });
-        } else {
-            deleteFile(key);
+        deleteAfterCommit(List.of(m.getStorageKey()));
+    }
+
+    /**
+     * Lectures are about to be deleted: the database takes their file rows along
+     * (cascade), and the files themselves go once that commits. Call it with the
+     * lectures locked, so no upload slips in between.
+     */
+    @Transactional
+    public void deleteFilesOf(Collection<UUID> lectureIds) {
+        if (!lectureIds.isEmpty()) deleteAfterCommit(materials.storageKeys(lectureIds));
+    }
+
+    private void deleteAfterCommit(List<String> keys) {
+        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
+            keys.forEach(this::deleteFile);
+            return;
         }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                keys.forEach(MaterialService.this::deleteFile);
+            }
+        });
     }
 
     /** Best effort: the row is already gone, a leftover file only costs space. */
@@ -173,6 +180,10 @@ public class MaterialService {
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private void requireLecture(UUID lectureId) {
+        if (!lectures.existsById(lectureId)) throw new ResourceNotFoundException("المحاضرة غير موجودة");
     }
 
     private Material load(UUID id) {

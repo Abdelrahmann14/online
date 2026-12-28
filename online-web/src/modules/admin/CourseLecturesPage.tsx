@@ -24,6 +24,7 @@ import {
 import { ChevronLeft, Layers, Pencil, Plus, Search, Trash2 } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { errorMessage } from "@/lib/api";
+import { asciiDigits } from "@/modules/auth/dynamicFields";
 import { formatMoney } from "@/lib/format";
 import { useClientPaging } from "@/lib/hooks";
 import {
@@ -75,6 +76,8 @@ export function CourseLecturesPage() {
     onError: (e) => toast.error(errorMessage(e, "تعذّر تغيير حالة المحاضرة")),
   });
 
+  // Center lectures are free for everyone, whatever price is stored with them.
+  const center = courseQ.data?.type === "center";
   const filtering = !!(q.trim() || status || price || content);
   const rows = useMemo(() => {
     const needle = q.trim().toLowerCase();
@@ -95,7 +98,15 @@ export function CourseLecturesPage() {
 
   const columns: Column<Lecture>[] = [
     { header: "الاسم", cell: (l) => <span className="font-semibold text-strong">{l.name}</span> },
-    { header: "السعر", cell: (l) => <span className="font-numeric font-semibold text-money">{formatMoney(l.price)}</span> },
+    {
+      header: "السعر",
+      cell: (l) =>
+        center || l.price === 0 ? (
+          <span className="font-semibold text-money">مجانية</span>
+        ) : (
+          <span className="whitespace-nowrap font-numeric font-semibold text-money">{formatMoney(l.price)}</span>
+        ),
+    },
     { header: "العناصر", cell: (l) => <span className="font-numeric">{l.item_count}</span> },
     {
       header: "الحالة",
@@ -138,7 +149,7 @@ export function CourseLecturesPage() {
         back={{ to: "/admin/courses", label: "الكورسات" }}
         title={courseQ.data?.name ?? "المحاضرات"}
         actions={
-          canCreate && (
+          canCreate && courseQ.data && (
             <Button onClick={openCreate}>
               <Plus className="size-[16px]" />
               محاضرة جديدة
@@ -153,10 +164,12 @@ export function CourseLecturesPage() {
           <Select label="الحالة" value={status} onChange={(v) => setStatus(v || null)}
             options={[{ value: "", label: "الكل" }, { value: "active", label: "مفعّل" }, { value: "inactive", label: "موقوف" }]} placeholder="الكل" />
         </div>
-        <div className="w-full sm:w-[10rem]">
-          <Select label="السعر" value={price} onChange={(v) => setPrice(v || null)}
-            options={[{ value: "", label: "الكل" }, { value: "free", label: "مجانية" }, { value: "paid", label: "مدفوعة" }]} placeholder="الكل" />
-        </div>
+        {!center && (
+          <div className="w-full sm:w-[10rem]">
+            <Select label="السعر" value={price} onChange={(v) => setPrice(v || null)}
+              options={[{ value: "", label: "الكل" }, { value: "free", label: "مجانية" }, { value: "paid", label: "مدفوعة" }]} placeholder="الكل" />
+          </div>
+        )}
         <div className="w-full sm:w-[10rem]">
           <Select label="المحتوى" value={content} onChange={(v) => setContent(v || null)}
             options={[{ value: "", label: "الكل" }, { value: "filled", label: "تحتوي على عناصر" }, { value: "empty", label: "فارغة" }]} placeholder="الكل" />
@@ -168,8 +181,12 @@ export function CourseLecturesPage() {
         )}
       </div>
 
-      {lecturesQ.isError ? (
-        <ErrorState message="تعذّر تحميل المحاضرات" error={lecturesQ.error} onRetry={() => lecturesQ.refetch()} />
+      {lecturesQ.isError || courseQ.isError ? (
+        <ErrorState
+          message="تعذّر تحميل المحاضرات"
+          error={lecturesQ.error ?? courseQ.error}
+          onRetry={() => { lecturesQ.refetch(); courseQ.refetch(); }}
+        />
       ) : (
         <div>
         <TableBar label="عدد المحاضرات" total={paging.total} size={paging.size} onSize={paging.setSize} />
@@ -207,13 +224,13 @@ export function CourseLecturesPage() {
         </div>
       )}
 
-      <LectureModal open={modalOpen} courseId={courseId} lecture={editing} onClose={() => setModalOpen(false)} />
+      <LectureModal open={modalOpen} courseId={courseId} center={center} lecture={editing} onClose={() => setModalOpen(false)} />
       <ConfirmDialog
         open={confirmDel != null}
         onClose={() => setConfirmDel(null)}
         onConfirm={() => del.mutateAsync(confirmDel!.id)}
         title="حذف المحاضرة"
-        message={`حذف «${confirmDel?.name}» وكل محتواها؟ لا يمكن التراجع.`}
+        message={`حذف «${confirmDel?.name}» وكل محتواها وملفاتها؟ لا يمكن التراجع.`}
         confirmLabel="حذف"
         danger
       />
@@ -221,19 +238,34 @@ export function CourseLecturesPage() {
   );
 }
 
-function LectureModal({ open, courseId, lecture, onClose }: { open: boolean; courseId: string; lecture: Lecture | null; onClose: () => void }) {
+/** A price as typed ("50", "٧٥", "12.5"), or null when it is not one. Empty = free. */
+function priceOf(typed: string): number | null {
+  const s = asciiDigits(typed).replace(/[٫,]/g, ".").trim();
+  if (s === "") return 0;
+  return /^\d{1,8}(\.\d{1,2})?$/.test(s) ? Number(s) : null;
+}
+
+function LectureModal({ open, courseId, center, lecture, onClose }: { open: boolean; courseId: string; center: boolean; lecture: Lecture | null; onClose: () => void }) {
   const qc = useQueryClient();
-  const [form, setForm] = useState<LectureBody>({ name: "", description: "", price: 0, status: "active" });
+  const [form, setForm] = useState({ name: "", description: "", price: "", status: "active" });
+  const price = center ? (lecture?.price ?? 0) : priceOf(form.price);
 
   useEffect(() => {
     if (open) {
-      setForm(lecture ? { name: lecture.name, description: lecture.description ?? "", price: lecture.price, status: lecture.status } : { name: "", description: "", price: 0, status: "active" });
+      setForm(
+        lecture
+          ? { name: lecture.name, description: lecture.description ?? "", price: String(lecture.price), status: lecture.status }
+          : { name: "", description: "", price: "", status: "active" },
+      );
     }
   }, [open, lecture]);
 
   const save = useMutation({
     // Status is toggled from the table row on edit; omit it so the full PUT leaves it unchanged.
-    mutationFn: () => (lecture ? updateLecture(lecture.id, { ...form, status: undefined }) : createLecture(courseId, form)),
+    mutationFn: () => {
+      const body: LectureBody = { ...form, name: form.name.trim(), price: price ?? 0 };
+      return lecture ? updateLecture(lecture.id, { ...body, status: undefined }) : createLecture(courseId, body);
+    },
     onSuccess: () => {
       toast.success(lecture ? "تم الحفظ" : "تم إنشاء المحاضرة");
       qc.invalidateQueries({ queryKey: ["lectures", courseId] });
@@ -251,7 +283,7 @@ function LectureModal({ open, courseId, lecture, onClose }: { open: boolean; cou
       title={lecture ? "تعديل محاضرة" : "محاضرة جديدة"}
       footer={
         <>
-          <Button loading={save.isPending} disabled={!form.name.trim()} onClick={() => save.mutate()}>
+          <Button loading={save.isPending} disabled={!form.name.trim() || price == null} onClick={() => save.mutate()}>
             {lecture ? "حفظ" : "إنشاء"}
           </Button>
           <Button variant="ghost" onClick={onClose}>إلغاء</Button>
@@ -259,7 +291,7 @@ function LectureModal({ open, courseId, lecture, onClose }: { open: boolean; cou
       }
     >
       <div className="flex flex-col gap-16">
-        <Field label="اسم المحاضرة" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+        <Field label="اسم المحاضرة" name="lecture-name" maxLength={190} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
         <FloatField label="وصف المحاضرة (اختياري)" htmlFor="lecture-description">
           <textarea
             id="lecture-description"
@@ -271,13 +303,26 @@ function LectureModal({ open, courseId, lecture, onClose }: { open: boolean; cou
             className="field-box min-h-[90px] resize-y"
           />
         </FloatField>
-        <div className={`grid grid-cols-1 gap-16 ${lecture ? "" : "sm:grid-cols-2"}`}>
-          <Field label="السعر (ج.م.)" type="number" dir="ltr" value={String(form.price)} onChange={(e) => setForm((f) => ({ ...f, price: Number(e.target.value) || 0 }))} />
+        <div className={`grid grid-cols-1 gap-16 ${lecture || center ? "" : "sm:grid-cols-2"}`}>
+          {!center && (
+            <Field
+              label="السعر (ج.م.)"
+              name="lecture-price"
+              inputMode="decimal"
+              dir="ltr"
+              maxLength={11}
+              placeholder="0 = مجانية"
+              value={form.price}
+              error={price == null ? "اكتب السعر رقمًا، مثل 50 أو 12.50" : undefined}
+              onChange={(e) => setForm((f) => ({ ...f, price: e.target.value }))}
+            />
+          )}
           {!lecture && (
             <Select label="الحالة" value={form.status ?? "active"} onChange={(v) => setForm((f) => ({ ...f, status: v ?? "active" }))}
               options={[{ value: "active", label: "مفعّل" }, { value: "inactive", label: "موقوف" }]} />
           )}
         </div>
+        {center && <p className="text-caption text-mid-gray">محاضرات كورسات السنتر مجانية لكل طلاب الصف، لذا ليس لها سعر.</p>}
       </div>
     </Modal>
   );

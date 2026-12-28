@@ -57,6 +57,8 @@ class ReorderAndLimitsTest {
         assertField(() -> service.create(UUID.randomUUID(), new CreateItem("exam", null,
                 new ExamInput("امتحان", -5, 50, null, null, null, null), null)), "exam.duration_minutes");
         assertField(() -> service.create(UUID.randomUUID(), new CreateItem("exam", null,
+                new ExamInput("امتحان", 1441, 50, null, null, null, null), null)), "exam.duration_minutes");
+        assertField(() -> service.create(UUID.randomUUID(), new CreateItem("exam", null,
                 new ExamInput("امتحان", 10, 50, null, "at_time", Instant.now().minusSeconds(3600), null), null)), "exam.result_at");
 
         // Update: the name is required there too.

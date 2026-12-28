@@ -62,8 +62,7 @@ public class MaterialController {
     // Any authenticated user: staff (read:courses) always, students when
     // enrolled in the material's lecture (checked in the service).
     // ?inline=true -> Content-Disposition inline (in-app preview), but only for
-    // types a browser renders passively; anything else (HTML, SVG, scripts...,
-    // whose content type came from the uploader) is still sent as attachment.
+    // types a browser renders passively; anything else is still sent as attachment.
     @GetMapping("/materials/{id}/download")
     public ResponseEntity<Resource> download(@PathVariable UUID id,
                                              @RequestParam(value = "inline", defaultValue = "false") boolean inline,
@@ -72,13 +71,7 @@ public class MaterialController {
                 .anyMatch(a -> "PERM_read:courses".equals(a.getAuthority()));
         Download d = service.download(id, UUID.fromString(auth.getName()), staff);
         String filename = URLEncoder.encode(MaterialService.downloadName(d.material()), StandardCharsets.UTF_8).replace("+", "%20");
-        MediaType type;
-        try {
-            type = d.material().getFileType() != null ? MediaType.parseMediaType(d.material().getFileType())
-                    : MediaType.APPLICATION_OCTET_STREAM;
-        } catch (RuntimeException e) {
-            type = MediaType.APPLICATION_OCTET_STREAM;
-        }
+        MediaType type = MediaType.parseMediaType(MaterialService.contentType(d.material()));
         String disposition = inline && isInlineSafe(type) ? "inline" : "attachment";
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, disposition + "; filename*=UTF-8''" + filename)

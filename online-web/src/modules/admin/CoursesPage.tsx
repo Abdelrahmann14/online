@@ -227,7 +227,7 @@ export function CoursesPage() {
         onClose={() => setConfirmDel(null)}
         onConfirm={() => del.mutateAsync(confirmDel!.id)}
         title="حذف الكورس"
-        message={`حذف «${confirmDel?.name}» وكل محاضراته؟ لا يمكن التراجع.`}
+        message={`حذف «${confirmDel?.name}» وكل محاضراته وملفاتها؟ لا يمكن التراجع.`}
         confirmLabel="حذف"
         danger
       />
@@ -243,11 +243,17 @@ function CourseModal({ open, course, onClose }: { open: boolean; course: CourseS
   // Cover: a new picked file (uploaded after save), or removal of the current one.
   const [cover, setCover] = useState<Blob | null>(null);
   const [dropCover, setDropCover] = useState(false);
+  /** The picked picture is still being prepared: saving now would leave it out. */
+  const [preparing, setPreparing] = useState(false);
+  /** Which opening of the window a picture was picked in: one ready too late must not land on the next course. */
+  const opening = useRef(0);
   const [preview, setPreview] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    opening.current++;
     if (open) {
+      setPreparing(false);
       setForm(course
         ? { name: course.name, grade_id: course.grade_id, description: course.description ?? "", status: course.status, type: course.type }
         : { name: "", grade_id: "", description: "", status: "active", type: "online" });
@@ -265,6 +271,13 @@ function CourseModal({ open, course, onClose }: { open: boolean; course: CourseS
 
   const currentCover = course && !dropCover ? courseImageUrl(course.id, course.image_version) : null;
   const shownCover = preview ?? currentCover;
+  // The type decides who pays for lectures already there.
+  const typeChange =
+    !course || !course.lecture_count || form.type === course.type
+      ? null
+      : form.type === "center"
+        ? "بعد الحفظ تصبح كل محاضرات هذا الكورس مجانية لطلاب الصف."
+        : "بعد الحفظ تُباع محاضرات هذا الكورس بالسعر المسجل لكل منها، وما سعره 0 يبقى مجانيًا. راجع الأسعار من صفحة المحاضرات.";
 
   const save = useMutation({
     mutationFn: async () => {
@@ -302,7 +315,7 @@ function CourseModal({ open, course, onClose }: { open: boolean; course: CourseS
       title={course ? "تعديل كورس" : "كورس جديد"}
       footer={
         <>
-          <Button loading={save.isPending} disabled={!form.name.trim() || !form.grade_id || !form.description.trim()} onClick={() => save.mutate()}>
+          <Button loading={save.isPending || preparing} disabled={!form.name.trim() || !form.grade_id || !form.description.trim()} onClick={() => save.mutate()}>
             {course ? "حفظ" : "إنشاء"}
           </Button>
           <Button variant="ghost" onClick={onClose}>إلغاء</Button>
@@ -358,16 +371,22 @@ function CourseModal({ open, course, onClose }: { open: boolean; course: CourseS
                 e.target.value = "";
                 if (!f) return;
                 if (f.size > 30 * 1024 * 1024) return void toast.error("حجم الصورة أكبر من 30 ميجابايت");
+                const mine = opening.current;
+                setPreparing(true);
                 try {
-                  setCover(await toWholeJpeg(f, 1280, 720));
+                  const picture = await toWholeJpeg(f, 1280, 720);
+                  if (mine !== opening.current) return;
+                  setCover(picture);
                   setDropCover(false);
                 } catch {
-                  toast.error("تعذّر قراءة هذه الصورة. جرّب صورة JPG أو PNG");
+                  if (mine === opening.current) toast.error("تعذّر قراءة هذه الصورة. جرّب صورة JPG أو PNG");
+                } finally {
+                  if (mine === opening.current) setPreparing(false);
                 }
               }}
             />
           </div>
-          <Field label="اسم الكورس" value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
+          <Field label="اسم الكورس" name="course-name" maxLength={190} value={form.name} onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))} />
           <FloatField label="وصف الكورس" htmlFor="course-description">
             <textarea
               id="course-description"
@@ -388,10 +407,13 @@ function CourseModal({ open, course, onClose }: { open: boolean; course: CourseS
                 options={[{ value: "active", label: "مفعّل" }, { value: "inactive", label: "موقوف" }]} />
             )}
           </div>
-          <p className="flex items-center gap-6 text-caption text-mid-gray">
-            <BookOpen className="size-[16px] shrink-0" />
-            بعد الإنشاء اضغط على الكورس لإدارة محاضراته.
-          </p>
+          {typeChange && <p className="text-caption font-semibold text-strong">{typeChange}</p>}
+          {!course && (
+            <p className="flex items-center gap-6 text-caption text-mid-gray">
+              <BookOpen className="size-[16px] shrink-0" />
+              بعد الإنشاء اضغط على الكورس لإدارة محاضراته.
+            </p>
+          )}
         </div>
       )}
     </Modal>

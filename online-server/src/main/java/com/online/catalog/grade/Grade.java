@@ -6,6 +6,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.util.UUID;
 
@@ -17,6 +18,7 @@ import java.util.UUID;
 @Getter
 @Setter
 @Entity
+@DynamicUpdate // renaming a grade must not write back an order somebody changed meanwhile
 @Table(name = "grade")
 public class Grade {
 

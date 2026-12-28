@@ -1,18 +1,34 @@
 import { useEffect, useState } from "react";
 import { FieldError, Select } from "@/components/ui";
-import { formatDateTime } from "@/lib/format";
+import { TIME_ZONE, formatDateTime } from "@/lib/format";
 
 const pad = (n: number) => String(n).padStart(2, "0");
 /** How many days ahead (today included) the day picker offers. */
 const DAYS_AHEAD = 30;
 
-/** `day` is a local calendar day key "YYYY-MM-DD". */
+/** `day` is a calendar day in Cairo, "YYYY-MM-DD"; the hour is Cairo's too, wherever this device is. */
 type Parts = { day: string | null; hour: number; minute: number; pm: boolean };
 
-const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-function dateOfKey(key: string): Date {
-  const [y, m, d] = key.split("-").map(Number);
-  return new Date(y, m - 1, d);
+const cairoClock = new Intl.DateTimeFormat("en-CA", {
+  timeZone: TIME_ZONE,
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+});
+
+/** What Cairo's clock and calendar show at this moment. */
+function cairoAt(d: Date): { day: string; hour: number; minute: number } {
+  const p = Object.fromEntries(cairoClock.formatToParts(d).map((x) => [x.type, x.value]));
+  return { day: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour), minute: Number(p.minute) };
+}
+
+/** The same reading taken as UTC, in ms: only for comparing one reading with another. */
+function reading(day: string, hour = 0, minute = 0): number {
+  const [y, m, d] = day.split("-").map(Number);
+  return Date.UTC(y, m - 1, d, hour, minute);
 }
 
 function parse(value: string): Date | null {
@@ -23,23 +39,31 @@ function parse(value: string): Date | null {
 
 function partsOf(d: Date | null): Parts {
   if (!d) return { day: null, hour: 8, minute: 0, pm: true };
-  const h = d.getHours();
-  return { day: dayKey(d), hour: h % 12 === 0 ? 12 : h % 12, minute: d.getMinutes(), pm: h >= 12 };
+  const { day, hour, minute } = cairoAt(d);
+  return { day, hour: hour % 12 === 0 ? 12 : hour % 12, minute, pm: hour >= 12 };
 }
 
+/** The moment Cairo's clock shows these parts. */
 function isoOf(p: Parts): string {
   if (p.day == null) return "";
-  const base = dateOfKey(p.day);
-  const h24 = (p.hour % 12) + (p.pm ? 12 : 0);
-  return new Date(base.getFullYear(), base.getMonth(), base.getDate(), h24, p.minute).toISOString();
+  const wanted = reading(p.day, (p.hour % 12) + (p.pm ? 12 : 0), p.minute);
+  let t = wanted;
+  // Twice: the first step may land on the other side of a summer-time change.
+  for (let i = 0; i < 2; i++) {
+    const shown = cairoAt(new Date(t));
+    t += wanted - reading(shown.day, shown.hour, shown.minute);
+  }
+  return new Date(t).toISOString();
 }
 
 const HOURS = Array.from({ length: 12 }, (_, i) => ({ value: String(i + 1), label: String(i + 1) }));
 
-function dayLabel(d: Date, today: boolean): string {
-  const date = d.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "long" });
-  if (today) return `اليوم ${date}`;
-  return `${d.toLocaleDateString("ar-EG-u-nu-latn", { weekday: "long" })} ${date}`;
+const dateLabel = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { timeZone: "UTC", day: "numeric", month: "long" });
+const weekday = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { timeZone: "UTC", weekday: "long" });
+
+function dayLabel(day: string, today: boolean): string {
+  const at = reading(day);
+  return `${today ? "اليوم" : weekday.format(at)} ${dateLabel.format(at)}`;
 }
 
 /**
@@ -71,15 +95,15 @@ export function DateTimeField({
     onChange(isoOf(next));
   }
 
-  const now = new Date();
+  const today = cairoAt(new Date()).day;
   const days = Array.from({ length: DAYS_AHEAD }, (_, i) => {
-    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i);
-    return { value: dayKey(d), label: dayLabel(d, i === 0) };
+    const day = new Date(reading(today) + i * 86_400_000).toISOString().slice(0, 10);
+    return { value: day, label: dayLabel(day, i === 0) };
   });
   // A saved day outside the window (already passed, or far ahead) still shows as picked.
   if (p.day != null && !days.some((d) => d.value === p.day)) {
-    const saved = { value: p.day, label: dayLabel(dateOfKey(p.day), false) };
-    if (dateOfKey(p.day).getTime() < now.getTime()) days.unshift(saved);
+    const saved = { value: p.day, label: dayLabel(p.day, false) };
+    if (p.day < today) days.unshift(saved);
     else days.push(saved);
   }
 

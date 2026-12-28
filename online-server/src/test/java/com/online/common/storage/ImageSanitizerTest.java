@@ -11,6 +11,7 @@ import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class ImageSanitizerTest {
 
@@ -42,6 +43,20 @@ class ImageSanitizerTest {
         assertThat(square.getHeight()).isEqualTo(256);
         assertThat(new Color(square.getRGB(40, 128)).getBlue()).isGreaterThan(200);
         assertThat(new Color(square.getRGB(216, 128)).getRed()).isGreaterThan(200);
+    }
+
+    /** Java reads these as well: they are refused, not decoded. */
+    @Test
+    void onlyJpegAndPngAreAccepted() throws Exception {
+        for (String format : java.util.List.of("gif", "bmp", "tiff")) {
+            ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+            assertThat(ImageIO.write(new BufferedImage(40, 40, BufferedImage.TYPE_INT_RGB), format, bytes)).isTrue();
+            MockMultipartFile file = new MockMultipartFile("file", "a.jpg", "image/jpeg", bytes.toByteArray());
+            assertThatThrownBy(() -> sanitizer.toJpeg(file, 20, 20)).as(format).hasMessageContaining("JPG أو PNG");
+        }
+        ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+        ImageIO.write(new BufferedImage(40, 40, BufferedImage.TYPE_INT_RGB), "jpg", jpeg);
+        assertThat(sanitizer.toJpeg(new MockMultipartFile("file", "a", null, jpeg.toByteArray()), 20, 20)).isNotEmpty();
     }
 
     private static MockMultipartFile png(int width, int height) throws Exception {

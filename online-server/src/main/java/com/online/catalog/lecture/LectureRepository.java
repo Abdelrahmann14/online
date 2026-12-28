@@ -13,9 +13,8 @@ public interface LectureRepository extends JpaRepository<Lecture, UUID> {
 
     List<Lecture> findByCourseIdOrderByCreatedAtDesc(UUID courseId);
 
-    List<Lecture> findByCourseIdAndStatusOrderByCreatedAtDesc(UUID courseId, String status);
-
-    long countByCourseId(UUID courseId);
+    @Query("select l.id from Lecture l where l.courseId = :courseId")
+    List<UUID> idsOf(@Param("courseId") UUID courseId);
 
     /** Active lectures of these courses, the last one students got to see first. */
     @Query("""

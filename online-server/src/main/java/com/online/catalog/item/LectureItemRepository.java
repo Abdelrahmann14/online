@@ -18,9 +18,6 @@ public interface LectureItemRepository extends JpaRepository<LectureItem, UUID> 
     @Query("select coalesce(max(i.sortOrder), -1) from LectureItem i where i.lectureId = :lectureId")
     int maxSortOrder(@Param("lectureId") UUID lectureId);
 
-    @Query("select min(i.sortOrder) from LectureItem i where i.lectureId = :lectureId")
-    Integer minSortOrder(@Param("lectureId") UUID lectureId);
-
     /** Rows of [lectureId, type, count] of PUBLISHED items for the given lectures. */
     @Query("select i.lectureId, i.type, count(i) from LectureItem i where i.lectureId in :ids and i.publishedAt is not null group by i.lectureId, i.type")
     List<Object[]> typeCounts(@Param("ids") List<UUID> ids);
@@ -32,12 +29,4 @@ public interface LectureItemRepository extends JpaRepository<LectureItem, UUID> 
     /** Which of the given items one user completed. */
     @Query("select c.videoItemId from VideoCompletion c where c.userId = :userId and c.videoItemId in :ids")
     List<UUID> completedIds(@Param("userId") UUID userId, @Param("ids") List<UUID> ids);
-
-    /** The free preview is the lecture's FIRST item (lowest sort order), not
-     *  "sort order 0": reorders may start from 1, which used to leave a
-     *  lecture with no free item at all. */
-    default boolean isPreview(LectureItem item) {
-        Integer min = minSortOrder(item.getLectureId());
-        return min != null && item.getSortOrder() == min;
-    }
 }

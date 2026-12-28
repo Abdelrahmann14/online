@@ -10,7 +10,7 @@ import org.springframework.web.multipart.MultipartFile;
  */
 public interface StorageService {
 
-    record Stored(String storageKey, String contentType, long size) {}
+    record Stored(String storageKey, long size) {}
 
     Stored store(MultipartFile file, String folder);
 

@@ -21,6 +21,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.Iterator;
+import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
@@ -40,6 +42,7 @@ import java.util.function.Supplier;
 public class ImageSanitizer {
 
     public static final long MAX_UPLOAD_BYTES = 5L * 1024 * 1024;
+    private static final Set<String> ACCEPTED = Set.of("jpeg", "png");
     private static final int MAX_SOURCE_PIXELS = 40_000_000; // decompression-bomb guard
     /** Pictures decoded at the same time. */
     private static final int MAX_CONCURRENT = 2;
@@ -177,6 +180,10 @@ public class ImageSanitizer {
             if (readers != null && readers.hasNext()) {
                 ImageReader reader = readers.next();
                 try {
+                    // Java also reads GIF, BMP and TIFF: what is not accepted is not decoded either.
+                    if (!ACCEPTED.contains(reader.getFormatName().toLowerCase(Locale.ROOT))) {
+                        throw new IOException("not a JPEG or PNG");
+                    }
                     reader.setInput(iis, true, true);
                     int w = reader.getWidth(0);
                     int h = reader.getHeight(0);

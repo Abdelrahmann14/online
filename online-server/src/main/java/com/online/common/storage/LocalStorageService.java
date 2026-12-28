@@ -2,8 +2,11 @@ package com.online.common.storage;
 
 import com.online.common.exception.BusinessRuleException;
 import com.online.common.exception.ResourceNotFoundException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.PathResource;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -16,6 +19,12 @@ import java.util.UUID;
 /** Dev storage on the local filesystem, rooted at app.storage.local-dir. */
 @Service
 public class LocalStorageService implements StorageService {
+
+    private static final Logger log = LoggerFactory.getLogger(LocalStorageService.class);
+
+    /** How much of a file's own name is kept on disk: file systems stop at 255 characters, Windows at 260 for a whole path. */
+    private static final int MAX_BASE = 60;
+    private static final int MAX_EXTENSION = 10;
 
     private final Path root;
     private final long maxFileBytes;
@@ -30,27 +39,43 @@ public class LocalStorageService implements StorageService {
         }
     }
 
+    /** All of the file or nothing: a copy that stops half way (disk full, upload cut off) leaves no part behind. */
     @Override
     public Stored store(MultipartFile file, String folder) {
         if (file == null || file.isEmpty()) {
             throw BusinessRuleException.invalid("الملف فارغ");
         }
         if (file.getSize() > maxFileBytes) {
-            throw new BusinessRuleException(org.springframework.http.HttpStatus.PAYLOAD_TOO_LARGE, "حجم الملف أكبر من المسموح");
+            throw new BusinessRuleException(HttpStatus.PAYLOAD_TOO_LARGE,
+                    "حجم الملف أكبر من المسموح (" + maxFileBytes / (1024 * 1024) + " ميجابايت كحد أقصى)");
         }
-        String safeFolder = sanitize(folder);
-        String original = sanitize(file.getOriginalFilename());
-        String key = safeFolder + "/" + UUID.randomUUID() + "_" + original;
+        String key = sanitize(folder) + "/" + UUID.randomUUID() + "_" + diskName(file.getOriginalFilename());
         Path target = resolve(key);
         try {
             Files.createDirectories(target.getParent());
+            long copied;
             try (var in = file.getInputStream()) {
-                Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
+                copied = Files.copy(in, target, StandardCopyOption.REPLACE_EXISTING);
             }
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to store file", e);
+            if (copied != file.getSize()) {
+                throw new IOException("stored " + copied + " of " + file.getSize() + " bytes");
+            }
+        } catch (IOException | RuntimeException e) {
+            delete(key);
+            log.error("Could not store an uploaded file of {} bytes", file.getSize(), e);
+            throw new BusinessRuleException(HttpStatus.INSUFFICIENT_STORAGE, isFull(file.getSize())
+                    ? "مساحة التخزين على الخادم ممتلئة، ولم يُحفظ الملف"
+                    : "تعذّر حفظ الملف على الخادم. حاول مرة أخرى");
         }
-        return new Stored(key, file.getContentType(), file.getSize());
+        return new Stored(key, file.getSize());
+    }
+
+    private boolean isFull(long needed) {
+        try {
+            return Files.getFileStore(root).getUsableSpace() < needed;
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     @Override
@@ -66,8 +91,9 @@ public class LocalStorageService implements StorageService {
     public void delete(String storageKey) {
         try {
             Files.deleteIfExists(resolve(storageKey));
-        } catch (IOException ignored) {
-            // best-effort; a missing file is not an error on delete
+        } catch (IOException e) {
+            // Best effort: nothing points at it any more, it only takes up space.
+            log.warn("Could not delete stored file {}: {}", storageKey, e.toString());
         }
     }
 
@@ -80,7 +106,17 @@ public class LocalStorageService implements StorageService {
         return p;
     }
 
-    private String sanitize(String s) {
+    /** The upload's name in plain characters, cut short; its extension stays (a download is named and typed by it). */
+    static String diskName(String original) {
+        String s = sanitize(original);
+        int dot = s.lastIndexOf('.');
+        String base = dot > 0 ? s.substring(0, dot) : s;
+        String ext = dot > 0 ? s.substring(dot) : "";
+        if (ext.length() > MAX_EXTENSION) ext = "";
+        return (base.length() > MAX_BASE ? base.substring(0, MAX_BASE) : base) + ext;
+    }
+
+    private static String sanitize(String s) {
         if (s == null || s.isBlank()) return "file";
         return s.replaceAll("[^a-zA-Z0-9._-]", "_");
     }

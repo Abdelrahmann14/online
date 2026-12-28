@@ -5,10 +5,13 @@ import com.online.catalog.course.CourseDtos.CourseRequest;
 import com.online.catalog.course.CourseDtos.CourseSummary;
 import com.online.catalog.grade.Grade;
 import com.online.catalog.grade.GradeRepository;
+import com.online.catalog.lecture.LectureDeletion;
+import com.online.catalog.lecture.LectureRepository;
 import com.online.common.exception.BusinessRuleException;
 import com.online.common.exception.ResourceNotFoundException;
 import com.online.common.storage.ImageSanitizer;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import jakarta.persistence.PersistenceContext;
 import org.springframework.web.multipart.MultipartFile;
 import org.springframework.data.domain.Page;
@@ -30,21 +33,26 @@ public class CourseService {
     private final GradeRepository grades;
     private final CourseImageRepository images;
     private final ImageSanitizer sanitizer;
+    private final LectureRepository lectures;
+    private final LectureDeletion deletion;
 
     @PersistenceContext
     private EntityManager em;
 
     public CourseService(CourseRepository courses, GradeRepository grades,
-                         CourseImageRepository images, ImageSanitizer sanitizer) {
+                         CourseImageRepository images, ImageSanitizer sanitizer,
+                         LectureRepository lectures, LectureDeletion deletion) {
         this.courses = courses;
         this.grades = grades;
         this.images = images;
         this.sanitizer = sanitizer;
+        this.lectures = lectures;
+        this.deletion = deletion;
     }
 
     @Transactional(readOnly = true)
     public Page<CourseSummary> search(String q, UUID gradeId, String status, String type, Pageable pageable) {
-        Page<Course> page = courses.search(q, gradeId, status, type, pageable);
+        Page<Course> page = courses.search(q == null ? "" : q.strip(), gradeId, status, type, pageable);
         Map<UUID, String> gradeLabels = gradeLabelMap();
         Map<UUID, Long> counts = lectureCounts(page.getContent().stream().map(Course::getId).toList());
         return page.map(c -> new CourseSummary(c.getId(), c.getName(), c.getGradeId(),
@@ -64,7 +72,7 @@ public class CourseService {
     @Transactional
     public CourseDetail create(CourseRequest req, UUID creatorId) {
         Course c = new Course();
-        c.setName(req.name());
+        c.setName(req.name().strip());
         c.setGradeId(req.grade_id());
         c.setDescription(req.description().trim());
         c.setStatus(req.status() == null ? "active" : req.status());
@@ -78,7 +86,8 @@ public class CourseService {
     @Transactional
     public CourseDetail update(UUID id, CourseRequest req) {
         Course c = load(id);
-        c.setName(req.name());
+        if (!c.getGradeId().equals(req.grade_id())) requireFreeToMove(id);
+        c.setName(req.name().strip());
         c.setGradeId(req.grade_id());
         c.setDescription(req.description().trim());
         if (req.status() != null) c.setStatus(req.status());
@@ -98,35 +107,45 @@ public class CourseService {
         return get(c.getId());
     }
 
+    /**
+     * An offer sells lectures of its own grade only, and a lecture's own code works
+     * only for the grade of its course. Moving the course would leave the offer
+     * impossible to save again, and those codes useless to the students holding them.
+     */
+    private void requireFreeToMove(UUID id) {
+        Object[] tied = (Object[]) em.createNativeQuery("""
+                select (select string_agg(distinct '«' || trim(o.name) || '»', '، ')
+                        from lecture l join offer_lecture ol on ol.lecture_id = l.id join offer o on o.id = ol.offer_id
+                        where l.course_id = :id),
+                       (select count(*) from voucher v join lecture l on l.id = v.lecture_id
+                        where l.course_id = :id and v.status = 'unused')""")
+                .setParameter("id", id).getSingleResult();
+        if (tied[0] != null) {
+            throw new BusinessRuleException("لا يمكن تغيير صف الكورس لأن له محاضرات في عروض: " + tied[0]
+                    + ". أخرجها من العروض أولًا");
+        }
+        long codes = ((Number) tied[1]).longValue();
+        if (codes > 0) {
+            throw new BusinessRuleException("لا يمكن تغيير صف الكورس لأن لمحاضراته أكوادًا لم تُستخدم بعد (" + codes
+                    + "). أوقف هذه الأكواد أولًا");
+        }
+    }
+
+    /** Same rule as deleting a lecture, over all of its lectures: see {@link LectureDeletion}. */
     @Transactional
     public void delete(UUID id) {
-        Course c = load(id);
-        // Same rule as a lecture delete, over all of its lectures: codes/batches of
-        // them (FK), codes of any type spent on them (used_lecture_id), or an
-        // active enrollment refuse it; the cascade would wipe what students paid for.
-        long codes = ((Number) em.createNativeQuery("""
-                select (select count(*) from voucher v join lecture l on l.id = v.lecture_id where l.course_id = :id)
-                     + (select count(*) from voucher v join lecture l on l.id = v.used_lecture_id where l.course_id = :id)
-                     + (select count(*) from voucher_batch b join lecture l on l.id = b.lecture_id where l.course_id = :id)""")
-                .setParameter("id", id).getSingleResult()).longValue();
-        if (codes > 0) {
-            throw new BusinessRuleException("لا يمكن حذف كورس مرتبط بأكواد. أوقفه بدلًا من حذفه");
-        }
-        long enrolled = ((Number) em.createNativeQuery("""
-                select count(*) from enrollment e join lecture l on l.id = e.lecture_id
-                where l.course_id = :id and e.status = 'active'""")
-                .setParameter("id", id).getSingleResult()).longValue();
-        if (enrolled > 0) {
-            throw new BusinessRuleException("لا يمكن حذف كورس فيه طلاب مشتركون. أوقفه بدلًا من حذفه");
-        }
-        courses.delete(c); // lectures/items/materials cascade via DB FKs
+        // Locked first, so no lecture is added to it between the check and the delete.
+        courses.lock(id).orElseThrow(CourseService::notFound);
+        deletion.prepare(lectures.idsOf(id), true);
+        courses.delete(load(id)); // lectures/items/files' rows cascade via DB FKs
     }
 
     /** Cover image: stored as a sanitized 1280x720 JPEG (16:9, a video thumbnail). Returns the new version. */
     @Transactional
     public long setImage(UUID id, MultipartFile file) {
-        Course c = load(id);
+        if (!courses.existsById(id)) throw notFound();
         byte[] jpeg = sanitizer.toJpeg(file, 1280, 720);
+        Course c = lockForImage(id);
         Instant now = Instant.now();
         CourseImage img = images.findById(id).orElseGet(() -> {
             CourseImage fresh = new CourseImage();
@@ -144,10 +163,17 @@ public class CourseService {
 
     @Transactional
     public void removeImage(UUID id) {
-        Course c = load(id);
+        Course c = lockForImage(id);
         images.findById(id).ifPresent(images::delete);
         c.setImageUpdatedAt(null);
         courses.save(c);
+    }
+
+    /** Two pictures sent at once take turns: the last one stays. */
+    private Course lockForImage(UUID id) {
+        Course c = em.find(Course.class, id, LockModeType.PESSIMISTIC_WRITE);
+        if (c == null) throw notFound();
+        return c;
     }
 
     @Transactional(readOnly = true)
@@ -160,7 +186,11 @@ public class CourseService {
     }
 
     private Course load(UUID id) {
-        return courses.findById(id).orElseThrow(() -> new ResourceNotFoundException("الكورس غير موجود"));
+        return courses.findById(id).orElseThrow(CourseService::notFound);
+    }
+
+    private static ResourceNotFoundException notFound() {
+        return new ResourceNotFoundException("الكورس غير موجود");
     }
 
     private Map<UUID, Long> lectureCounts(List<UUID> ids) {

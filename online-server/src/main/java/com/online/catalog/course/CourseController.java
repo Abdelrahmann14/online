@@ -42,7 +42,8 @@ public class CourseController {
             @RequestParam(name = "grade_id", required = false) UUID gradeId,
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String type,
-            @PageableDefault(size = 10, sort = "createdAt", direction = Sort.Direction.DESC) Pageable pageable) {
+            // Courses brought in together share their time: without the id a page could repeat one and skip another.
+            @PageableDefault(size = 10, sort = {"createdAt", "id"}, direction = Sort.Direction.DESC) Pageable pageable) {
         return service.search(q, gradeId, status, type, pageable);
     }
 
