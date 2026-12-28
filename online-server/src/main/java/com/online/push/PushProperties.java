@@ -17,4 +17,10 @@ public record PushProperties(String vapidPublicKey, String vapidPrivateKey, Stri
         if (vapidPrivateKey == null) vapidPrivateKey = "";
         if (subject == null) subject = "";
     }
+
+    /** A record prints all it holds; the private key must never reach a log. */
+    @Override
+    public String toString() {
+        return "PushProperties[configured=" + (!vapidPublicKey.isBlank() && !vapidPrivateKey.isBlank()) + "]";
+    }
 }

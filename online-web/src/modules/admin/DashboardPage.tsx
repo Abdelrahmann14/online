@@ -27,7 +27,7 @@ import {
   Users,
   Video,
 } from "@/components/icons";
-import { formatDateTime, formatHours, formatMoney, formatNumber } from "@/lib/format";
+import { formatDateTime, formatHours, formatMoney, formatNumber, TIME_ZONE } from "@/lib/format";
 import {
   getDashboard,
   type Attention,
@@ -42,10 +42,20 @@ import {
 
 const RANGES: { days: DashboardRange; label: string }[] = [
   { days: 7, label: "7 أيام" },
-  { days: 30, label: "30 يوم" },
-  { days: 90, label: "90 يوم" },
+  { days: 30, label: "30 يومًا" },
+  { days: 90, label: "90 يومًا" },
 ];
-const rangeText = (days: number) => (days === 7 ? "آخر 7 أيام" : `آخر ${days} يوم`);
+const rangeText = (days: number) => (days === 7 ? "آخر 7 أيام" : `آخر ${days} يومًا`);
+
+/** The noun after a number: 1 طالب, 5 طلاب, 12 طالبًا, 100 طالب. */
+function noun(n: number, one: string, few: string, many = one): string {
+  const tail = n % 100;
+  return tail >= 3 && tail <= 10 ? few : tail >= 11 ? many : one;
+}
+const students = (n: number) => noun(n, "طالب", "طلاب", "طالبًا");
+const views = (n: number) => noun(n, "مشاهدة", "مشاهدات");
+const examsNoun = (n: number) => noun(n, "امتحان", "امتحانات", "امتحانًا");
+const codesNoun = (n: number) => noun(n, "كود", "أكواد", "كودًا");
 
 type TileKey = Exclude<KpiKey, "value">;
 const TILES: { key: TileKey; label: string; hint: string; chart: string; icon: typeof Users }[] = [
@@ -57,29 +67,39 @@ const TILES: { key: TileKey; label: string; hint: string; chart: string; icon: t
   { key: "questions", label: "أسئلة الطلاب", hint: "مرسلة إلى المدرس أسفل الفيديوهات", chart: "أسئلة الطلاب للمدرس", icon: MessageCircle },
 ];
 
-const SOURCE_LABEL: Record<string, string> = { voucher: "بكود", offer: "بعرض", manual: "من الإدارة" };
+/** Each way of opening keeps its colour, whichever of them there are. */
+const SOURCES: Record<string, { label: string; color: string }> = {
+  voucher: { label: "بكود", color: "var(--color-chart-1)" },
+  offer: { label: "بعرض", color: "var(--color-chart-2)" },
+  manual: { label: "من الإدارة", color: "var(--color-chart-rest)" },
+  free: { label: "مجانًا", color: "color-mix(in srgb, var(--color-chart-1) 45%, var(--color-chart-rest))" },
+};
 
-/** yyyy-mm-dd for each day from `from` to `to` (inclusive), local dates. */
+const DAY_MS = 86_400_000;
+/** yyyy-mm-dd for each day from `from` to `to` (inclusive). Counted in UTC, where every
+ *  day has 24 hours: in Egypt the day summer time begins has no midnight. */
 function daysBetween(from: string, to: string): string[] {
   const out: string[] = [];
-  const d = new Date(`${from}T00:00:00`);
-  const end = new Date(`${to}T00:00:00`).getTime();
-  while (d.getTime() <= end) {
-    out.push(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
-    d.setDate(d.getDate() + 1);
-  }
+  for (let t = Date.parse(from); t <= Date.parse(to); t += DAY_MS) out.push(new Date(t).toISOString().slice(0, 10));
   return out;
 }
 
+/** The Cairo day a moment falls on, as yyyy-mm-dd. */
+const cairoDay = (d: Date) => d.toLocaleDateString("en-CA", { timeZone: TIME_ZONE });
+
 function ago(iso: string): string {
-  const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
+  const at = new Date(iso);
+  const mins = Math.max(0, Math.floor((Date.now() - at.getTime()) / 60000));
   if (mins < 1) return "الآن";
-  if (mins < 60) return `منذ ${mins} دقيقة`;
-  const h = Math.round(mins / 60);
-  if (h < 24) return `منذ ${h} ساعة`;
-  const d = Math.round(h / 24);
-  if (d < 7) return d === 1 ? "أمس" : `منذ ${d} أيام`;
-  return new Date(iso).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "short" });
+  if (mins < 60) return mins === 1 ? "منذ دقيقة" : mins === 2 ? "منذ دقيقتين" : `منذ ${mins} ${noun(mins, "دقيقة", "دقائق")}`;
+  // By the calendar: "yesterday" is the day before today, not 24 hours or more ago.
+  const days = Math.round((Date.parse(cairoDay(new Date())) - Date.parse(cairoDay(at))) / DAY_MS);
+  if (days <= 0) {
+    const h = Math.floor(mins / 60);
+    return h === 1 ? "منذ ساعة" : h === 2 ? "منذ ساعتين" : `منذ ${h} ${noun(h, "ساعة", "ساعات")}`;
+  }
+  if (days < 7) return days === 1 ? "أمس" : days === 2 ? "منذ يومين" : `منذ ${days} أيام`;
+  return at.toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "short", timeZone: TIME_ZONE });
 }
 
 const pct = (n: number | null | undefined) => (n == null ? "لا يوجد" : `${Math.round(n)}%`);
@@ -93,6 +113,10 @@ export function DashboardPage() {
     queryKey: ["admin", "dashboard", days],
     queryFn: () => getDashboard(days),
     placeholderData: keepPreviousData,
+    // Read again on every visit (an alert just dealt with must be gone) and when a
+    // tab left open is looked at again.
+    staleTime: 0,
+    refetchOnWindowFocus: true,
   });
 
   const header = (
@@ -111,7 +135,8 @@ export function DashboardPage() {
       </div>
     );
 
-  if (q.isError || !q.data)
+  // A refresh that failed keeps the numbers already here, and says so below.
+  if (!q.data)
     return (
       <div className="flex flex-col gap-24">
         {header}
@@ -122,6 +147,14 @@ export function DashboardPage() {
   return (
     <div className="flex flex-col gap-24">
       {header}
+      {q.isError && (
+        <p role="status" className="flex flex-wrap items-center gap-8 rounded-buttons bg-danger-soft px-12 py-8 text-body-sm text-danger-fg">
+          تعذّر تحديث الأرقام، وهذه آخر أرقام تم تحميلها.
+          <button type="button" onClick={() => q.refetch()} className="font-bold underline">
+            حاول مرة أخرى
+          </button>
+        </p>
+      )}
       {/* A range switch keeps the old numbers on screen, dimmed, until the new ones land. */}
       <div className={`flex flex-col gap-24 transition-opacity duration-300 ${q.isFetching && q.isPlaceholderData ? "opacity-60" : ""}`} aria-busy={q.isFetching}>
         <Overview data={q.data} metric={metric} onMetric={setMetric} />
@@ -132,15 +165,14 @@ export function DashboardPage() {
 
 function RangeSwitch({ value, onChange }: { value: DashboardRange; onChange: (d: DashboardRange) => void }) {
   return (
-    <div role="radiogroup" aria-label="فترة الأرقام" className="flex rounded-pills border border-fog bg-pure-white p-4 shadow-subtle-2">
+    <div role="group" aria-label="فترة الأرقام" className="flex rounded-pills border border-fog bg-pure-white p-4 shadow-subtle-2">
       {RANGES.map((r) => {
         const on = r.days === value;
         return (
           <button
             key={r.days}
             type="button"
-            role="radio"
-            aria-checked={on}
+            aria-pressed={on}
             onClick={() => onChange(r.days)}
             className={`rounded-pills px-[14px] py-6 text-body-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40 ${
               on ? "bg-aubergine text-white" : "text-charcoal hover:bg-purple-haze hover:text-strong"
@@ -155,6 +187,8 @@ function RangeSwitch({ value, onChange }: { value: DashboardRange; onChange: (d:
 }
 
 function Overview({ data, metric, onMetric }: { data: DashboardData; metric: TileKey; onMetric: (k: TileKey) => void }) {
+  const { hasPermission } = useAuth();
+  const people = hasPermission("read:users");
   const kpi = useMemo(() => new Map(data.kpis.map((k) => [k.key, k])), [data.kpis]);
   const dates = useMemo(() => daysBetween(data.from, data.to), [data.from, data.to]);
   const active = TILES.find((t) => t.key === metric) ?? TILES[0];
@@ -194,12 +228,14 @@ function Overview({ data, metric, onMetric }: { data: DashboardData; metric: Til
         <RecentCard events={data.recent} />
       </div>
 
-      <div className="grid grid-cols-1 gap-16 lg:grid-cols-2 xl:grid-cols-3">
+      <div className={`grid grid-cols-1 gap-16 lg:grid-cols-2 ${people ? "xl:grid-cols-3" : ""}`}>
         <TopLecturesCard data={data} />
         <TopVideosCard data={data} />
-        <div className="min-w-0 lg:col-span-2 xl:col-span-1">
-          <TopStudentsCard data={data} />
-        </div>
+        {people && (
+          <div className="min-w-0 lg:col-span-2 xl:col-span-1">
+            <TopStudentsCard data={data} />
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 gap-16 lg:grid-cols-2">
@@ -239,9 +275,11 @@ function Hero({ data, value }: { data: DashboardData; value?: Kpi }) {
       </div>
       <div className="relative flex flex-wrap items-end justify-between gap-12 border-t border-white/10 pt-16">
         <div className="flex flex-col gap-4">
-          <span className="text-caption text-on-ink/70">قيمة المحاضرات التي تم فتحها بالأكواد والعروض</span>
+          <span className="text-caption text-on-ink/70">قيمة ما فتحه الطلاب بالأكواد</span>
           <span className="font-numeric text-subheading font-bold leading-none text-money-ink">{formatMoney(value?.value ?? 0)}</span>
-          <span className="text-caption text-on-ink/60">محسوبة بسعر كل محاضرة، دون المحاضرات التي فتحتها الإدارة مجانًا.</span>
+          <span className="text-caption text-on-ink/60">
+            المحاضرة بسعرها والعرض بسعره بعد الخصم، دون هدايا أعياد الميلاد وما فتحته الإدارة مجانًا.
+          </span>
         </div>
         {value && <Delta value={value.value} previous={value.previous} days={data.days} onInk />}
       </div>
@@ -261,7 +299,7 @@ function AttentionCard({ items }: { items: Attention[] }) {
           <span className="flex size-[36px] shrink-0 items-center justify-center rounded-full bg-success-soft text-success-fg" aria-hidden>
             <CircleCheck className="size-[18px]" />
           </span>
-          <p className="text-body-sm text-charcoal">لا توجد تنبيهات. تم الرد على كل الأسئلة، ولا توجد محاضرة أو امتحان منشور بدون محتوى.</p>
+          <p className="text-body-sm text-charcoal">لا توجد تنبيهات. تم الرد على كل الأسئلة، ولا توجد محاضرة أو امتحان بدون محتوى.</p>
         </div>
       ) : (
         <ul className="flex flex-col divide-y divide-fog">
@@ -274,6 +312,9 @@ function AttentionCard({ items }: { items: Attention[] }) {
   );
 }
 
+/** The lecture's page asks for both (App.tsx and the server): with one only, its link would lead back here. */
+const canOpenLecture = (can: (p: string) => boolean) => can("read:courses") && can("read:lecture:items");
+
 function AttentionRow({ a, can }: { a: Attention; can: (p: string) => boolean }) {
   let icon = MessageCircle;
   let title = "";
@@ -284,21 +325,21 @@ function AttentionRow({ a, can }: { a: Attention; can: (p: string) => boolean })
   switch (a.key) {
     case "unanswered":
       icon = MessageCircle;
-      title = `${formatNumber(a.count)} سؤال بانتظار ردك`;
-      hint = `من ${formatNumber(Number(a.items[0]?.detail ?? 0))} طالب`;
+      title = `${formatNumber(a.count)} ${noun(a.count, "سؤال", "أسئلة", "سؤالًا")} بانتظار ردك`;
+      hint = `من ${formatNumber(Number(a.items[0]?.detail ?? 0))} ${students(Number(a.items[0]?.detail ?? 0))}`;
       to = can("read:comments") ? "/admin/comments" : null;
       cta = "الرد عليها";
       break;
     case "empty_lectures":
       icon = Layers;
-      title = `${formatNumber(a.count)} محاضرة منشورة بدون محتوى`;
-      hint = "يمكن للطالب شراؤها لكنه لن يجد فيها أي فيديو أو امتحان.";
-      links = a.items.map((r) => ({ label: r.name ?? "", sub: r.detail ?? undefined, to: can("read:lecture:items") ? `/admin/courses/${r.course_id}/lectures/${r.lecture_id}` : null }));
+      title = `${formatNumber(a.count)} ${noun(a.count, "محاضرة", "محاضرات")} منشورة بدون محتوى`;
+      hint = "يمكن للطالب شراؤها لكنه لن يجد فيها أي فيديو أو امتحان أو ملف.";
+      links = a.items.map((r) => ({ label: r.name ?? "", sub: r.detail ?? undefined, to: canOpenLecture(can) ? `/admin/courses/${r.course_id}/lectures/${r.lecture_id}` : null }));
       break;
     case "exams_no_questions":
       icon = FileQuestion;
-      title = `${formatNumber(a.count)} امتحان بدون أسئلة`;
-      hint = "سيفتحه الطالب ولن يجد فيه أسئلة.";
+      title = `${formatNumber(a.count)} ${examsNoun(a.count)} بدون أسئلة`;
+      hint = "لا يظهر للطلاب قبل إضافة أسئلته ونشره.";
       links = a.items.map((r) => ({
         label: r.name ?? "",
         sub: r.detail ?? undefined,
@@ -307,17 +348,17 @@ function AttentionRow({ a, can }: { a: Attention; can: (p: string) => boolean })
       break;
     case "empty_courses":
       icon = BookOpen;
-      title = `${formatNumber(a.count)} كورس مفعّل بدون محاضرات منشورة`;
+      title = `${formatNumber(a.count)} ${noun(a.count, "كورس مفعّل", "كورسات مفعّلة")} بدون محاضرات منشورة`;
       hint = "يظهر للطلاب فارغًا.";
       links = a.items.map((r) => ({ label: r.name ?? "", sub: r.detail ?? undefined, to: can("read:courses") ? `/admin/courses/${r.course_id}/lectures` : null }));
       break;
     case "low_codes":
       icon = Ticket;
-      title = `أوشكت الأكواد على النفاد في ${formatNumber(a.count)} صف`;
+      title = `أوشكت الأكواد على النفاد في ${formatNumber(a.count)} ${noun(a.count, "صف", "صفوف", "صفًا")}`;
       hint = "صفوف بها محاضرات للبيع والمتبقي فيها أقل من 10 أكواد.";
-      links = a.items.map((r) => ({ label: r.name ?? "", sub: `المتبقي ${formatNumber(Number(r.detail ?? 0))} كود`, to: null }));
+      links = a.items.map((r) => ({ label: r.name ?? "", sub: `المتبقي ${formatNumber(Number(r.detail ?? 0))} ${codesNoun(Number(r.detail ?? 0))}`, to: null }));
       to = can("read:vouchers") ? "/admin/vouchers" : null;
-      cta = "توليد أكواد";
+      cta = can("create:vouchers") ? "توليد أكواد" : "عرض الأكواد";
       break;
   }
   const Icon = icon;
@@ -382,7 +423,7 @@ function TodayCard({ data }: { data: DashboardData }) {
               {b.age != null && (
                 <>
                   {" "}
-                  (<bdi className="font-numeric">{b.age}</bdi> سنة)
+                  (<bdi className="font-numeric">{b.age}</bdi> {noun(b.age, "سنة", "سنوات")})
                 </>
               )}
               {b.grade && <span className="text-mid-gray"> · {b.grade}</span>}
@@ -420,9 +461,9 @@ function Delta({ value, previous, days, onInk }: { value: number; previous: numb
       <span className={`inline-flex items-center gap-4 rounded-pills px-8 py-[2px] text-caption font-bold ${chip}`}>
         <Arrow className="size-[12px]" aria-hidden />
         <span className="sr-only">{up ? "زيادة" : "نقص"}</span>
-        <bdi className="font-numeric">{Math.abs(change)}%</bdi>
+        <bdi className="font-numeric">{formatNumber(Math.abs(change))}%</bdi>
       </span>
-      <span className={`text-caption ${muted}`} title={`مقارنة بالفترة السابقة (${days} يوم)`}>
+      <span className={`text-caption ${muted}`} title={`مقارنة بالفترة السابقة (${days} ${noun(days, "يوم", "أيام", "يومًا")})`}>
         عن الفترة السابقة
       </span>
     </span>
@@ -443,6 +484,9 @@ function KpiTile({
   onSelect: () => void;
 }) {
   const Icon = meta.icon;
+  const value = formatNumber(kpi.value);
+  // Two tiles share a phone's width: a long number gets smaller, not cut.
+  const size = value.length > 9 ? "text-[20px]" : value.length > 7 ? "text-[24px]" : "text-[30px]";
   return (
     <button
       type="button"
@@ -462,9 +506,10 @@ function KpiTile({
         </span>
       </span>
       <span className="flex items-end justify-between gap-8">
-        <span className="font-numeric text-[30px] font-bold leading-none text-strong">{formatNumber(kpi.value)}</span>
+        <span className={`font-numeric font-bold leading-none text-strong ${size}`}>{value}</span>
         <span className="hidden sm:block">
-          <Sparkline values={kpi.series} />
+          {/* What the number leaves of the tile: a laptop's is under 200px. */}
+          {value.length <= 7 && <Sparkline values={kpi.series} width={value.length > 4 ? 64 : 96} />}
         </span>
       </span>
       <Delta value={kpi.value} previous={kpi.previous} days={days} />
@@ -500,7 +545,7 @@ function EventRow({ e, last }: { e: DashboardEvent; last: boolean }) {
       text: (
         <>
           فتح <span className="font-bold text-strong">«{e.what}»</span>
-          {e.detail && <span className="text-mid-gray"> · {SOURCE_LABEL[e.detail] ?? e.detail}</span>}
+          {e.detail && <span className="text-mid-gray"> · {SOURCES[e.detail]?.label ?? e.detail}</span>}
         </>
       ),
     },
@@ -568,11 +613,11 @@ function ListCard({ title, hint, icon: Icon, empty, children }: { title: string;
 
 function RankRow({ rank, title, sub, to, stats }: { rank: number; title: string; sub?: string | null; to?: string | null; stats: ReactNode }) {
   const name = to ? (
-    <Link to={to} className="truncate text-body-sm font-bold text-strong hover:text-brand hover:underline">
+    <Link to={to} className="line-clamp-2 break-words text-body-sm font-bold text-strong hover:text-brand hover:underline">
       {title}
     </Link>
   ) : (
-    <span className="truncate text-body-sm font-bold text-strong">{title}</span>
+    <span className="line-clamp-2 break-words text-body-sm font-bold text-strong">{title}</span>
   );
   return (
     <li className="flex items-center gap-12 py-10">
@@ -598,13 +643,17 @@ function TopLecturesCard({ data }: { data: DashboardData }) {
           rank={i + 1}
           title={l.name}
           sub={l.course_name}
-          to={hasPermission("read:lecture:items") ? `/admin/courses/${l.course_id}/lectures/${l.id}` : null}
+          to={canOpenLecture(hasPermission) ? `/admin/courses/${l.course_id}/lectures/${l.id}` : null}
           stats={
             <>
               <p className="text-body-sm text-charcoal">
-                <bdi className="font-numeric font-bold text-strong">{formatNumber(l.opened)}</bdi> طالب
+                <bdi className="font-numeric font-bold text-strong">{formatNumber(l.opened)}</bdi> {students(l.opened)}
               </p>
-              {l.value > 0 && <p className="font-numeric text-caption font-bold text-money">{formatMoney(l.value)}</p>}
+              {l.value > 0 && (
+                <p className="text-caption text-mid-gray">
+                  <span className="font-numeric font-bold text-money">{formatMoney(l.value)}</span> بأكوادها
+                </p>
+              )}
             </>
           }
         />
@@ -623,14 +672,14 @@ function TopVideosCard({ data }: { data: DashboardData }) {
           rank={i + 1}
           title={v.title}
           sub={v.lecture_name}
-          to={hasPermission("read:lecture:items") ? `/admin/courses/${v.course_id}/lectures/${v.lecture_id}` : null}
+          to={canOpenLecture(hasPermission) ? `/admin/courses/${v.course_id}/lectures/${v.lecture_id}` : null}
           stats={
             <>
               <p className="text-body-sm text-charcoal">
-                <bdi className="font-numeric font-bold text-strong">{formatNumber(v.views)}</bdi> مشاهدة
+                <bdi className="font-numeric font-bold text-strong">{formatNumber(v.views)}</bdi> {views(v.views)}
               </p>
               <p className="text-caption text-mid-gray">
-                <bdi className="font-numeric">{formatNumber(v.viewers)}</bdi> طالب · <bdi className="font-numeric">{formatNumber(v.completions)}</bdi> أكملوه
+                <bdi className="font-numeric">{formatNumber(v.viewers)}</bdi> {students(v.viewers)} · <bdi className="font-numeric">{formatNumber(v.completions)}</bdi> أكملوه
               </p>
             </>
           }
@@ -652,8 +701,8 @@ function TopStudentsCard({ data }: { data: DashboardData }) {
           stats={
             <>
               <p className="text-caption text-charcoal">
-                <bdi className="font-numeric font-bold text-strong">{formatNumber(s.views)}</bdi> مشاهدة ·{" "}
-                <bdi className="font-numeric font-bold text-strong">{formatNumber(s.attempts)}</bdi> امتحان
+                <bdi className="font-numeric font-bold text-strong">{formatNumber(s.views)}</bdi> {views(s.views)} ·{" "}
+                <bdi className="font-numeric font-bold text-strong">{formatNumber(s.attempts)}</bdi> {examsNoun(s.attempts)}
               </p>
               {s.avg_score != null && (
                 <p className="text-caption text-mid-gray">
@@ -711,7 +760,7 @@ function ExamsCard({ data }: { data: DashboardData }) {
                   </span>
                   <span className="shrink-0 text-caption text-mid-gray">
                     <bdi className="font-numeric text-body-sm font-bold text-strong">{pct(x.avg_score)}</bdi> من{" "}
-                    <bdi className="font-numeric">{formatNumber(x.attempts)}</bdi> محاولة
+                    <bdi className="font-numeric">{formatNumber(x.attempts)}</bdi> {noun(x.attempts, "محاولة", "محاولات")}
                   </span>
                 </div>
                 <Meter value={x.avg_score} />
@@ -727,8 +776,8 @@ function ExamsCard({ data }: { data: DashboardData }) {
 function MiniStat({ label, value, meter }: { label: string; value: string; meter?: number | null }) {
   return (
     <div className="flex min-w-0 flex-col gap-6 rounded-buttons bg-canvas p-12">
-      <span className="truncate text-caption text-mid-gray">{label}</span>
-      <span className="font-numeric text-[22px] font-bold leading-none text-strong">{value}</span>
+      <span className="text-caption leading-tight text-mid-gray">{label}</span>
+      <span className="mt-auto font-numeric text-[22px] font-bold leading-none text-strong">{value}</span>
       {meter !== undefined && <Meter value={meter} />}
     </div>
   );
@@ -741,7 +790,7 @@ function CodesCard({ data }: { data: DashboardData }) {
       <div className="flex flex-wrap items-baseline justify-between gap-8">
         <h2 className="text-body font-bold text-strong">الأكواد</h2>
         <span className="text-caption text-mid-gray">
-          <bdi className="font-numeric font-bold text-strong">{formatNumber(t.vouchers_total)}</bdi> كود تم توليده حتى اليوم
+          تم توليد <bdi className="font-numeric font-bold text-strong">{formatNumber(t.vouchers_total)}</bdi> {codesNoun(t.vouchers_total)} حتى اليوم
         </span>
       </div>
       {/* Used is the story (purple); what is left is context (gray). */}
@@ -754,10 +803,10 @@ function CodesCard({ data }: { data: DashboardData }) {
         <div className="flex flex-col gap-10">
           <p className="text-body-sm font-bold text-strong">المتاح والمستخدم في كل صف</p>
           <ul className="flex flex-col gap-10">
-            {data.codes_by_grade.map((g) => {
+            {data.codes_by_grade.map((g, i) => {
               const total = g.used + g.unused || 1;
               return (
-                <li key={g.grade} className="flex flex-col gap-6">
+                <li key={i} className="flex flex-col gap-6">
                   <div className="flex items-center justify-between gap-8 text-body-sm">
                     <span className="min-w-0 truncate text-charcoal">{g.grade}</span>
                     <span className="shrink-0 text-caption text-mid-gray">
@@ -777,7 +826,11 @@ function CodesCard({ data }: { data: DashboardData }) {
       )}
       <div className="flex flex-col gap-10 border-t border-fog pt-16">
         <p className="text-body-sm font-bold text-strong">المحاضرات المفتوحة حاليًا حسب طريقة الفتح</p>
-        <SplitBar parts={data.enrollments_by_source} emptyText="لا توجد محاضرات مفتوحة بعد" />
+        <SplitBar
+          parts={data.enrollments_by_source}
+          emptyText="لا توجد محاضرات مفتوحة بعد"
+          colors={data.enrollments_by_source.map((s) => SOURCES[s.key]?.color ?? "var(--color-chart-rest)")}
+        />
       </div>
     </Card>
   );
@@ -810,7 +863,7 @@ function PlatformCard({ data }: { data: DashboardData }) {
     },
     { icon: Layers, label: "محاضرات منشورة", value: t.lectures_active, note: t.lectures_hidden ? `${formatNumber(t.lectures_hidden)} مخفية` : undefined },
     { icon: Video, label: "فيديوهات", value: t.videos, note: t.video_seconds ? `${formatHours(t.video_seconds)} شرح` : undefined },
-    { icon: ClipboardCheck, label: "امتحانات", value: t.exams, note: `${formatNumber(t.questions)} سؤال` },
+    { icon: ClipboardCheck, label: "امتحانات", value: t.exams, note: `${formatNumber(t.questions)} ${noun(t.questions, "سؤال", "أسئلة", "سؤالًا")}` },
     { icon: FileText, label: "ملفات", value: t.materials },
     { icon: Tag, label: "عروض مفعّلة", value: t.offers_active },
     { icon: GraduationCap, label: "صفوف", value: t.grades },

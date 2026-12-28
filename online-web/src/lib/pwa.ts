@@ -91,8 +91,11 @@ export function useCanInstall(): boolean {
 export async function installApp(): Promise<void> {
   const e = installEvent;
   if (!e) return;
-  await e.prompt();
-  // The offer is single-use either way.
-  installEvent = null;
-  changed();
+  try {
+    await e.prompt();
+  } finally {
+    // The offer is single-use either way.
+    installEvent = null;
+    changed();
+  }
 }

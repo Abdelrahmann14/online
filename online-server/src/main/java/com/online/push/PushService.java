@@ -46,6 +46,9 @@ public class PushService {
      */
     static final int MAX_BODY = 300;
 
+    /** The longest address kept, in bytes: real ones are well under 1000 (V53 holds the same limit). */
+    static final int MAX_ENDPOINT = 2000;
+
     /** How long a push service keeps trying a device that is off. */
     private static final int TTL_SECONDS = 24 * 60 * 60;
 
@@ -91,12 +94,16 @@ public class PushService {
      */
     @Transactional
     public void subscribe(UUID userId, String endpoint, String p256dh, String auth) {
-        if (endpoint == null || !allowed(endpoint)) {
+        if (endpoint == null || endpoint.getBytes(StandardCharsets.UTF_8).length > MAX_ENDPOINT || !allowed(endpoint)) {
             throw new BusinessRuleException("هذا المتصفح لا يدعم إشعارات الجهاز");
         }
+        byte[] key;
+        byte[] secret;
         try {
-            WebPushCrypto.publicKey(WebPushCrypto.unb64(p256dh));
-            if (WebPushCrypto.unb64(auth).length != 16) {
+            key = WebPushCrypto.unb64(p256dh);
+            WebPushCrypto.publicKey(key);
+            secret = WebPushCrypto.unb64(auth);
+            if (secret.length != 16) {
                 throw new GeneralSecurityException("auth secret is not 16 bytes");
             }
         } catch (GeneralSecurityException | RuntimeException e) {
@@ -106,7 +113,9 @@ public class PushService {
         // One upsert, so two tabs subscribing at once can't collide on the
         // unique endpoint. A device that changes hands starts from now: the new
         // account's older notices are already in its bell.
-        repo.upsert(userId, endpoint, p256dh.strip(), auth.strip());
+        // The keys are kept as read, not as sent: decoding skips padding, however much of it came.
+        repo.upsert(userId, endpoint, WebPushCrypto.b64(key), WebPushCrypto.b64(secret));
+        repo.deleteSignedOut(userId);
         repo.keepNewest(userId, MAX_PER_ACCOUNT);
     }
 
@@ -118,8 +127,9 @@ public class PushService {
         }
     }
 
+    /** The devices the account is signed in on now. */
     public List<PushSubscription> devices(UUID userId) {
-        return repo.findByUserIdOrderByLastSeenAtDesc(userId);
+        return repo.signedIn(userId);
     }
 
     /** Delivers one message to every device of one account. */
@@ -127,7 +137,7 @@ public class PushService {
         if (!keys.enabled()) {
             return;
         }
-        for (PushSubscription s : repo.findByUserIdOrderByLastSeenAtDesc(userId)) {
+        for (PushSubscription s : devices(userId)) {
             send(s, message);
         }
     }
@@ -187,7 +197,9 @@ public class PushService {
     String payload(Message m) throws JsonProcessingException {
         String body = m.body() == null ? "" : m.body().strip();
         if (body.length() > MAX_BODY) {
-            body = body.substring(0, MAX_BODY - 1) + "…";
+            // Not through the middle of an emoji, which would arrive as a question mark.
+            int end = Character.isHighSurrogate(body.charAt(MAX_BODY - 2)) ? MAX_BODY - 2 : MAX_BODY - 1;
+            body = body.substring(0, end) + "…";
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("title", m.title());

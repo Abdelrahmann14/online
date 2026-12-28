@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, Suspense } from "react";
+import { useEffect, useRef, useState, Suspense, type KeyboardEvent } from "react";
 import { useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
@@ -144,9 +144,10 @@ export function AdminLayout() {
     lastWaiting.current = waiting;
   }, [waiting, location.pathname]);
 
-  // The installed app's icon carries the unanswered-questions count here.
+  // The installed app's icon carries the unread-questions count here (for whoever
+  // may read them; anyone else keeps what their own bell put there).
   useEffect(() => {
-    setDeviceBadge(unread ?? 0);
+    if (unread != null) setDeviceBadge(unread);
   }, [unread]);
 
   // Desktop pages scroll inside the panel, not the window: start each page at the top.
@@ -156,16 +157,37 @@ export function AdminLayout() {
 
   // Close the mobile drawer whenever the route changes.
   useEffect(() => setDrawer(false), [location.pathname]);
+  // Focus moves into the drawer and back to the menu button once it closes.
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!drawer) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setDrawer(false);
-    document.addEventListener("keydown", onKey);
+    const menu = menuRef.current;
+    drawerRef.current?.focus({ preventScroll: true });
     document.body.style.overflow = "hidden";
     return () => {
-      document.removeEventListener("keydown", onKey);
       document.body.style.overflow = "";
+      menu?.focus({ preventScroll: true });
     };
   }, [drawer]);
+  // React passes keys of a dialog opened from the drawer (signing out) up here
+  // too, though it is drawn elsewhere on the page: those are the dialog's own.
+  function onDrawerKey(e: KeyboardEvent<HTMLDivElement>) {
+    const root = drawerRef.current;
+    if (!root?.contains(e.target as Node)) return;
+    if (e.key === "Escape") return setDrawer(false);
+    if (e.key !== "Tab") return;
+    const all = [...root.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].filter((el) => el.getClientRects().length > 0);
+    const edge = e.shiftKey ? all[0] : all[all.length - 1];
+    if (e.target === edge || (e.shiftKey && e.target === root)) {
+      e.preventDefault();
+      (e.shiftKey ? all[all.length - 1] : all[0])?.focus();
+    }
+  }
+  const badges: Badges = {
+    "/admin/comments": { count: unread, what: "سؤال جديد" },
+    "/admin/requests": { count: waiting, what: "طلب في الانتظار" },
+  };
 
   return (
     // Desktop: Center's frame, at Center's on-screen size. A 12px ink border
@@ -175,7 +197,7 @@ export function AdminLayout() {
     // numbers are Center's divided by 0.9: 256 → 284, 12 → 13.
     <div className="min-h-screen bg-canvas lg:flex lg:h-screen lg:gap-[13px] lg:overflow-hidden lg:bg-ink lg:p-[13px]">
       <aside className="hidden h-full w-[284px] shrink-0 overflow-hidden rounded-e-[20px] bg-ink text-on-ink lg:block">
-        <SidebarContent />
+        <SidebarContent badges={badges} />
       </aside>
 
       {/* Mobile top bar */}
@@ -184,6 +206,8 @@ export function AdminLayout() {
         <div className="flex items-center gap-4">
           <ThemeToggle className="flex size-[40px] items-center justify-center rounded-buttons text-lavender-mist transition hover:bg-nav-hover hover:text-nav-hover-fg" />
           <button
+            ref={menuRef}
+            type="button"
             onClick={() => setDrawer(true)}
             aria-label="فتح القائمة"
             aria-expanded={drawer}
@@ -196,20 +220,30 @@ export function AdminLayout() {
 
       {/* Mobile drawer: slides in from the start (right) edge. */}
       {drawer && (
-        <div className="fixed inset-0 z-50 lg:hidden" role="dialog" aria-modal="true" aria-label="القائمة">
+        <div
+          ref={drawerRef}
+          tabIndex={-1}
+          onKeyDown={onDrawerKey}
+          className="fixed inset-0 z-50 outline-none lg:hidden"
+          role="dialog"
+          aria-modal="true"
+          aria-label="القائمة"
+        >
           <div
             className="absolute inset-0 bg-ink/50 backdrop-blur-sm animate-fade-in"
             onClick={() => setDrawer(false)}
           />
           <aside className="absolute inset-y-0 start-0 w-[17rem] max-w-[85vw] bg-ink text-on-ink shadow-pop animate-slide-in-start">
             <button
+              type="button"
               onClick={() => setDrawer(false)}
               aria-label="إغلاق القائمة"
               className="absolute end-12 top-12 z-10 flex size-[36px] items-center justify-center rounded-buttons text-lavender-mist transition hover:bg-nav-hover hover:text-nav-hover-fg"
             >
               <X className="size-[20px]" />
             </button>
-            <SidebarContent />
+            {/* The link of the page already open changes no address: it closes the drawer too. */}
+            <SidebarContent badges={badges} onNavigate={() => setDrawer(false)} />
           </aside>
         </div>
       )}
@@ -229,13 +263,12 @@ export function AdminLayout() {
   );
 }
 
-function SidebarContent() {
+/** By menu address. Counted once, in the layout: each place that asked had a timer of its own. */
+type Badges = Record<string, { count: number | null; what: string }>;
+
+function SidebarContent({ badges, onNavigate }: { badges: Badges; onNavigate?: () => void }) {
   const { user, hasPermission } = useAuth();
   const signOut = useLogoutConfirm();
-  const badges: Record<string, { count: number | null; what: string }> = {
-    "/admin/comments": { count: useUnreadComments(), what: "سؤال جديد" },
-    "/admin/requests": { count: useWaitingRequests(), what: "طلب في الانتظار" },
-  };
   const avatar = useAvatarUrl("/profile/avatar", user?.avatar_version);
   return (
     <div className="flex h-full flex-col justify-between">
@@ -253,7 +286,7 @@ function SidebarContent() {
               <div key={group.title} className="flex flex-col gap-4">
                 <span className="px-10 text-eyebrow font-bold tracking-wide text-lavender-mist/60">{group.title}</span>
                 {items.map(({ to, label, icon: Icon }) => (
-                  <NavLink key={to} to={to} className={({ isActive }) => itemCls(isActive)}>
+                  <NavLink key={to} to={to} onClick={onNavigate} className={({ isActive }) => itemCls(isActive)}>
                     {({ isActive }) => (
                       <>
                         <Icon

@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Collectors;
 
 /**
@@ -61,7 +62,15 @@ class PushDispatcher {
      */
     private final ThreadPoolTaskExecutor executor = new ThreadPoolTaskExecutor();
 
-    /** Newest publish/add time seen by the last check; nothing newer = nothing to do. */
+    /**
+     * «جديد» goes to a whole grade at once, hundreds of devices or thousands, so
+     * it has threads of its own and nothing is dropped from its queue: a reply
+     * never waits behind it, and the next check waits until it is empty.
+     */
+    private final ThreadPoolTaskExecutor many = new ThreadPoolTaskExecutor();
+    private final AtomicInteger waiting = new AtomicInteger();
+
+    /** Newest publish/add time everybody was told of; nothing newer = nothing to do. */
     private volatile Instant lastChange;
 
     PushDispatcher(PushService push, PushSubscriptionRepository subscriptions, NewLectureService notices,
@@ -78,11 +87,16 @@ class PushDispatcher {
         executor.setRejectedExecutionHandler(new ThreadPoolExecutor.DiscardOldestPolicy());
         executor.setWaitForTasksToCompleteOnShutdown(false);
         executor.initialize();
+        many.setCorePoolSize(4);
+        many.setThreadNamePrefix("device-news-");
+        many.setWaitForTasksToCompleteOnShutdown(false);
+        many.initialize();
     }
 
     @PreDestroy
     void stop() {
         executor.shutdown();
+        many.shutdown();
     }
 
     /* ─────────────────────────── Teacher replied (student) ─────────────────────────── */
@@ -140,19 +154,7 @@ class PushDispatcher {
         UUID student = (UUID) r.get("student_id");
         String name = ((r.get("first_name") == null ? "" : r.get("first_name")) + " "
                 + (r.get("second_name") == null ? "" : r.get("second_name"))).strip();
-        List<UUID> staff = jdbc.queryForList("""
-                select distinct s.user_id
-                from push_subscription s
-                join app_user u on u.id = s.user_id and u.status = 'active'
-                where s.user_id <> :student
-                  and (exists (select 1 from user_role ur
-                               join role_permission rp on rp.role_id = ur.role_id
-                               join permission p on p.id = rp.permission_id
-                               where ur.user_id = s.user_id and p.code = 'read:comments')
-                    or exists (select 1 from user_permission up
-                               join permission p on p.id = up.permission_id
-                               where up.user_id = s.user_id and p.code = 'read:comments'))""",
-                new MapSqlParameterSource("student", student), UUID.class);
+        List<UUID> staff = subscriptions.subscribedStaff(student);
         if (staff.isEmpty()) return;
         Message m = new Message(
                 "سؤال جديد" + (name.isEmpty() ? "" : " من " + name),
@@ -169,12 +171,13 @@ class PushDispatcher {
     /**
      * Every minute: when anything was published or added since the last look,
      * each subscribed device gets the bell's unread notices newer than what it
-     * was already sent. The device's mark moves before sending, so a notice is
-     * sent at most once even if a push service is slow.
+     * was already sent. The device's mark moves right before its own sending, so
+     * a notice is sent at most once even if a push service is slow, and a restart
+     * in the middle goes on with the devices that were still waiting.
      */
     @Scheduled(fixedDelay = 60_000, initialDelay = 45_000)
     public void notices() {
-        if (!push.enabled()) return;
+        if (!push.enabled() || waiting.get() > 0) return;
         try {
             Timestamp latest = jdbc.getJdbcTemplate().queryForObject("""
                     select greatest((select max(published_at) from course),
@@ -185,13 +188,23 @@ class PushDispatcher {
             if (latest == null) return;
             Instant change = latest.toInstant();
             if (lastChange != null && !change.isAfter(lastChange)) return;
-            for (UUID user : subscriptions.subscribedStudents()) {
-                noticesFor(user);
-            }
             lastChange = change;
+            for (UUID user : subscriptions.subscribedStudents()) {
+                try {
+                    noticesFor(user);
+                } catch (RuntimeException ex) {
+                    // One student's trouble is not everybody's: go on, and look again in a minute.
+                    again("Device notices for one student", ex);
+                }
+            }
         } catch (RuntimeException ex) {
-            log.warn("Device notices check failed: {}", ex.getMessage());
+            again("Device notices check", ex);
         }
+    }
+
+    private void again(String what, RuntimeException ex) {
+        lastChange = null;
+        log.warn("{} failed: {}", what, ex.getMessage());
     }
 
     /**
@@ -215,12 +228,25 @@ class PushDispatcher {
                 ? recent.unread() + feedback.myReplies(user).unread()
                 : 0;
         for (PushSubscription device : devices) {
-            if (newest.isAfter(device.getNoticesUntil()) && subscriptions.advanceNotices(device.getId(), newest) == 0) {
-                continue; // another check got there first
-            }
+            if (!newest.isAfter(device.getNoticesUntil())) continue;
             List<Notice> fresh = freshFor.get(device);
-            if (fresh.isEmpty()) continue;
-            executor.execute(() -> safely(() -> push.send(device, noticeMessage(fresh, unread))));
+            if (fresh.isEmpty()) {
+                subscriptions.advanceNotices(device.getId(), newest); // read in the bell already
+                continue;
+            }
+            waiting.incrementAndGet();
+            many.execute(() -> {
+                try {
+                    // 0 = another check got there first, or the device signed out meanwhile.
+                    if (subscriptions.advanceNotices(device.getId(), newest) > 0) {
+                        push.send(device, noticeMessage(fresh, unread));
+                    }
+                } catch (RuntimeException ex) {
+                    again("A device notice", ex);
+                } finally {
+                    waiting.decrementAndGet();
+                }
+            });
         }
     }
 

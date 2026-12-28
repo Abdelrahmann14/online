@@ -1,12 +1,20 @@
 // Dependency-free SVG/CSS charts, RTL-safe. Marks use the chart tokens
 // (--color-chart-1/2/rest: one purple ramp + context gray, no blue/green),
 // text always uses text tokens, never the mark color.
-import { useEffect, useId, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from "react";
 import { formatNumber } from "@/lib/format";
 
 export type Slice = { key: string; label: string; value: number };
 
 const PALETTE = ["var(--color-chart-1)", "var(--color-chart-2)", "var(--color-chart-rest)"];
+
+/** A part's share in whole percents, never "0%" for something or "100%" beside something else. */
+function share(value: number, total: number): string {
+  const p = (value / total) * 100;
+  if (value > 0 && p < 1) return "<1%";
+  if (value < total && p > 99) return ">99%";
+  return `${Math.round(p)}%`;
+}
 
 function Empty({ text }: { text: string }) {
   return <p className="rounded-buttons bg-canvas px-12 py-16 text-center text-caption text-mid-gray">{text}</p>;
@@ -51,7 +59,7 @@ export function BarList({
           <div className="h-8 w-full overflow-hidden rounded-pills bg-chart-rest">
             <div
               className="h-full rounded-pills bg-chart-1 transition-[width] duration-700 motion-reduce:transition-none"
-              style={{ width: `${Math.max(2, (d.value / max) * 100)}%` }}
+              style={{ width: d.value > 0 ? `${Math.max(2, (d.value / max) * 100)}%` : 0 }}
             />
           </div>
         </li>
@@ -83,7 +91,7 @@ export function SplitBar({
           <span
             key={p.key}
             title={`${p.label}: ${formatNumber(p.value)}`}
-            className="h-full first:rounded-s-pills last:rounded-e-pills"
+            className="h-full min-w-[3px] first:rounded-s-pills last:rounded-e-pills"
             style={{ width: `${(p.value / total) * 100}%`, background: colors[parts.indexOf(p) % colors.length] }}
           />
         ))}
@@ -94,55 +102,7 @@ export function SplitBar({
             <span className="size-[10px] shrink-0 rounded-[3px]" style={{ background: colors[i % colors.length] }} aria-hidden />
             {p.label}
             <span className="font-numeric font-bold text-strong">{formatNumber(p.value)}</span>
-            <span className="font-numeric text-caption text-mid-gray">{Math.round((p.value / total) * 100)}%</span>
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
-}
-
-/** Donut with center total and a legend. Wraps under the ring on narrow cards. */
-export function Donut({ data, emptyText = "لا توجد بيانات بعد" }: { data: Slice[]; emptyText?: string }) {
-  const total = data.reduce((s, d) => s + d.value, 0);
-  if (!total) return <Empty text={emptyText} />;
-  const r = 52;
-  const c = 2 * Math.PI * r;
-  let offset = 0;
-  return (
-    <div className="flex flex-wrap items-center gap-20">
-      <svg viewBox="0 0 140 140" width={128} height={128} style={{ width: 128, height: 128 }} className="shrink-0" role="img" aria-label={`الإجمالي ${total}`}>
-        <g transform="rotate(-90 70 70)">
-          <circle cx="70" cy="70" r={r} fill="none" stroke="var(--color-fog)" strokeWidth="16" />
-          {data.map((d, i) => {
-            const len = (d.value / total) * c;
-            const el = (
-              <circle
-                key={d.key}
-                cx="70"
-                cy="70"
-                r={r}
-                fill="none"
-                stroke={PALETTE[i % PALETTE.length]}
-                strokeWidth="16"
-                strokeDasharray={`${len} ${c - len}`}
-                strokeDashoffset={-offset}
-              />
-            );
-            offset += len;
-            return el;
-          })}
-        </g>
-        <text x="70" y="70" textAnchor="middle" dominantBaseline="central" className="font-numeric" fontSize="28" fontWeight="700" fill="var(--color-strong)">
-          {formatNumber(total)}
-        </text>
-      </svg>
-      <ul className="flex min-w-[8rem] flex-1 flex-col gap-8">
-        {data.map((d, i) => (
-          <li key={d.key} className="flex items-center gap-8 text-caption text-charcoal">
-            <span className="size-[10px] shrink-0 rounded-[3px]" style={{ background: PALETTE[i % PALETTE.length] }} />
-            <span className="flex-1">{d.label}</span>
-            <span className="font-numeric font-semibold text-strong">{formatNumber(d.value)}</span>
+            <bdi dir="ltr" className="font-numeric text-caption text-mid-gray">{share(p.value, total)}</bdi>
           </li>
         ))}
       </ul>
@@ -180,14 +140,19 @@ function niceStep(x: number): number {
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p;
 }
 
-const shortDay = (iso: string) => new Date(`${iso}T00:00:00`).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "short" });
-const longDay = (iso: string) =>
-  new Date(`${iso}T00:00:00`).toLocaleDateString("ar-EG-u-nu-latn", { weekday: "long", day: "numeric", month: "long" });
+// The days come from the server as dates: read and written in UTC, so no
+// device's time zone (or its change to summer time at midnight) moves them.
+const dayText = (options: Intl.DateTimeFormatOptions) => {
+  const format = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { ...options, timeZone: "UTC" });
+  return (iso: string) => format.format(new Date(`${iso}T00:00:00Z`));
+};
+const shortDay = dayText({ day: "numeric", month: "short" });
+const longDay = dayText({ weekday: "long", day: "numeric", month: "long" });
 
 /**
  * One value per day as columns. RTL: the oldest day is on the right and the
- * newest on the left. Hover, touch or arrow keys show the exact day and value;
- * a hidden table carries every value for screen readers.
+ * newest on the left. Hover, touch or arrow keys show the exact day and value
+ * (keys also say it to a screen reader); a hidden table carries every value.
  */
 export function ColumnChart({
   values,
@@ -206,16 +171,17 @@ export function ColumnChart({
   const wrapRef = useRef<HTMLDivElement>(null);
   const width = useElementWidth(wrapRef);
   const [hover, setHover] = useState<number | null>(null);
-  const tableId = useId();
+  const [byKeys, setByKeys] = useState(false);
 
   const n = values.length;
-  const axisW = 44;
   const top = 10;
   const bottom = 26;
-  const plotW = Math.max(0, width - axisW);
   const plotH = height - top - bottom;
   const step = niceStep(Math.max(...values, 0) / 2);
   const max = step * 2;
+  // Room for the widest number on the axis: "1,000,000" is twice "2,000".
+  const axisW = Math.max(44, format(max).length * 7.5 + 10);
+  const plotW = Math.max(0, width - axisW);
   const band = n ? plotW / n : 0;
   const barW = Math.min(24, Math.max(2, band * 0.62));
   const centerX = (i: number) => plotW - (i + 0.5) * band;
@@ -230,17 +196,20 @@ export function ColumnChart({
   function pick(e: PointerEvent<SVGSVGElement>) {
     const r = e.currentTarget.getBoundingClientRect();
     const x = ((e.clientX - r.left) / r.width) * width;
+    setByKeys(false);
     if (x > plotW || band <= 0) return setHover(null);
     setHover(Math.min(n - 1, Math.max(0, Math.floor((plotW - x) / band))));
   }
 
   function onKey(e: KeyboardEvent<HTMLDivElement>) {
-    const cur = hover ?? n - 1;
-    // RTL: right goes back in time, left goes forward.
+    if (n === 0) return;
+    // The first arrow shows the newest day. RTL: right goes back in time, left goes forward.
+    const cur = hover ?? n;
     const next =
       e.key === "ArrowRight" ? cur - 1 : e.key === "ArrowLeft" ? cur + 1 : e.key === "Home" ? 0 : e.key === "End" ? n - 1 : null;
     if (next == null) return;
     e.preventDefault();
+    setByKeys(true);
     setHover(Math.min(n - 1, Math.max(0, next)));
   }
 
@@ -254,7 +223,6 @@ export function ColumnChart({
       tabIndex={0}
       role="group"
       aria-label={`${label}: رسم بياني يومي، استخدم الأسهم للتنقل بين الأيام`}
-      aria-describedby={tableId}
       onKeyDown={onKey}
       onBlur={() => setHover(null)}
     >
@@ -267,7 +235,9 @@ export function ColumnChart({
           style={{ direction: "ltr" }}
           onPointerMove={pick}
           onPointerDown={pick}
-          onPointerLeave={() => setHover(null)}
+          // Lifting the finger "leaves" too: a tapped day stays until the next tap.
+          onPointerLeave={(e) => e.pointerType !== "touch" && setHover(null)}
+          onPointerCancel={() => setHover(null)}
           aria-hidden
         >
           {[0, step, max].map((t) => (
@@ -327,17 +297,23 @@ export function ColumnChart({
           <span className="text-caption text-mid-gray">{longDay(dates[hover])}</span>
         </div>
       )}
-      <table id={tableId} className="sr-only">
-        <caption>{label}</caption>
-        <tbody>
-          {dates.map((d, i) => (
-            <tr key={d}>
-              <th scope="row">{longDay(d)}</th>
-              <td>{format(values[i])}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      <p className="sr-only" aria-live="polite">
+        {byKeys && hover != null ? `${longDay(dates[hover])}: ${format(values[hover])}` : ""}
+      </p>
+      {/* The wrapper is what hides it: a table ignores a height of one pixel. */}
+      <div className="sr-only">
+        <table>
+          <caption>{label}</caption>
+          <tbody>
+            {dates.map((d, i) => (
+              <tr key={d}>
+                <th scope="row">{longDay(d)}</th>
+                <td>{format(values[i] ?? 0)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </div>
   );
 }

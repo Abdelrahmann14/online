@@ -12,6 +12,14 @@ const IN_APP = /^\/(?![/\\])/;
 /** The folder the site is served from: "" at the root of a domain. */
 const BASE = new URL(self.registration.scope).pathname.replace(/\/$/, "");
 
+/** The platform's open windows, the one in front first. Another site may live on
+ *  the same domain (GitHub Pages gives each project a folder): not its windows. */
+async function appWindows() {
+  const all = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  const front = (c) => (c.focused ? 2 : c.visibilityState === "visible" ? 1 : 0);
+  return all.filter((c) => c.url.startsWith(self.registration.scope)).sort((a, b) => front(b) - front(a));
+}
+
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
 
@@ -36,7 +44,7 @@ async function notify(data) {
     }
   }
   // An open window refreshes its bell now instead of on its next poll.
-  for (const c of await self.clients.matchAll({ type: "window", includeUncontrolled: true })) {
+  for (const c of await appWindows()) {
     c.postMessage({ type: "online:notification" });
   }
   // Always shown, even with the app in front: Safari withdraws the permission
@@ -62,11 +70,10 @@ self.addEventListener("notificationclick", (event) => {
   const url = typeof link === "string" && IN_APP.test(link) ? link : "/user";
   event.waitUntil(
     (async () => {
-      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      const win = windows.find((c) => new URL(c.url).origin === self.location.origin);
-      if (win) {
-        // Focus first: the click's permission to raise a window is short-lived.
-        await win.focus();
+      const [win] = await appWindows();
+      // Focus first: the click's permission to raise a window is short-lived.
+      // A window that can't be raised (closing, asleep) leaves the tap to a new one.
+      if (win && (await win.focus().then(() => true, () => false))) {
         // The app moves itself there (no reload, nothing typed is lost).
         win.postMessage({ type: "online:open", url, state });
         return;

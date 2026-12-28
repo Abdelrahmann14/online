@@ -35,6 +35,7 @@ export type Ref = { id: string | null; course_id: string | null; lecture_id: str
 export type AttentionKey = "unanswered" | "empty_lectures" | "exams_no_questions" | "empty_courses" | "low_codes";
 export type Attention = { key: AttentionKey; count: number; items: Ref[] };
 
+/** `opened`: students it was opened for in the range; `value`: its own codes at its price (not what offers opened). */
 export type LectureStat = { id: string; course_id: string; name: string; course_name: string; opened: number; value: number };
 export type VideoStat = {
   id: string;
@@ -82,6 +83,7 @@ export type DashboardData = {
   codes_by_grade: { grade: string; unused: number; used: number }[];
   vouchers_by_status: NamedCount[];
   enrollments_by_source: NamedCount[];
+  /** Empty, like `birthdays`, for staff who may not see the students (read:users); `recent` then has no names. */
   top_students: StudentStat[];
   recent: DashboardEvent[];
   birthdays: { name: string; grade: string | null; age: number | null }[];

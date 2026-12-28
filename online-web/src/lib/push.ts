@@ -4,6 +4,7 @@
 import { useSyncExternalStore } from "react";
 import { API_BASE_URL, api } from "@/lib/api";
 import { activeServiceWorker, isInstalled, isIos, serviceWorkerRegistration } from "@/lib/pwa";
+import { getToken } from "@/lib/session";
 
 /**
  * Where this device stands:
@@ -96,25 +97,33 @@ function sameKey(a: ArrayBuffer | null | undefined, b: Uint8Array): boolean {
   return x.every((v, i) => v === b[i]);
 }
 
-/** The endpoint already reported for this account, so a re-render does not re-post it. */
-let reported: string | null = null;
+/**
+ * What was already reported, so a re-render does not re-post it: the endpoint,
+ * and the session it was reported in. A new password starts a new session, and
+ * until it reports the address the server counts this device as signed out.
+ */
+let reported: { endpoint: string; token: string | null } | null = null;
 /** The sign-out still unsubscribing this device, if any (dropPush). */
 let dropping: Promise<void> | null = null;
+/** Sign-outs so far: a syncPush that began before one must not undo it. */
+let signOuts = 0;
 
 /**
  * Makes sure this device is subscribed and the server knows it, when the
  * permission is already there. Runs on every sign-in and app start: a device
  * whose push address changed, or that signed in as somebody else, is put right
  * without anyone pressing anything. Never asks for the permission itself.
+ * Resolves to whether the server has this device now.
  */
-export async function syncPush(): Promise<void> {
+export async function syncPush(): Promise<boolean> {
+  const at = signOuts;
   // A sign-out still unsubscribing would otherwise drop the address made here.
   if (dropping) await dropping;
-  if (current() !== "on" || !navigator.onLine) return;
+  if (current() !== "on" || !navigator.onLine) return false;
   const reg = await activeServiceWorker();
-  if (!reg) return;
+  if (!reg || at !== signOuts) return false;
   const cfg = await pushConfig();
-  if (!cfg.enabled || !cfg.public_key) return;
+  if (!cfg.enabled || !cfg.public_key || at !== signOuts) return false;
 
   const key = keyBytes(cfg.public_key);
   let sub = await reg.pushManager.getSubscription();
@@ -123,21 +132,33 @@ export async function syncPush(): Promise<void> {
     await sub.unsubscribe().catch(() => {});
     sub = null;
   }
+  if (at !== signOuts) return false;
   sub ??= await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
-  if (reported === sub.endpoint) return;
-  await api.post("/push/subscriptions", sub.toJSON());
-  reported = sub.endpoint;
+  const token = getToken();
+  if (at === signOuts) {
+    if (reported?.endpoint === sub.endpoint && reported.token === token) return true;
+    await api.post("/push/subscriptions", sub.toJSON());
+  }
+  if (at !== signOuts) {
+    // Signed out while the address was being made or on its way: the sign-out
+    // did not see it. A later sign-in makes its own.
+    if (getToken() === null || getToken() === token) await sub.unsubscribe().catch(() => {});
+    return false;
+  }
+  reported = { endpoint: sub.endpoint, token };
+  return true;
 }
 
 /**
  * The user pressed «تفعيل الإشعارات»: asks the browser (only allowed from a
- * click), then subscribes. Resolves to the state the device ends up in.
+ * click), then subscribes. Resolves to the state the device ends up in; fails
+ * when it is allowed but could not be registered.
  */
 export async function enablePush(): Promise<PushState> {
   if (!supported()) return current();
   await Notification.requestPermission();
   refresh();
-  if (current() === "on") await syncPush();
+  if (current() === "on" && !(await syncPush())) throw new Error("not registered");
   return current();
 }
 
@@ -149,6 +170,7 @@ export async function enablePush(): Promise<PushState> {
  * reached is answered "gone" on its next push. Its banners in the tray go too.
  */
 export function dropPush(token: string | null): Promise<void> {
+  signOuts++;
   reported = null;
   setDeviceBadge(0);
   // One after the other, and kept so the next sign-in's syncPush waits for it.
