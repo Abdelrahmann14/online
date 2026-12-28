@@ -3,9 +3,11 @@ package com.online.auth.security;
 import com.online.auth.AuthService;
 import com.online.auth.signup.SignupRequestService;
 import com.online.common.config.JwtProperties;
+import com.online.common.exception.BusinessRuleException;
 import com.online.user.entity.AppUser;
 import com.online.user.repository.UserRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.lang.reflect.Proxy;
@@ -17,6 +19,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -95,6 +98,24 @@ class SessionRevocationTest {
         user.setSessionsValidAfter(bump.get());
         Instant owner = jwt.parse(auth.issueSession(user).token()).issuedAt();
         assertThat(PermissionService.sessionValid(owner, bump.get())).isTrue();
+    }
+
+    /** Only whoever knows the password hears that the account is suspended; to anyone else it is a wrong password. */
+    @Test
+    void aSuspendedAccountIsToldSoOnlyWithTheRightPassword() {
+        PasswordEncoder encoder = mock(PasswordEncoder.class);
+        UserRepository users = mock(UserRepository.class);
+        AuthService auth = new AuthService(users, encoder, new JwtService(new JwtProperties("s".repeat(48), 720)),
+                mock(SignupRequestService.class));
+        AppUser user = new AppUser();
+        user.setStatus("inactive");
+        user.setPasswordHash("hash");
+        when(users.findByEmailIgnoreCase("a@x.com")).thenReturn(Optional.of(user));
+        when(encoder.matches("right", "hash")).thenReturn(true);
+
+        assertThatThrownBy(() -> auth.login("a@x.com", "right"))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("تم إيقاف حسابك");
+        assertThatThrownBy(() -> auth.login("a@x.com", "wrong")).isInstanceOf(BadCredentialsException.class);
     }
 
     /** A UserRepository whose only working call is findWithAuthoritiesById. */

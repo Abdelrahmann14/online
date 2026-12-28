@@ -57,12 +57,13 @@ public class AuthService {
             throw new BadCredentialsException("invalid");
         }
         if ("pending".equals(user.getStatus()) || "rejected".equals(user.getStatus())) {
-            // The password was right, so this is the owner: say where the request stands.
+            // The password was right, so this is the owner: say where the request
+            // stands, or below that the account is suspended (owner, 2026-12-28).
             throw new BusinessRuleException(HttpStatus.FORBIDDEN,
                     signupRequests.whyClosed(user.getId(), user.getStatus()));
         }
         if (!"active".equals(user.getStatus())) {
-            throw new BadCredentialsException("inactive");
+            throw new BusinessRuleException(HttpStatus.FORBIDDEN, "تم إيقاف حسابك. تواصل مع فريق المنصة لمعرفة السبب");
         }
         return issueSession(user, asked);
     }
