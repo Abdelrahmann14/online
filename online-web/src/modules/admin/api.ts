@@ -245,8 +245,9 @@ export const createQuestion = (examItemId: string, body: QuestionBody) =>
   api.post<AdminQuestion>(`/exams/${examItemId}/questions`, body);
 export const updateQuestion = (id: string, body: QuestionBody) => api.put<AdminQuestion>(`/questions/${id}`, body);
 export const deleteQuestion = (id: string) => api.del<void>(`/questions/${id}`);
-/** Multipart field "file"; the server re-encodes it. */
-export const uploadQuestionImage = (id: string, file: Blob) => api.upload<AdminQuestion>(`/questions/${id}/image`, file);
+/** Multipart field "file"; the server re-encodes it. `version`: as in QuestionBody. */
+export const uploadQuestionImage = (id: string, file: Blob, version?: number) =>
+  api.upload<AdminQuestion>(`/questions/${id}/image${version != null ? `?version=${version}` : ""}`, file);
 export const deleteQuestionImage = (id: string) => api.del<AdminQuestion>(`/questions/${id}/image`);
 
 /** Multipart through the shared client: base URL, 401 handling and Arabic errors. */

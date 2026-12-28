@@ -23,6 +23,9 @@ import java.util.UUID;
 @Table(name = "enrollment")
 public class Enrollment implements Persistable<UUID> {
 
+    /** revoked_by of a lecture that left an offer its buyers had it from (see OfferAccess): no one took it from this student. */
+    public static final String OFFER_ACTOR = "system:offer";
+
     @Id
     private UUID id = UUID.randomUUID();
 
@@ -57,6 +60,11 @@ public class Enrollment implements Persistable<UUID> {
 
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt = Instant.now();
+
+    /** Closed because it left the offer, not by staff: the student may open it again on their own (free, or with a code). */
+    public boolean closedByOffer() {
+        return "revoked".equals(status) && OFFER_ACTOR.equals(revokedBy);
+    }
 
     /**
      * The id is assigned in-process (as in BaseEntity), so without this every

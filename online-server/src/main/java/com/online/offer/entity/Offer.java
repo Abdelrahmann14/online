@@ -10,8 +10,8 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-/** A bundle sold as one purchasable unit; redeeming its voucher enrolls the
- *  buyer in every bundled lecture. */
+/** A bundle sold as one purchasable unit. A buyer owns the offer itself: they
+ *  see whatever lectures are in it at the time (see OfferAccess). */
 @Getter
 @Setter
 @Entity

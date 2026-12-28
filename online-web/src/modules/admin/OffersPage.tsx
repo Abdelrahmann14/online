@@ -225,7 +225,7 @@ export function OffersPage() {
         </div>
       )}
 
-      {modalOpen && <OfferModal offerId={editing?.id ?? null} codesLeft={editing?.codes_unused ?? 0} onClose={() => setModalOpen(false)} />}
+      {modalOpen && <OfferModal offerId={editing?.id ?? null} codesLeft={editing?.codes_unused ?? 0} buyers={editing?.buyers ?? 0} onClose={() => setModalOpen(false)} />}
       {codesFor && <OfferCodesModal offer={codesFor} onClose={() => setCodesFor(null)} />}
       <ConfirmDialog
         open={confirmDel != null}
@@ -242,7 +242,18 @@ export function OffersPage() {
 
 const EMPTY: OfferBody = { name: "", brief: "", grade_id: "", price: 0, discount: null, slug: "", status: "active", lecture_ids: [] };
 
-function OfferModal({ offerId, codesLeft, onClose }: { offerId: string | null; codesLeft: number; onClose: () => void }) {
+function OfferModal({
+  offerId,
+  codesLeft,
+  buyers,
+  onClose,
+}: {
+  offerId: string | null;
+  codesLeft: number;
+  /** Students who used one of its codes: they see whatever is in it. */
+  buyers: number;
+  onClose: () => void;
+}) {
   const qc = useQueryClient();
   const isEdit = offerId != null;
   const [form, setForm] = useState<OfferBody>(EMPTY);
@@ -292,6 +303,7 @@ function OfferModal({ offerId, codesLeft, onClose }: { offerId: string | null; c
     onSuccess: ({ id, imageError }) => {
       qc.invalidateQueries({ queryKey: ["offers"] });
       qc.invalidateQueries({ queryKey: ["offer", id] });
+      qc.invalidateQueries({ queryKey: ["member-lectures"] }); // its buyers' lectures changed with it
       if (imageError) {
         const why = errorMessage(imageError, "حدث خطأ أثناء الرفع");
         toast.error(`${isEdit ? "تم حفظ العرض" : "تم إنشاء العرض"}، لكن تعذّر حفظ الصورة: ${why}. حاول مرة أخرى من تعديل العرض`);
@@ -410,12 +422,13 @@ function OfferModal({ offerId, codesLeft, onClose }: { offerId: string | null; c
 
           <div className="flex flex-col gap-8">
             <span className="text-caption font-semibold text-charcoal">المحاضرات المضمّنة في الباقة</span>
-            {codesLeft > 0 && (
+            {buyers + codesLeft > 0 && (
               <p className="flex items-start gap-8 rounded-buttons bg-gold-soft px-12 py-10 text-body-sm text-gold-fg">
                 <AlertCircle className="mt-[2px] size-[16px] shrink-0" aria-hidden />
                 <span>
-                  لهذا العرض <bdi className="font-numeric font-bold">{formatNumber(codesLeft)}</bdi> كود لم يُستخدم بعد. يفتح الكود محاضرات العرض
-                  كما هي وقت استخدامه، فأي محاضرة تزيلها هنا لن تفتحها هذه الأكواد.
+                  يسري التعديل فور الحفظ على كل من لديه العرض: المحاضرة التي تضيفها تُفتح له، والتي تزيلها تُغلق عنده، إلا إذا حصل عليها بطريقة
+                  أخرى. عدد المشترين: <bdi className="font-numeric font-bold">{formatNumber(buyers)}</bdi>، والأكواد التي لم تُستخدم بعد:{" "}
+                  <bdi className="font-numeric font-bold">{formatNumber(codesLeft)}</bdi>.
                 </span>
               </p>
             )}

@@ -90,6 +90,43 @@ class EnrollmentServiceTest {
     }
 
     @Test
+    void aLectureThatLeftTheirOfferGivenByHandNoLongerDependsOnTheOffer() {
+        Enrollment e = row("offer", UUID.randomUUID(), "revoked");
+        e.setRevokedBy(Enrollment.OFFER_ACTOR);
+
+        service.enrollManual(student, lecture, "staff-1");
+
+        assertThat(e.getStatus()).isEqualTo("active");
+        assertThat(e.getSource()).isEqualTo("manual");
+        assertThat(e.getVoucherId()).isNull();
+    }
+
+    @Test
+    void aLectureStillInTheirOfferGivenBackStaysPartOfTheOffer() {
+        UUID code = UUID.randomUUID();
+        Enrollment e = row("offer", code, "revoked");
+        when(enrollments.offerHolds(code, lecture)).thenReturn(true);
+
+        service.enrollManual(student, lecture, "staff-1");
+
+        assertThat(e.getSource()).isEqualTo("offer");
+        assertThat(e.getVoucherId()).isEqualTo(code);
+    }
+
+    @Test
+    void theStudentsListNamesWhoClosedEachLectureTheOfferIncluded() {
+        UUID staff = UUID.randomUUID();
+        Enrollment byOffer = row("offer", UUID.randomUUID(), "revoked");
+        byOffer.setRevokedBy(Enrollment.OFFER_ACTOR);
+        Enrollment byStaff = row("manual", null, "revoked");
+        byStaff.setRevokedBy(staff.toString()); // an account deleted since
+        when(enrollments.findByUserIdOrderByCreatedAtDesc(student)).thenReturn(java.util.List.of(byOffer, byStaff));
+
+        assertThat(service.memberLectures(student)).extracting(EnrollmentDtos.MemberLecture::revoked_by_name)
+                .containsExactly("تعديل محتوى العرض", "حساب محذوف");
+    }
+
+    @Test
     void anActiveLectureIsLeftAsItIs() {
         Enrollment e = row("voucher", UUID.randomUUID(), "active");
 

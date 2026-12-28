@@ -16,7 +16,7 @@ public final class OfferDtos {
     public record OfferSummary(
             UUID id, String name, UUID grade_id, String grade_label, BigDecimal price,
             BigDecimal discount, String slug, String status, long lecture_count,
-            long codes_total, long codes_unused, Long image_version) {}
+            long codes_total, long codes_unused, long buyers, Long image_version) {}
 
     public record OfferDetail(
             UUID id, String name, String brief, UUID grade_id, String grade_label, BigDecimal price,

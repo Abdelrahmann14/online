@@ -11,6 +11,7 @@ import com.online.common.exception.ResourceNotFoundException;
 import com.online.common.exception.TooManyAttemptsException;
 import com.online.enrollment.Enrollment;
 import com.online.enrollment.EnrollmentRepository;
+import com.online.offer.OfferAccess;
 import com.online.offer.repository.OfferLectureRepository;
 import com.online.offer.repository.OfferRepository;
 import com.online.voucher.VoucherDtos.CheckResult;
@@ -47,9 +48,11 @@ class RedeemServiceTest {
     private final CourseRepository courses = mock(CourseRepository.class);
     private final NamedParameterJdbcTemplate jdbc = mock(NamedParameterJdbcTemplate.class);
     private final RedeemRateLimiter limiter = mock(RedeemRateLimiter.class);
+    private final OfferAccess offerAccess = mock(OfferAccess.class);
+    private final OfferLectureRepository offerLectures = mock(OfferLectureRepository.class);
     private final RedeemService service = new RedeemService(vouchers, enrollments,
-            mock(OfferLectureRepository.class), mock(OfferRepository.class), lectures, courses,
-            mock(CatalogService.class), mock(GradeRepository.class), jdbc, limiter);
+            offerLectures, mock(OfferRepository.class), lectures, courses,
+            mock(CatalogService.class), mock(GradeRepository.class), jdbc, limiter, offerAccess);
 
     private final UUID student = UUID.randomUUID();
 
@@ -261,6 +264,40 @@ class RedeemServiceTest {
         assertThat(old.getGrantedBy()).isNull();
         assertThat(old.getRevokedBy()).isEqualTo("staff-2"); // that it was taken back once stays known
         assertThat(old.getCreatedAt()).isAfter(Instant.now().minusSeconds(60));
+    }
+
+    @Test
+    void aFreeLectureThatLeftTheirOfferCanBeOpenedAgainButNotOneStaffTookBack() {
+        Lecture l = lecture("online", "0");
+        Enrollment old = new Enrollment();
+        old.setStatus("revoked");
+        old.setSource("offer");
+        old.setVoucherId(UUID.randomUUID());
+        old.setRevokedBy(Enrollment.OFFER_ACTOR);
+        when(enrollments.findByUserIdAndLectureId(student, l.getId())).thenReturn(Optional.of(old));
+
+        assertThat(service.buyLecture(student, l.getId(), null).target_type()).isEqualTo("free");
+        assertThat(old.getStatus()).isEqualTo("active");
+        assertThat(old.getSource()).isEqualTo("manual"); // theirs now, whatever the offer holds later
+        assertThat(old.getVoucherId()).isNull();
+
+        old.setStatus("revoked");
+        old.setRevokedBy(UUID.randomUUID().toString());
+        assertThatThrownBy(() -> service.buyLecture(student, l.getId(), null)).isInstanceOf(BusinessRuleException.class);
+    }
+
+    @Test
+    void anOffersContentsAreHeldBeforeTheyAreRead() {
+        Lecture l = lecture("online", "50");
+        staffCode("offer", "OFFERCODE2").setOfferId(UUID.randomUUID());
+
+        // The offer does not hold this lecture: refused, unspent.
+        assertThatThrownBy(() -> service.buyLecture(student, l.getId(), "OFFERCODE2"))
+                .isInstanceOf(BusinessRuleException.class);
+
+        InOrder order = inOrder(offerAccess, offerLectures);
+        order.verify(offerAccess).holdContents();
+        order.verify(offerLectures).findByOfferId(any());
     }
 
     @Test

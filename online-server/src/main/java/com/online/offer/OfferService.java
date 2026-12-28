@@ -40,17 +40,19 @@ public class OfferService {
     private final GradeRepository grades;
     private final OfferImageRepository images;
     private final ImageSanitizer sanitizer;
+    private final OfferAccess access;
 
     @PersistenceContext
     private EntityManager em;
 
     public OfferService(OfferRepository offers, OfferLectureRepository offerLectures, GradeRepository grades,
-                        OfferImageRepository images, ImageSanitizer sanitizer) {
+                        OfferImageRepository images, ImageSanitizer sanitizer, OfferAccess access) {
         this.offers = offers;
         this.offerLectures = offerLectures;
         this.grades = grades;
         this.images = images;
         this.sanitizer = sanitizer;
+        this.access = access;
     }
 
     /** Cover picture: stored as a sanitized 1200x900 JPEG. Returns the new version. */
@@ -98,24 +100,25 @@ public class OfferService {
         Map<UUID, Long> counts = lectureCounts(ids);
         Map<UUID, long[]> codes = codeCounts(ids);
         return page.map(o -> {
-            long[] c = codes.getOrDefault(o.getId(), new long[2]);
+            long[] c = codes.getOrDefault(o.getId(), new long[3]);
             return new OfferSummary(o.getId(), o.getName(), o.getGradeId(),
                     gradeLabels.get(o.getGradeId()), o.getPrice(), o.getDiscount(), o.getSlug(), o.getStatus(),
-                    counts.getOrDefault(o.getId(), 0L), c[0], c[1], version(o));
+                    counts.getOrDefault(o.getId(), 0L), c[0], c[1], c[2], version(o));
         });
     }
 
-    /** offer id -> [all codes, unused codes]. */
+    /** offer id -> [all codes, unused codes, students who used one]. */
     @SuppressWarnings("unchecked")
     private Map<UUID, long[]> codeCounts(List<UUID> ids) {
         Map<UUID, long[]> out = new HashMap<>();
         if (ids.isEmpty()) return out;
         List<Object[]> rows = em.createNativeQuery("""
-                select offer_id, count(*), count(*) filter (where status = 'unused')
+                select offer_id, count(*), count(*) filter (where status = 'unused'),
+                       count(distinct redeemed_by) filter (where status = 'used')
                 from voucher where offer_id in (:ids) group by offer_id""")
                 .setParameter("ids", ids).getResultList();
         for (Object[] r : rows) {
-            out.put((UUID) r[0], new long[]{((Number) r[1]).longValue(), ((Number) r[2]).longValue()});
+            out.put((UUID) r[0], new long[]{((Number) r[1]).longValue(), ((Number) r[2]).longValue(), ((Number) r[3]).longValue()});
         }
         return out;
     }
@@ -138,19 +141,29 @@ public class OfferService {
         return get(o.getId());
     }
 
+    /**
+     * Saves the offer; its buyers' access follows its lectures at once: added
+     * ones open for them, removed ones close (see OfferAccess).
+     */
     @Transactional
     public OfferDetail update(UUID id, OfferRequest req) {
+        access.changeContents();
         // Locked, so two staff saving the same offer at once go one after the
         // other: the lectures end up as the last of them chose, never a mix of both.
         Offer o = em.find(Offer.class, id, LockModeType.PESSIMISTIC_WRITE);
         if (o == null) throw notFound();
         String slug = resolveSlug(req.slug(), o);
         if (!o.getGradeId().equals(req.grade_id())) requireNoCodesLeft(id);
-        requireBundle(req.grade_id(), req.lecture_ids(), currentLectures(id));
+        List<UUID> current = currentLectures(id);
+        // No list sent = the lectures stay: an omission must not close the offer for all its buyers.
+        List<UUID> wanted = req.lecture_ids() == null ? current : req.lecture_ids();
+        requireBundle(req.grade_id(), wanted, current);
         apply(o, req, slug);
         offers.save(o);
         offerLectures.deleteByOfferId(id);
-        setBundle(id, req.lecture_ids());
+        setBundle(id, wanted);
+        em.flush(); // the sync below reads the new list with plain SQL
+        access.sync(id);
         return get(id);
     }
 

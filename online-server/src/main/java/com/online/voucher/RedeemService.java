@@ -6,6 +6,7 @@ import com.online.catalog.course.CourseRepository;
 import com.online.catalog.lecture.Lecture;
 import com.online.catalog.lecture.LectureRepository;
 import com.online.common.exception.BusinessRuleException;
+import com.online.offer.OfferAccess;
 import com.online.offer.entity.Offer;
 import com.online.offer.repository.OfferRepository;
 import com.online.common.exception.ResourceNotFoundException;
@@ -48,12 +49,15 @@ public class RedeemService {
     private final GradeRepository grades;
     private final NamedParameterJdbcTemplate jdbc;
     private final RedeemRateLimiter limiter;
+    private final OfferAccess offerAccess;
 
     public RedeemService(VoucherRepository vouchers, EnrollmentRepository enrollments,
                          OfferLectureRepository offerLectures, OfferRepository offers,
                          LectureRepository lectures, CourseRepository courses, CatalogService catalog,
-                         GradeRepository grades, NamedParameterJdbcTemplate jdbc, RedeemRateLimiter limiter) {
+                         GradeRepository grades, NamedParameterJdbcTemplate jdbc, RedeemRateLimiter limiter,
+                         OfferAccess offerAccess) {
         this.limiter = limiter;
+        this.offerAccess = offerAccess;
         this.grades = grades;
         this.jdbc = jdbc;
         this.vouchers = vouchers;
@@ -68,7 +72,8 @@ public class RedeemService {
     /**
      * Double-spend-safe: the voucher is row-locked and its unused->used transition
      * happens inside this transaction. Enrollment's UNIQUE(user,lecture) makes a
-     * re-enroll a no-op. Offer vouchers fan out to one enrollment per bundled lecture.
+     * re-enroll a no-op. An offer code makes the student a buyer of the offer: every
+     * lecture in it opens now, and its later changes reach them too (OfferAccess).
      */
     @Transactional
     public RedeemResult redeem(UUID userId, String rawCode) {
@@ -245,6 +250,7 @@ public class RedeemService {
                 wrong = true;
                 throw new BusinessRuleException(HttpStatus.CONFLICT, "الكود غير صالح أو مستخدم من قبل");
             }
+            if (forUpdate && "offer".equals(v.getTargetType())) offerAccess.holdContents();
             return v;
         } finally {
             if (!wrong) limiter.release(userId);
@@ -356,13 +362,14 @@ public class RedeemService {
     /**
      * Grant access to a lecture. Returns true if it created or reactivated access.
      * A revoked access comes back only with a paid code (voucherId set), which
-     * then becomes its source; a free lecture never undoes the admin's revoke.
+     * then becomes its source; a free lecture never undoes the admin's revoke
+     * (one that merely left the student's offer is not such a revoke).
      */
     private boolean enroll(UUID userId, UUID lectureId, String source, UUID voucherId) {
         Enrollment existing = enrollments.findByUserIdAndLectureId(userId, lectureId).orElse(null);
         if (existing != null) {
             if ("active".equals(existing.getStatus())) return false; // already has it
-            if (voucherId == null) {
+            if (voucherId == null && !existing.closedByOffer()) {
                 throw new BusinessRuleException(HttpStatus.FORBIDDEN,
                         "أوقفت الإدارة وصولك إلى هذه المحاضرة. تواصل مع المسؤول لاستعادته");
             }
@@ -370,7 +377,7 @@ public class RedeemService {
             existing.setSource(source);
             existing.setVoucherId(voucherId);
             existing.setGrantedBy(null);
-            // Opened again today with a new code: that is its date in «محاضراتي» and in the statistics.
+            // Opened again today: that is its date in «محاضراتي» and in the statistics.
             existing.setCreatedAt(Instant.now());
             existing.setUpdatedAt(Instant.now());
             enrollments.save(existing);

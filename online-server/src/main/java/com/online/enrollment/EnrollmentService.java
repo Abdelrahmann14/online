@@ -77,8 +77,9 @@ public class EnrollmentService {
     /** Account id -> name of everyone who gave or took back one of these by hand. */
     private Map<String, String> staffNames(List<Enrollment> rows) {
         List<UUID> ids = rows.stream().flatMap(e -> Stream.of(e.getGrantedBy(), e.getRevokedBy()).filter(Objects::nonNull))
-                .distinct().map(UUID::fromString).toList();
+                .filter(id -> !Enrollment.OFFER_ACTOR.equals(id)).distinct().map(UUID::fromString).toList();
         Map<String, String> names = new HashMap<>();
+        names.put(Enrollment.OFFER_ACTOR, "تعديل محتوى العرض");
         ids.forEach(id -> names.put(id.toString(), "حساب محذوف"));
         if (!ids.isEmpty()) {
             users.findAllById(ids).forEach(u -> names.put(u.getId().toString(),
@@ -97,12 +98,16 @@ public class EnrollmentService {
             if ("active".equals(existing.getStatus())) return; // already has it; keep its source
             // Taken back earlier, given again now. What the student paid for with a
             // code stays that purchase (its code, date and place in the statistics);
-            // anything else is a new grant from today.
+            // anything else is a new grant from today. So is a lecture that has left
+            // the offer it came from: tied to the offer, its next change would close it again.
+            boolean purchase = existing.getVoucherId() != null
+                    && (!"offer".equals(existing.getSource()) || enrollments.offerHolds(existing.getVoucherId(), lectureId));
             existing.setStatus("active");
             existing.setGrantedBy(actor);
             existing.setUpdatedAt(Instant.now());
-            if (existing.getVoucherId() == null) {
+            if (!purchase) {
                 existing.setSource("manual");
+                existing.setVoucherId(null);
                 existing.setCreatedAt(Instant.now());
             }
             enrollments.save(existing);

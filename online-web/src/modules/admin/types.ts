@@ -76,9 +76,12 @@ export type ExamDetail = {
   result_mode?: ResultMode;
   /** ISO instant; set only with result_mode "at_time". */
   result_at?: string | null;
+  answers_mode?: AnswersMode;
 };
 
 export type ResultMode = "on_submit" | "at_time" | "hidden";
+/** Right answers show after every attempt, or (with a limit) once all of them were used. */
+export type AnswersMode = "each_attempt" | "last_attempt";
 
 export type Item = {
   id: string;
@@ -89,7 +92,7 @@ export type Item = {
   /** Visible to students. Drafts are hidden, never block the sequence and are never announced. */
   published: boolean;
   published_at: string | null;
-  /** Exams only (0 for videos): an exam can be published only with at least one. */
+  /** Exams only (0 for videos): questions with a text or a picture. An exam is published only with at least one. */
   question_count: number;
 };
 
