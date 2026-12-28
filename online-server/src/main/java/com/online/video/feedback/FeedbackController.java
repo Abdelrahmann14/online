@@ -29,6 +29,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -91,10 +92,11 @@ public class FeedbackController {
         return service.myReplies(UUID.fromString(userId));
     }
 
+    /** {@code until}: the newest reply the student was shown; one that came after it stays unread. */
     @PostMapping("/comments/my-replies/read")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void readAll(@AuthenticationPrincipal String userId) {
-        service.markAllRepliesRead(UUID.fromString(userId));
+    public void readAll(@AuthenticationPrincipal String userId, @RequestParam(required = false) Instant until) {
+        service.markAllRepliesRead(UUID.fromString(userId), until);
     }
 
     /** A chat participant's picture (see FeedbackService.canSeeAvatar for who may see whom). */
@@ -108,6 +110,7 @@ public class FeedbackController {
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(a.getContentType()))
                 .cacheControl(CacheControl.noCache().cachePrivate())
+                .eTag("\"" + a.getUpdatedAt().toEpochMilli() + "\"") // an unchanged picture is not sent again
                 .header("X-Content-Type-Options", "nosniff")
                 .body(a.getImage());
     }
@@ -133,6 +136,13 @@ public class FeedbackController {
     @PreAuthorize("hasAuthority('PERM_read:comments')")
     public List<Comment> thread(@PathVariable UUID studentId, @PathVariable UUID itemId) {
         return service.staffThread(studentId, itemId);
+    }
+
+    /** The thread's line in the inbox, for opening one that is not on the page being shown. */
+    @GetMapping("/comments/threads/{studentId}/{itemId}/summary")
+    @PreAuthorize("hasAuthority('PERM_read:comments')")
+    public Thread threadSummary(@PathVariable UUID studentId, @PathVariable UUID itemId) {
+        return service.threadSummary(studentId, itemId);
     }
 
     @PostMapping("/comments/threads/{studentId}/{itemId}")

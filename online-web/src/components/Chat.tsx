@@ -1,10 +1,12 @@
 // Shared chat pieces for the private student ↔ teacher threads on videos.
 // Used on both ends (student under the video, staff in the inbox) so the two
 // sides of one conversation look the same, just mirrored.
-import { useEffect, useRef, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type KeyboardEvent, type ReactNode } from "react";
+import type { QueryClient, QueryKey } from "@tanstack/react-query";
 import { Loader2, MessageCircle, Play, Send } from "@/components/icons";
 import { Loader } from "@/components/ui";
 import { useAvatarUrl } from "@/components/Avatar";
+import { TIME_ZONE } from "@/lib/format";
 
 export type ChatMessage = {
   id: string;
@@ -18,6 +20,36 @@ export type ChatMessage = {
   at_seconds: number | null;
   created_at: string;
 };
+
+/** The longest message or note the server takes. */
+export const MAX_TEXT = 2000;
+
+/** What was typed and not sent yet, kept while the person moves between tabs,
+ *  videos and conversations. Only in memory: a shared phone keeps nothing. */
+const drafts = new Map<string, string>();
+
+/** `key` names the writer too, so the next person to sign in never finds it.
+ *  `sent` empties the box, unless something else was typed meanwhile. */
+export function useDraft(key: string) {
+  const [text, setText] = useState(() => drafts.get(key) ?? "");
+  const write = (v: string) => {
+    if (v) drafts.set(key, v);
+    else drafts.delete(key);
+    setText(v);
+  };
+  const sent = (body: string) => {
+    if ((drafts.get(key) ?? "").trim() === body) write("");
+  };
+  return { text, write, sent };
+}
+
+/** Puts what was just sent into its cached list. A refresh already on its way
+ *  was asked before it and would take it off the screen again. */
+export async function addSent<T extends { id: string }>(qc: QueryClient, key: QueryKey, item: T) {
+  await qc.cancelQueries({ queryKey: key });
+  if (!qc.getQueryData(key)) return qc.invalidateQueries({ queryKey: key });
+  qc.setQueryData<T[]>(key, (old) => (old?.some((x) => x.id === item.id) ? old : [...(old ?? []), item]));
+}
 
 /** Consecutive messages from one side within this window share one name + avatar. */
 const GROUP_MS = 5 * 60_000;
@@ -36,11 +68,16 @@ export function ChatThread({
   onSeek?: (seconds: number) => void;
   className?: string;
 }) {
-  const endRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    // Braces: scrollIntoView returns a Promise in newer browsers (see memory).
-    endRef.current?.scrollIntoView({ block: "nearest" });
-  }, [messages.length]);
+  const box = useRef<HTMLDivElement>(null);
+  /** The reader is at the end of the conversation, not up in its older messages. */
+  const atEnd = useRef(true);
+  const last = messages[messages.length - 1];
+  // Only the conversation scrolls: moving the page would take the student off
+  // the video every time an answer arrives.
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (el && (atEnd.current || last?.mine)) el.scrollTop = el.scrollHeight;
+  }, [last?.id, last?.mine]);
 
   if (loading) return <Loader />;
   if (messages.length === 0) {
@@ -83,9 +120,16 @@ export function ChatThread({
   flush();
 
   return (
-    <div className={`flex flex-col gap-16 overflow-y-auto overscroll-contain ${className}`} aria-live="polite">
+    <div
+      ref={box}
+      onScroll={(e) => {
+        const el = e.currentTarget;
+        atEnd.current = el.scrollHeight - el.scrollTop - el.clientHeight < 60;
+      }}
+      className={`flex flex-col gap-16 overflow-y-auto overscroll-contain ${className}`}
+      aria-live="polite"
+    >
       {blocks}
-      <div ref={endRef} />
     </div>
   );
 }
@@ -134,7 +178,7 @@ function Bubble({ m, tail, onSeek }: { m: ChatMessage; tail: boolean; onSeek?: (
       }`}
     >
       {m.at_seconds != null && <MinuteTag seconds={m.at_seconds} light={mine} onSeek={onSeek} />}
-      <p className="whitespace-pre-wrap break-words text-body leading-relaxed">{m.body}</p>
+      <p dir="auto" className="whitespace-pre-wrap break-words text-body leading-relaxed">{m.body}</p>
       <p className={`mt-4 text-end text-[11px] ${mine ? "text-white/70" : "text-charcoal"}`}>
         <bdi>{time(m.created_at)}</bdi>
       </p>
@@ -169,7 +213,9 @@ function MinuteTag({ seconds, light, onSeek }: { seconds: number; light: boolean
   );
 }
 
-/** Message box: Enter sends, Shift+Enter makes a new line. `options` sit above the field. */
+/** Message box: Enter sends, Shift+Enter makes a new line. On a phone's own
+ *  keyboard, which has no Shift+Enter, Enter is the new line and the button
+ *  sends. `options` sit above the field. */
 export function ChatComposer({
   id,
   value,
@@ -207,7 +253,7 @@ export function ChatComposer({
     if (can) onSend();
   };
   const onKey = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing && !window.matchMedia("(pointer: coarse)").matches) {
       e.preventDefault();
       submit();
     }
@@ -224,7 +270,7 @@ export function ChatComposer({
           id={id}
           rows={1}
           value={value}
-          maxLength={2000}
+          maxLength={MAX_TEXT}
           disabled={disabled}
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
@@ -240,8 +286,14 @@ export function ChatComposer({
           {sendLabel}
         </button>
       </form>
+      {value.length >= MAX_TEXT && <TooLong />}
     </div>
   );
+}
+
+/** The box takes no more: a long text that was pasted has been cut here. */
+export function TooLong() {
+  return <p className="text-caption font-semibold text-danger-fg">وصلت إلى الحد الأقصى، {MAX_TEXT} حرف. ما بعده لم تتم إضافته.</p>;
 }
 
 function clock(total: number): string {
@@ -253,14 +305,17 @@ function clock(total: number): string {
 }
 
 function time(iso: string): string {
-  return new Date(iso).toLocaleTimeString("ar-EG-u-nu-latn", { hour: "numeric", minute: "2-digit" });
+  return new Date(iso).toLocaleTimeString("ar-EG-u-nu-latn", { hour: "numeric", minute: "2-digit", timeZone: TIME_ZONE });
 }
 
+/** Cairo's days, wherever the device is. */
 function dayLabel(iso: string): string {
   const d = new Date(iso);
-  const start = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
-  const diff = Math.round((start(new Date()) - start(d)) / 86_400_000);
+  const day = (x: Date) => Date.parse(x.toLocaleDateString("en-CA", { timeZone: TIME_ZONE })); // yyyy-mm-dd
+  const now = new Date();
+  const diff = Math.round((day(now) - day(d)) / 86_400_000);
   if (diff === 0) return "اليوم";
   if (diff === 1) return "أمس";
-  return d.toLocaleDateString("ar-EG-u-nu-latn", { weekday: "long", day: "numeric", month: "long" });
+  const year = d.getFullYear() === now.getFullYear() ? undefined : "numeric";
+  return d.toLocaleDateString("ar-EG-u-nu-latn", { weekday: "long", day: "numeric", month: "long", year, timeZone: TIME_ZONE });
 }

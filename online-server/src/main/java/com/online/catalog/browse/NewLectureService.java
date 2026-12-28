@@ -7,6 +7,8 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.sql.Timestamp;
+import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
@@ -19,7 +21,8 @@ import java.util.UUID;
  *   <li>offer   - an active offer holding at least one visible lecture;</li>
  *   <li>item    - a video / exam / file added to a visible lecture after it was
  *                 announced (the first batch rides on the lecture's notice), for
- *                 students who can open it (enrolled, or the lecture is free).</li>
+ *                 students who can open it (enrolled, or the lecture is free:
+ *                 price 0, or any lecture of a center course).</li>
  * </ul>
  * Being derived, anything deleted or switched off drops out by itself. Only the
  * last 30 days, nothing from before signup. Unread = after
@@ -57,7 +60,7 @@ public class NewLectureService {
                     from app_user where id = :uid
                 ),
                 lec as (
-                    select l.id, l.name, l.price,
+                    select l.id, l.name, case when c.type = 'center' then 0 else l.price end as price,
                            c.id as course_id, c.name as course_name, c.type as course_type,
                            greatest(l.published_at, coalesce(c.published_at, c.created_at), n.first_at) as at,
                            exists (select 1 from enrollment e
@@ -136,10 +139,18 @@ public class NewLectureService {
         return new NewLectures(unread[0], items);
     }
 
-    /** Clears every «جديد» notice up to now. */
+    /**
+     * Clears the «جديد» notices up to {@code until}, the newest one the student
+     * was shown (null: up to now), so one that arrived meanwhile stays unread.
+     * The mark never moves back or into the future.
+     */
     @Transactional
-    public void markAllSeen(UUID userId) {
-        jdbc.update("update app_user set lectures_seen_at = now() where id = :uid",
-                new MapSqlParameterSource("uid", userId));
+    public void markAllSeen(UUID userId, Instant until) {
+        jdbc.update("""
+                update app_user
+                set lectures_seen_at = greatest(lectures_seen_at, least(:until, now()))
+                where id = :uid""",
+                new MapSqlParameterSource("uid", userId)
+                        .addValue("until", Timestamp.from(until == null ? Instant.now() : until)));
     }
 }

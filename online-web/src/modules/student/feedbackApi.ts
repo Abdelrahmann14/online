@@ -51,4 +51,6 @@ export type MyReply = {
 };
 
 export const myReplies = () => api.get<{ unread: number; items: MyReply[] }>("/comments/my-replies");
-export const markRepliesRead = () => api.post<void>("/comments/my-replies/read", {});
+/** `until`: the newest reply shown, as the server wrote it; later ones stay unread. */
+export const markRepliesRead = (until: string) =>
+  api.post<void>(`/comments/my-replies/read?until=${encodeURIComponent(until)}`, {});

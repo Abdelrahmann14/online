@@ -5,10 +5,12 @@ import toast from "react-hot-toast";
 import { useAuth } from "@/auth/AuthContext";
 import { BackLink, EmptyState, ErrorState, Loader, PageHeader, Pagination, SearchInput, TabPanel, Tabs } from "@/components/ui";
 import { MessagesSquare, Phone } from "@/components/icons";
-import { ChatComposer, ChatThread, type ChatMessage } from "@/components/Chat";
+import { addSent, ChatComposer, ChatThread, useDraft, type ChatMessage } from "@/components/Chat";
 import { errorMessage } from "@/lib/api";
+import { TIME_ZONE } from "@/lib/format";
 import { useDebounced } from "@/lib/hooks";
-import { commentThread, commentThreads, replyComment, type CommentThread, type VideoComment } from "./commentsApi";
+import { refused } from "@/modules/student/catalog";
+import { commentThread, commentThreads, commentThreadSummary, replyComment, type CommentThread, type VideoComment } from "./commentsApi";
 
 type Filter = "waiting" | "all";
 const FILTER_TABS = [
@@ -35,18 +37,33 @@ export function CommentsPage() {
     refetchInterval: 30_000,
   });
   const threads = threadsQ.data?.content ?? [];
+  // Answering empties "waiting": step back from a page that is no longer there.
+  const pages = threadsQ.data?.total_pages;
+  useEffect(() => {
+    if (pages != null && !threadsQ.isPlaceholderData && page > 0 && page >= pages) setPage(Math.max(0, pages - 1));
+  }, [pages, page, threadsQ.isPlaceholderData]);
   // Keep the open thread even when it drops out of "waiting" after a reply.
   const [pinned, setPinned] = useState<CommentThread | null>(null);
-  const open = threads.find((t) => threadKey(t) === openKey) ?? (pinned && threadKey(pinned) === openKey ? pinned : null);
+  const known = threads.find((t) => threadKey(t) === openKey) ?? (pinned && threadKey(pinned) === openKey ? pinned : null);
+  // Opened by its address (a refresh, a link) while it is not on this page of the list.
+  const [studentId, itemId] = openKey?.split(":") ?? [];
+  const summaryQ = useQuery({
+    queryKey: ["comments", "summary", studentId, itemId],
+    queryFn: () => commentThreadSummary(studentId!, itemId!),
+    enabled: !known && !!studentId && !!itemId && !threadsQ.isLoading,
+  });
+  const open = known ?? (openKey ? (summaryQ.data ?? null) : null);
 
-  const set = (next: Record<string, string | null>) => {
+  const set = (next: Record<string, string | null>, replace = true) => {
     const p = new URLSearchParams(params);
     for (const [k, v] of Object.entries(next)) (v == null ? p.delete(k) : p.set(k, v));
-    setParams(p, { replace: true });
+    setParams(p, { replace });
   };
   const pick = (t: CommentThread) => {
     setPinned(t);
-    set({ t: threadKey(t) });
+    // The first one gets its own step in the history: on a phone it covers the
+    // list, and the phone's back button must lead to the list, not off the page.
+    set({ t: threadKey(t) }, openKey != null);
   };
 
   return (
@@ -55,7 +72,7 @@ export function CommentsPage() {
         title="أسئلة الطلاب"
       />
 
-      <div className="grid min-h-[560px] overflow-hidden rounded-cards border border-fog bg-pure-white shadow-card lg:grid-cols-[380px_minmax(0,1fr)]">
+      <div className="grid min-h-[560px] grid-cols-1 overflow-hidden rounded-cards border border-fog bg-pure-white shadow-card lg:grid-cols-[380px_minmax(0,1fr)]">
         {/* Thread list */}
         <div className={`flex min-h-0 flex-col border-fog lg:border-e ${open ? "hidden lg:flex" : "flex"}`}>
           <div className="px-12 pt-8">
@@ -71,7 +88,7 @@ export function CommentsPage() {
           <TabPanel tabs={FILTER_TABS} active={filter} className="flex min-h-0 flex-col">
             {threadsQ.isLoading ? (
               <Loader />
-            ) : threadsQ.isError ? (
+            ) : threadsQ.isError && !threadsQ.data ? (
               <ErrorState message="تعذّر تحميل الأسئلة" error={threadsQ.error} onRetry={() => threadsQ.refetch()} />
             ) : threads.length === 0 ? (
               <EmptyState
@@ -110,7 +127,7 @@ export function CommentsPage() {
                           {t.course_name} · {t.lecture_name} · {t.video_title}
                         </span>
                         <span className="line-clamp-1 text-caption text-charcoal">
-                          {t.last_from_staff && <span className="font-bold text-brand">أنت: </span>}
+                          {t.last_from_staff && <span className="font-bold text-brand">الرد: </span>}
                           {t.last_body}
                         </span>
                       </button>
@@ -131,6 +148,8 @@ export function CommentsPage() {
         <div className={`min-h-0 flex-col ${open ? "flex" : "hidden lg:flex"}`}>
           {open ? (
             <Conversation key={threadKey(open)} thread={open} onBack={() => set({ t: null })} />
+          ) : summaryQ.isError ? (
+            <EmptyState icon={MessagesSquare} title="تعذّر فتح المحادثة" hint={errorMessage(summaryQ.error, "")} />
           ) : (
             <EmptyState icon={MessagesSquare} title="اختر محادثة" />
           )}
@@ -142,7 +161,7 @@ export function CommentsPage() {
 
 function Conversation({ thread, onBack }: { thread: CommentThread; onBack: () => void }) {
   const qc = useQueryClient();
-  const { hasPermission } = useAuth();
+  const { user, hasPermission } = useAuth();
   const canReply = hasPermission("reply:comments");
   const key = ["comments", "thread", thread.student_id, thread.video_item_id];
   const opened = useRef(false);
@@ -166,16 +185,18 @@ function Conversation({ thread, onBack }: { thread: CommentThread; onBack: () =>
     refetchInterval: 30_000,
   });
   const msgs = msgsQ.data ?? [];
-  const [text, setText] = useState("");
+  const draft = useDraft(`${user?.id}:reply:${threadKey(thread)}`);
 
   const reply = useMutation({
-    mutationFn: () => replyComment(thread.student_id, thread.video_item_id, text.trim()),
-    onSuccess: (c) => {
-      qc.setQueryData<typeof msgs>(key, (old) => [...(old ?? []), c]);
-      setText("");
+    mutationFn: (body: string) => replyComment(thread.student_id, thread.video_item_id, body),
+    onSuccess: async (c, body) => {
+      draft.sent(body);
+      toast.success("تم إرسال الرد");
+      await addSent(qc, key, c);
+      // Read again: a colleague may have answered, or the student asked more, meanwhile.
+      qc.invalidateQueries({ queryKey: key });
       qc.invalidateQueries({ queryKey: ["comments", "threads"] });
       qc.invalidateQueries({ queryKey: ["comments", "unread"] });
-      toast.success("تم إرسال الرد");
     },
     onError: (e) => toast.error(errorMessage(e, "تعذّر إرسال الرد")),
   });
@@ -205,7 +226,7 @@ function Conversation({ thread, onBack }: { thread: CommentThread; onBack: () =>
                 </bdi>
               </span>
             )}
-            <span className="truncate">
+            <span className="min-w-0 break-words">
               {thread.course_name} · {thread.lecture_name} · {thread.video_title}
             </span>
           </p>
@@ -213,7 +234,7 @@ function Conversation({ thread, onBack }: { thread: CommentThread; onBack: () =>
       </div>
 
       <div className="flex min-h-[320px] flex-1 flex-col bg-canvas/60">
-        {msgsQ.isError ? (
+        {msgsQ.isError && (!msgsQ.data || refused(msgsQ.error)) ? (
           <ErrorState message="تعذّر تحميل المحادثة" error={msgsQ.error} onRetry={() => msgsQ.refetch()} />
         ) : (
           <ChatThread
@@ -230,9 +251,9 @@ function Conversation({ thread, onBack }: { thread: CommentThread; onBack: () =>
           <ChatComposer
             id="reply"
             label="ردك"
-            value={text}
-            onChange={setText}
-            onSend={() => reply.mutate()}
+            value={draft.text}
+            onChange={draft.write}
+            onSend={() => reply.mutate(draft.text.trim())}
             sending={reply.isPending}
             placeholder={`اكتب ردك على ${thread.student_name}…`}
             sendLabel="رد"
@@ -245,13 +266,11 @@ function Conversation({ thread, onBack }: { thread: CommentThread; onBack: () =>
   );
 }
 
-
-
 function ago(iso: string): string {
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
   if (mins < 1) return "الآن";
   if (mins < 60) return `منذ ${mins} د`;
   const h = Math.round(mins / 60);
   if (h < 24) return `منذ ${h} س`;
-  return new Date(iso).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "short" });
+  return new Date(iso).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "short", timeZone: TIME_ZONE });
 }

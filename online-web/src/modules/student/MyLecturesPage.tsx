@@ -29,11 +29,11 @@ export function MyLecturesPage() {
   }, [all]);
 
   const rows = useMemo(() => {
-    const term = q.trim();
+    const term = q.trim().toLowerCase();
     return all.filter(
       (l) =>
         (!course || l.course_id === course) &&
-        (!term || l.name.includes(term) || l.course_name.includes(term)),
+        (!term || l.name.toLowerCase().includes(term) || l.course_name.toLowerCase().includes(term)),
     );
   }, [all, q, course]);
 
@@ -67,7 +67,7 @@ export function MyLecturesPage() {
 
       {lecturesQ.isLoading ? (
         <Loader />
-      ) : lecturesQ.isError ? (
+      ) : lecturesQ.isError && !lecturesQ.data ? (
         <ErrorState message="تعذّر تحميل محاضراتك" error={lecturesQ.error} onRetry={() => lecturesQ.refetch()} />
       ) : all.length === 0 ? (
         <EmptyState
@@ -114,8 +114,14 @@ export function MyLecturesPage() {
               <EmptyState
                 compact
                 icon={Layers}
-                title={type === "center" ? "لا توجد حصص سنتر مفعّلة" : "لا توجد حصص أونلاين مفعّلة"}
-                hint="اشترِ الحصة من صفحة الكورس، وستظهر هنا."
+                title={
+                  filtering
+                    ? `لا توجد حصص ${type === "center" ? "سنتر" : "أونلاين"} مطابقة`
+                    : type === "center"
+                      ? "لا توجد حصص سنتر مفعّلة"
+                      : "لا توجد حصص أونلاين مفعّلة"
+                }
+                hint={filtering ? "غيّر كلمة البحث أو الكورس." : "افتح الحصة من صفحة الكورس، وستظهر هنا."}
               />
             ) : (
               <ul className="grid gap-16 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

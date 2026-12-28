@@ -32,6 +32,14 @@ public class VideoService {
     /** A reload within this window reuses the last view instead of counting again. */
     private static final Duration IDEMPOTENCY_WINDOW = Duration.ofSeconds(90);
 
+    /**
+     * A video counts as watched only once this part of its length has passed
+     * since the student first opened it. Half is the least a whole viewing takes
+     * (the player's fastest is 2x); half of that again leaves room for skipping
+     * what they know. It stops a jump straight to the end from counting.
+     */
+    private static final double LEAST_WATCHED = 0.25;
+
     private final VideoViewRepository views;
     private final VideoCompletionRepository completions;
     private final VideoRepository videos;
@@ -99,21 +107,23 @@ public class VideoService {
         return new PlayGrant(pb.provider(), pb.embedRef(), count, video.getMaxViews(), watermark(userId));
     }
 
+    /** Finishing twice (two tabs, a request sent again) is the same as once. */
     @Transactional
     public void complete(UUID userId, UUID lectureId, UUID itemId) {
         LectureItem item = requireVideoItem(lectureId, itemId);
         // Same access rule as the play-grant, and the video must actually have been played.
         requireEnrolled(userId, lectureId);
-        if (!views.existsByUserIdAndVideoItemId(userId, itemId)) {
-            throw new BusinessRuleException(HttpStatus.FORBIDDEN, "يجب تشغيل الفيديو قبل تسجيل إكماله");
-        }
+        Instant opened = views.findTopByUserIdAndVideoItemIdOrderByViewedAtAsc(userId, itemId)
+                .map(VideoView::getViewedAt)
+                .orElseThrow(() -> new BusinessRuleException(HttpStatus.FORBIDDEN, "يجب تشغيل الفيديو قبل تسجيل إكماله"));
         sequence.requireOpen(userId, item);
-        if (!completions.existsByUserIdAndVideoItemId(userId, itemId)) {
-            VideoCompletion c = new VideoCompletion();
-            c.setUserId(userId);
-            c.setVideoItemId(itemId);
-            completions.save(c);
+        if (completions.existsByUserIdAndVideoItemId(userId, itemId)) return;
+        Integer length = videos.findById(itemId).map(Video::getDurationSeconds).orElse(null);
+        if (length != null && Duration.between(opened, Instant.now()).toMillis() < length * 1000L * LEAST_WATCHED) {
+            throw new BusinessRuleException("لم يتم تسجيل إكمال الفيديو لأنك تخطيت معظمه");
         }
+        jdbc.update("insert into video_completion (user_id, video_item_id) values (:u, :i) on conflict do nothing",
+                new MapSqlParameterSource("u", userId).addValue("i", itemId));
     }
 
     private void requireEnrolled(UUID userId, UUID lectureId) {

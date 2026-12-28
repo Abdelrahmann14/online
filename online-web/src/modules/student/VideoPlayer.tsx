@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent, type ReactNode, type Ref } from "react";
 import {
+  AlertCircle,
   Gauge,
   Keyboard,
   Loader2,
@@ -49,27 +50,45 @@ type YTPlayerOptions = {
   events?: {
     onStateChange?: (e: { data: number }) => void;
     onReady?: (e: { target: YTPlayer }) => void;
+    onError?: (e: { data: number }) => void;
   };
   width?: number | string;
   height?: number | string;
 };
 
 let apiPromise: Promise<void> | null = null;
+/** YouTube's player script, loaded once. Rejects when it could not be reached; asking again tries again. */
 export function loadYouTubeApi(): Promise<void> {
   if (window.YT?.Player) return Promise.resolve();
   if (apiPromise) return apiPromise;
-  apiPromise = new Promise<void>((resolve) => {
+  apiPromise = new Promise<void>((resolve, reject) => {
     const tag = document.createElement("script");
     tag.src = "https://www.youtube.com/iframe_api";
     window.onYouTubeIframeAPIReady = () => resolve();
+    tag.onerror = () => {
+      tag.remove();
+      forgetYouTubeApi();
+      reject(new Error("The YouTube player script did not load"));
+    };
     document.head.appendChild(tag);
   });
   return apiPromise;
 }
 
+/** The script loads a second one by itself and says nothing when that fails: start over on the next try. */
+function forgetYouTubeApi() {
+  if (window.YT?.Player) return;
+  apiPromise = null;
+  delete window.YT;
+}
+
+/** How long YouTube may take to answer before the student is told and can try again. */
+const LOAD_TIMEOUT_MS = 25_000;
+
 /** What the lecture page can ask of the player (notes pin the current moment). */
 export type PlayerHandle = {
-  currentTime: () => number;
+  /** Null until the video was started: there is no moment to speak of yet. */
+  currentTime: () => number | null;
   seek: (seconds: number) => void;
   pause: () => void;
 };
@@ -84,9 +103,15 @@ const SHORTCUTS: [string, string][] = [
   ["F", "ملء الشاشة"],
   ["T", "وضع المسرح"],
   ["< / >", "السرعة"],
-  ["0 – 9", "الانتقال إلى جزء من الفيديو"],
+  ["0 - 9", "الانتقال إلى جزء من الفيديو"],
 ];
 
+/** The key as on a Latin keyboard: with the Arabic layout on, K types «ن» and the shortcuts would be dead. */
+export function latinKey(e: globalThis.KeyboardEvent): string {
+  if (e.key.length !== 1 || e.key <= "~") return e.key.toLowerCase();
+  const m = /^(?:Key|Digit)(\w)$/.exec(e.code);
+  return m ? m[1].toLowerCase() : e.code === "Comma" ? "," : e.code === "Period" ? "." : e.key;
+}
 
 /**
  * Locked-down YouTube player: YouTube's own controls, keyboard, links and
@@ -132,25 +157,37 @@ export function VideoPlayer({
   const [rate, setRate] = useState(1);
   const [menu, setMenu] = useState<null | "speed" | "keys">(null);
   const [fullscreen, setFullscreen] = useState(false);
+  /** Fills the screen by itself where the browser has no full screen for a page's element (iPhone). */
+  const [filled, setFilled] = useState(false);
+  /** YouTube could not be reached, or refused the video. */
+  const [failed, setFailed] = useState<null | "load" | "video">(null);
+  const [tries, setTries] = useState(0);
   const [chrome, setChrome] = useState(true);
   const [flash, setFlash] = useState<string | null>(null);
   const hideTimer = useRef<number | undefined>(undefined);
   /** A jump asked for before the first play; applied once playback starts. */
   const pendingSeek = useRef<number | null>(null);
+  /** Where the video stands, for going on from there when the player has to be built again. */
+  const reached = useRef(0);
 
   /* ── Build / tear down the YouTube player ── */
   useEffect(() => {
     let cancelled = false;
     endedRef.current = false;
-    pendingSeek.current = null;
+    pendingSeek.current = reached.current > 0 ? reached.current : null;
     setReady(false);
     setState("idle");
+    setFailed(null);
+    const slow = window.setTimeout(() => {
+      forgetYouTubeApi();
+      setFailed("load");
+    }, LOAD_TIMEOUT_MS);
     // YT replaces its mount node with an iframe, so give it a node React doesn't own.
     const mount = document.createElement("div");
     const host = hostRef.current;
     host?.appendChild(mount);
 
-    loadYouTubeApi().then(() => {
+    const build = () => {
       if (cancelled || !window.YT) return;
       playerRef.current = new window.YT.Player(mount, {
         videoId,
@@ -169,6 +206,8 @@ export function VideoPlayer({
         events: {
           onReady: (e) => {
             if (cancelled) return;
+            window.clearTimeout(slow);
+            setFailed(null);
             const frame = e.target.getIframe?.();
             if (frame) {
               // Out of the tab order and away from assistive tech: the shield is the control surface.
@@ -180,6 +219,7 @@ export function VideoPlayer({
             setDuration(d);
             setVolume(e.target.getVolume?.() ?? 100);
             setMuted(e.target.isMuted?.() ?? false);
+            if (rate !== 1) e.target.setPlaybackRate?.(rate); // built again: as the student had it
             // Every visit starts from 0:00 (no saved position), unless a moment was linked.
             setReady(true);
           },
@@ -192,6 +232,7 @@ export function VideoPlayer({
                 pendingSeek.current = null;
                 if (to > 0) playerRef.current?.seekTo?.(to, true);
               }
+              endedRef.current = false;
               setState("playing");
             }
             else if (e.data === S.PAUSED) setState("paused");
@@ -204,12 +245,21 @@ export function VideoPlayer({
               }
             }
           },
+          onError: () => {
+            window.clearTimeout(slow);
+            if (!cancelled) setFailed("video");
+          },
         },
       });
+    };
+    loadYouTubeApi().then(build, () => {
+      window.clearTimeout(slow);
+      if (!cancelled) setFailed("load");
     });
 
     return () => {
       cancelled = true;
+      window.clearTimeout(slow);
       try {
         playerRef.current?.destroy();
       } catch {
@@ -220,7 +270,7 @@ export function VideoPlayer({
       // hostRef.current can already be null here.
       if (host) host.innerHTML = "";
     };
-  }, [videoId, itemId]);
+  }, [videoId, itemId, tries]);
 
   /* ── Clock: poll while playing ── */
   useEffect(() => {
@@ -229,6 +279,7 @@ export function VideoPlayer({
       const p = playerRef.current;
       if (!p) return;
       const now = p.getCurrentTime?.() ?? 0;
+      reached.current = now;
       setTime(now);
       setLoaded(p.getVideoLoadedFraction?.() ?? 0);
       const d = p.getDuration?.() ?? 0;
@@ -242,6 +293,20 @@ export function VideoPlayer({
     document.addEventListener("fullscreenchange", on);
     return () => document.removeEventListener("fullscreenchange", on);
   }, []);
+  useEffect(() => {
+    if (!filled) return;
+    // An entrance animation that ended still leaves its transform on the page
+    // around the player, and "fixed" would then mean fixed to that.
+    for (let el = wrapRef.current?.parentElement; el; el = el.parentElement) {
+      if (getComputedStyle(el).transform !== "none") el.style.animation = "none";
+    }
+    const root = document.documentElement;
+    const before = root.style.overflow;
+    root.style.overflow = "hidden";
+    return () => {
+      root.style.overflow = before;
+    };
+  }, [filled]);
 
   /* ── Actions ── */
   const play = useCallback(() => {
@@ -262,6 +327,7 @@ export function VideoPlayer({
       if (!p) return;
       const d = p.getDuration?.() || duration;
       const t = Math.max(0, Math.min(d ? d - 0.5 : to, to));
+      reached.current = t;
       if (state === "idle") pendingSeek.current = t;
       else p.seekTo?.(t, true);
       setTime(t);
@@ -300,7 +366,8 @@ export function VideoPlayer({
     const el = wrapRef.current;
     if (!el) return;
     if (document.fullscreenElement) document.exitFullscreen?.();
-    else el.requestFullscreen?.().catch(() => undefined);
+    else if (filled || !document.fullscreenEnabled || !el.requestFullscreen) setFilled(!filled);
+    else el.requestFullscreen().catch(() => setFilled(true));
   };
 
   useEffect(() => {
@@ -313,7 +380,10 @@ export function VideoPlayer({
   useEffect(() => {
     if (!ref) return;
     const handle: PlayerHandle = {
-      currentTime: () => Math.floor(playerRef.current?.getCurrentTime?.() ?? 0),
+      currentTime: () => {
+        const at = state === "idle" ? pendingSeek.current : playerRef.current?.getCurrentTime?.();
+        return at == null ? null : Math.floor(at);
+      },
       seek: (s) => {
         seek(s);
         playerRef.current?.playVideo?.();
@@ -322,7 +392,12 @@ export function VideoPlayer({
     };
     if (typeof ref === "function") ref(handle);
     else ref.current = handle;
-  }, [ref, seek, pause]);
+    return () => {
+      // A player that is gone has no moment to pin a question to.
+      if (typeof ref === "function") ref(null);
+      else ref.current = null;
+    };
+  }, [ref, seek, pause, state]);
 
   /* ── Controls auto-hide while playing ── */
   const wake = () => {
@@ -333,6 +408,11 @@ export function VideoPlayer({
   useEffect(() => () => window.clearTimeout(hideTimer.current), []);
   const playing = state === "playing" || state === "buffering";
   const showChrome = !playing || chrome || menu != null;
+  const full = fullscreen || filled;
+  // On a touch screen nothing moves over the video to start the countdown.
+  useEffect(() => {
+    if (playing) wake();
+  }, [playing]);
 
   const onKey = (e: globalThis.KeyboardEvent) => {
     if (e.altKey || e.ctrlKey || e.metaKey || e.defaultPrevented) return;
@@ -340,7 +420,7 @@ export function VideoPlayer({
     const t = e.target as HTMLElement | null;
     if (t?.closest("input, textarea, select, [contenteditable=''], [contenteditable='true'], [role='dialog']")) return;
     if ((e.key === " " || e.key === "Enter") && t?.closest("button, a") && !wrapRef.current?.contains(t)) return;
-    const k = e.key.toLowerCase();
+    const k = latinKey(e);
     const d = duration;
     let handled = true;
     if (k === " " || k === "k") toggle();
@@ -353,11 +433,13 @@ export function VideoPlayer({
     else if (k === "m") toggleMute();
     else if (k === "f") toggleFullscreen();
     else if (k === "t") onTheater();
-    else if (e.key === ">" || e.key === ".") applyRate(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(rate) + 1)]);
-    else if (e.key === "<" || e.key === ",") applyRate(SPEEDS[Math.max(0, SPEEDS.indexOf(rate) - 1)]);
+    else if (k === ">" || k === ".") applyRate(SPEEDS[Math.min(SPEEDS.length - 1, SPEEDS.indexOf(rate) + 1)]);
+    else if (k === "<" || k === ",") applyRate(SPEEDS[Math.max(0, SPEEDS.indexOf(rate) - 1)]);
     else if (/^[0-9]$/.test(k) && d) seek((d * Number(k)) / 10);
-    else if (k === "escape") setMenu(null);
-    else handled = false;
+    else if (k === "escape" && (menu || filled)) {
+      if (menu) setMenu(null);
+      else setFilled(false);
+    } else handled = false;
     if (handled) {
       e.preventDefault();
       wake();
@@ -384,11 +466,12 @@ export function VideoPlayer({
       aria-label="مشغل الفيديو. اضغط مسافة للتشغيل والإيقاف"
       onContextMenu={(e) => e.preventDefault()}
       onDragStart={(e) => e.preventDefault()}
-      onPointerMove={wake}
-      onPointerLeave={() => playing && setChrome(false)}
-      className={`group/player relative aspect-video w-full select-none overflow-hidden bg-black outline-none focus-visible:ring-2 focus-visible:ring-aubergine/60 ${
-        fullscreen ? "" : "rounded-[14px]"
-      } ${showChrome ? "" : "cursor-none"}`}
+      // A finger "leaves" on every tap: only a mouse shows and hides the controls by moving.
+      onPointerMove={(e) => e.pointerType !== "touch" && wake()}
+      onPointerLeave={(e) => e.pointerType !== "touch" && playing && setChrome(false)}
+      className={`group/player w-full select-none overflow-hidden bg-black outline-none focus-visible:ring-2 focus-visible:ring-aubergine/60 ${
+        filled ? "fixed inset-0 z-[60] h-[100dvh]" : "relative aspect-video"
+      } ${full ? "" : "rounded-[14px]"} ${showChrome ? "" : "cursor-none"}`}
     >
       {/* The iframe: visible, never reachable. It is 160px taller than the
           frame and shifted up 80px: the video keeps its width (so it still
@@ -421,7 +504,7 @@ export function VideoPlayer({
             state === "idle" ? "bg-[#101012]" : "bg-black/65 backdrop-blur-md"
           }`}
         >
-          {!ready ? (
+          {failed ? null : !ready ? (
             <Loader2 className="size-[40px] animate-spin text-white/80" aria-hidden />
           ) : (
             <button
@@ -434,12 +517,28 @@ export function VideoPlayer({
             </button>
           )}
           {ready && state === "ended" && (
-            <p className="absolute bottom-[18%] text-body-sm font-bold text-white">انتهى الفيديو · أعد المشاهدة</p>
+            <p className="absolute bottom-[18%] hidden text-body-sm font-bold text-white sm:block">انتهى الفيديو · أعد المشاهدة</p>
           )}
         </div>
       )}
 
-      {state === "buffering" && (
+      {failed && (
+        <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-12 bg-[#101012] px-24 text-center text-white">
+          <AlertCircle className="size-[32px] text-white/80" aria-hidden />
+          <p className="text-body-sm font-bold">
+            {failed === "load" ? "تعذّر تحميل الفيديو. تأكد من الإنترنت." : "تعذّر تشغيل الفيديو. إذا تكرر ذلك، فأخبر المدرس."}
+          </p>
+          <button
+            type="button"
+            onClick={() => setTries((n) => n + 1)}
+            className="rounded-pills bg-white/95 px-20 py-8 text-body-sm font-bold text-[#1d1c1d] transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+          >
+            إعادة المحاولة
+          </button>
+        </div>
+      )}
+
+      {state === "buffering" && !failed && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
           <Loader2 className="size-[40px] animate-spin text-white/85" aria-hidden />
         </div>
@@ -453,13 +552,20 @@ export function VideoPlayer({
         </div>
       )}
 
-      {/* Controls */}
+      {/* Controls. Only the bar and the buttons take taps: on a phone the shaded
+          strip reaches over the middle, where the big play button is. */}
       <div
         dir="ltr"
-        className={`absolute inset-x-0 bottom-0 flex flex-col gap-6 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-12 pb-10 pt-40 text-white transition-opacity duration-200 sm:px-16 ${
-          showChrome && ready ? "opacity-100" : "pointer-events-none opacity-0"
+        onPointerDown={wake}
+        onFocus={wake}
+        className={`pointer-events-none absolute inset-x-0 bottom-0 flex flex-col gap-6 bg-gradient-to-t from-black/85 via-black/45 to-transparent px-12 pb-10 pt-40 text-white transition-opacity duration-200 sm:px-16 ${
+          showChrome && ready && !failed ? "opacity-100 [&>div]:pointer-events-auto" : "opacity-0"
         }`}
       >
+        {/* Phones: above the bar, the row of buttons has no room for it. */}
+        <span className="font-numeric text-[13px] tabular-nums text-white/90 sm:hidden">
+          {clock(time)} <span className="text-white/50">/ {clock(duration)}</span>
+        </span>
         <SeekBar time={time} duration={duration} loaded={loaded} pct={pct} onSeek={seek} />
 
         <div className="flex items-center gap-4 sm:gap-8">
@@ -489,7 +595,7 @@ export function VideoPlayer({
             />
           </div>
 
-          <span className="ms-4 whitespace-nowrap font-numeric text-[13px] tabular-nums text-white/90">
+          <span className="ms-4 hidden whitespace-nowrap font-numeric text-[13px] tabular-nums text-white/90 sm:inline">
             {clock(time)} <span className="text-white/50">/ {clock(duration)}</span>
           </span>
 
@@ -539,8 +645,8 @@ export function VideoPlayer({
                 <RectangleHorizontal className="size-[20px]" />
               </CtlButton>
             </span>
-            <CtlButton label={fullscreen ? "خروج من ملء الشاشة (F)" : "ملء الشاشة (F)"} onClick={toggleFullscreen}>
-              {fullscreen ? <Minimize className="size-[20px]" /> : <Maximize className="size-[20px]" />}
+            <CtlButton label={full ? "خروج من ملء الشاشة (F)" : "ملء الشاشة (F)"} onClick={toggleFullscreen}>
+              {full ? <Minimize className="size-[20px]" /> : <Maximize className="size-[20px]" />}
             </CtlButton>
           </div>
         </div>
@@ -642,6 +748,7 @@ function SeekBar({
       onPointerDown={onDown}
       onPointerMove={onMove}
       onPointerUp={onUp}
+      onPointerCancel={() => setDrag(null)}
       onPointerLeave={() => setHover(null)}
       className="group/seek relative flex h-[16px] cursor-pointer touch-none items-center"
     >

@@ -29,6 +29,9 @@ export function commentThreads(p: { filter: "waiting" | "all"; q?: string; page?
   if (p.q) qs.set("q", p.q);
   return api.get<Page<CommentThread>>(`/comments/threads?${qs.toString()}`);
 }
+/** One thread's line in the inbox, wherever it stands in it. */
+export const commentThreadSummary = (studentId: string, itemId: string) =>
+  api.get<CommentThread>(`/comments/threads/${studentId}/${itemId}/summary`);
 export const commentThread = (studentId: string, itemId: string) =>
   api.get<VideoComment[]>(`/comments/threads/${studentId}/${itemId}`);
 export const replyComment = (studentId: string, itemId: string, body: string) =>

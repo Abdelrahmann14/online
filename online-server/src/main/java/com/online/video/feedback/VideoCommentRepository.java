@@ -7,6 +7,7 @@ import org.springframework.data.repository.query.Param;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 public interface VideoCommentRepository extends JpaRepository<VideoComment, UUID> {
@@ -18,6 +19,13 @@ public interface VideoCommentRepository extends JpaRepository<VideoComment, UUID
     /** The student's own messages in a thread (staff replies don't count toward the cap). */
     long countByStudentIdAndVideoItemIdAndFromStaffFalse(UUID studentId, UUID videoItemId);
 
+    /** How many questions the student sent since then, over all videos. */
+    long countByStudentIdAndFromStaffFalseAndCreatedAtAfter(UUID studentId, Instant since);
+
+    /** The last thing this person wrote in a thread. */
+    Optional<VideoComment> findTopByStudentIdAndVideoItemIdAndAuthorIdOrderByCreatedAtDesc(
+            UUID studentId, UUID videoItemId, UUID authorId);
+
     /** Student questions no staff member has opened yet (the admin badge). */
     long countByFromStaffFalseAndStaffReadAtIsNull();
 
@@ -28,9 +36,6 @@ public interface VideoCommentRepository extends JpaRepository<VideoComment, UUID
               and c.fromStaff = false and c.staffReadAt is null""")
     int markReadByStaff(@Param("studentId") UUID studentId, @Param("itemId") UUID itemId, @Param("now") Instant now);
 
-    /** Staff replies this student has not opened yet (the header bell). */
-    long countByStudentIdAndFromStaffTrueAndStudentReadAtIsNull(UUID studentId);
-
     /** A staff member who answered this student at least once (may show the student their picture). */
     boolean existsByStudentIdAndAuthorIdAndFromStaffTrue(UUID studentId, UUID authorId);
 
@@ -40,8 +45,9 @@ public interface VideoCommentRepository extends JpaRepository<VideoComment, UUID
     @Modifying
     @Query("""
             update VideoComment c set c.studentReadAt = :now
-            where c.studentId = :studentId and c.fromStaff = true and c.studentReadAt is null""")
-    int markAllReadByStudent(@Param("studentId") UUID studentId, @Param("now") Instant now);
+            where c.studentId = :studentId and c.fromStaff = true and c.studentReadAt is null
+              and c.createdAt <= :until""")
+    int markAllReadByStudent(@Param("studentId") UUID studentId, @Param("until") Instant until, @Param("now") Instant now);
 
     @Modifying
     @Query("""

@@ -9,7 +9,8 @@ public interface VideoViewRepository extends JpaRepository<VideoView, UUID> {
 
     long countByUserIdAndVideoItemId(UUID userId, UUID videoItemId);
 
-    boolean existsByUserIdAndVideoItemId(UUID userId, UUID videoItemId);
+    /** The first time this student opened the video. */
+    Optional<VideoView> findTopByUserIdAndVideoItemIdOrderByViewedAtAsc(UUID userId, UUID videoItemId);
 
     Optional<VideoView> findTopByUserIdAndVideoItemIdOrderByViewedAtDesc(UUID userId, UUID videoItemId);
 }

@@ -5,8 +5,9 @@ import toast from "react-hot-toast";
 import { Bell, BookOpen, CheckCheck, ClipboardCheck, FileText, MessageCircle, PlayCircle, School, Tag } from "@/components/icons";
 import { useAvatarUrl } from "@/components/Avatar";
 import { PushOffer } from "@/components/DeviceSetup";
-import { Loader } from "@/components/ui";
-import { formatMoney } from "@/lib/format";
+import { ErrorState, Loader } from "@/components/ui";
+import { errorMessage } from "@/lib/api";
+import { formatMoney, TIME_ZONE } from "@/lib/format";
 import { clearDeviceNotifications, setDeviceBadge } from "@/lib/push";
 import { markRepliesRead, myReplies, type MyReply } from "./feedbackApi";
 import { markNewLecturesRead, newLectures, type Notice } from "./catalog";
@@ -80,10 +81,18 @@ export function RepliesBell({ className = "" }: { className?: string }) {
     };
   }, [open]);
 
+  // Both lists come newest first. Only up to what is on screen is marked: one
+  // that arrived since the last look has not been seen.
+  const newestReply = q.data?.items[0]?.created_at;
+  const newestNotice = lq.data?.items[0]?.at;
   const readAll = useMutation({
     mutationFn: () =>
-      Promise.all([replyUnread > 0 ? markRepliesRead() : null, lectureUnread > 0 ? markNewLecturesRead() : null]),
-    onSuccess: () => {
+      Promise.all([
+        replyUnread > 0 && newestReply ? markRepliesRead(newestReply) : null,
+        lectureUnread > 0 && newestNotice ? markNewLecturesRead(newestNotice) : null,
+      ]),
+    onError: (e) => toast.error(errorMessage(e, "تعذّر تعليم الإشعارات كمقروءة")),
+    onSettled: () => {
       qc.invalidateQueries({ queryKey: REPLIES_KEY });
       qc.invalidateQueries({ queryKey: NEW_LECTURES_KEY });
     },
@@ -100,7 +109,7 @@ export function RepliesBell({ className = "" }: { className?: string }) {
   };
   const goNotice = (n: Notice) => {
     setOpen(false);
-    if (lectureUnread > 0) readLectures.mutate();
+    if (lectureUnread > 0 && newestNotice) readLectures.mutate(newestNotice);
     navigate(noticeLink(n));
   };
 
@@ -126,7 +135,8 @@ export function RepliesBell({ className = "" }: { className?: string }) {
         <div
           role="dialog"
           aria-label="الإشعارات"
-          className="absolute end-0 top-[calc(100%+8px)] z-40 flex max-h-[70vh] w-[min(24rem,calc(100vw-32px))] flex-col rounded-cards border border-fog bg-pure-white text-start text-strong shadow-pop animate-fade-in-up"
+          // Phones: across the screen. Hanging from the bell, which is not at the edge, it ran off the side.
+          className="fixed inset-x-16 top-[76px] z-40 flex max-h-[70vh] flex-col sm:absolute sm:inset-x-auto sm:end-0 sm:top-[calc(100%+8px)] sm:w-[24rem] rounded-cards border border-fog bg-pure-white text-start text-strong shadow-pop animate-fade-in-up"
         >
           <div className="flex items-center justify-between gap-8 border-b border-fog px-16 py-12">
             <p className="text-body font-bold">الإشعارات</p>
@@ -147,6 +157,15 @@ export function RepliesBell({ className = "" }: { className?: string }) {
             <PushOffer className="m-4 mb-8" />
             {(q.isLoading || lq.isLoading) && items.length === 0 ? (
               <Loader />
+            ) : items.length === 0 && (q.isError || lq.isError) ? (
+              <ErrorState
+                message="تعذّر تحميل الإشعارات"
+                error={q.error ?? lq.error}
+                onRetry={() => {
+                  void q.refetch();
+                  void lq.refetch();
+                }}
+              />
             ) : items.length === 0 ? (
               <div className="flex flex-col items-center gap-6 px-16 py-32 text-center">
                 <span className="flex size-[44px] items-center justify-center rounded-full bg-purple-haze" aria-hidden>
@@ -208,18 +227,18 @@ function ReplyRow({ r, onOpen }: { r: MyReply; onOpen: () => void }) {
   );
 }
 
-/** Where a notice leads. A lecture the student doesn't own opens its course
- *  page (where it can be bought); one they own, or a free one, opens itself. */
+/** Where a notice leads. A lecture open to the student opens itself; any other,
+ *  its row on the course page, where it is bought or (free) opened. */
 function noticeLink(n: Notice): string {
+  const row = `/user/courses/${n.course_id}?lecture=${n.lecture_id}`;
   switch (n.kind) {
     case "course":
       return `/user/courses/${n.id}`;
     case "offer":
       return "/user/offers";
     case "item":
-      return `/user/lectures/${n.lecture_id}`;
     default:
-      return n.enrolled || n.price === 0 ? `/user/lectures/${n.id}` : `/user/courses/${n.course_id}`;
+      return n.enrolled ? `/user/lectures/${n.lecture_id}` : row;
   }
 }
 
@@ -278,11 +297,15 @@ function NoticeRow({ n, onOpen }: { n: Notice; onOpen: () => void }) {
   );
 }
 
+/** "دقيقة", "دقيقتين", "5 دقائق", "12 دقيقة". */
+const counted = (n: number, one: string, two: string, few: string) =>
+  n === 1 ? one : n === 2 ? two : `${n} ${n <= 10 ? few : one}`;
+
 function ago(iso: string): string {
   const mins = Math.max(0, Math.round((Date.now() - new Date(iso).getTime()) / 60000));
   if (mins < 1) return "الآن";
-  if (mins < 60) return `منذ ${mins} دقيقة`;
+  if (mins < 60) return `منذ ${counted(mins, "دقيقة", "دقيقتين", "دقائق")}`;
   const h = Math.round(mins / 60);
-  if (h < 24) return `منذ ${h} ساعة`;
-  return new Date(iso).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "short" });
+  if (h < 24) return `منذ ${counted(h, "ساعة", "ساعتين", "ساعات")}`;
+  return new Date(iso).toLocaleDateString("ar-EG-u-nu-latn", { day: "numeric", month: "short", timeZone: TIME_ZONE });
 }

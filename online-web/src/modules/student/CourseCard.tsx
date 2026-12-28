@@ -12,19 +12,17 @@ import { courseImageUrl, type CatalogCourse } from "./catalog";
  * card, with nothing laid over it. `wide` puts it beside the text from `sm` up:
  * for a page that only has one or two courses to show.
  *
- * `owned` = how many of its lectures the student already opened. Once there is
- * one, the bottom line shows that progress instead of the full price.
+ * Once the student opened one of its lectures, the bottom line shows how many
+ * instead of the full price.
  */
 export function CourseCard({
   course: c,
   onShowContent,
-  owned = 0,
   wide = false,
   showType = false,
 }: {
   course: CatalogCourse;
   onShowContent: () => void;
-  owned?: number;
   wide?: boolean;
   /** Name the type (when no tab above says it). */
   showType?: boolean;
@@ -99,7 +97,7 @@ export function CourseCard({
           </button>
         </div>
         <div className="mt-12 flex min-h-[44px] items-center border-t border-fog px-4 pt-10">
-          {owned > 0 ? <Opened owned={owned} total={c.lecture_count} /> : <Price amount={c.total_price} />}
+          {c.owned_count > 0 ? <Opened owned={c.owned_count} total={c.lecture_count} /> : <Price amount={c.total_price} />}
         </div>
       </div>
     </article>

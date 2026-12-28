@@ -4,6 +4,11 @@
 // instead each page is drawn on a canvas (the browser shapes Arabic
 // correctly with the app's own font) and the pages are wrapped as JPEG
 // images in a minimal PDF. No library, nothing leaves the browser.
+//
+// The text is laid out first and drawn after, one page at a time on the same
+// canvas: a canvas per page (9 MB each) runs a phone out of memory.
+
+import { formatDate } from "@/lib/format";
 
 export type NotesSheet = {
   title: string;
@@ -20,111 +25,116 @@ const INK = "#1d1c1d";
 const MUTED = "#6b6a6b";
 const ACCENT = "#611f69";
 
+type Draw = (ctx: CanvasRenderingContext2D) => void;
+
 export async function downloadNotesPdf(sheet: NotesSheet, fileName: string): Promise<void> {
+  // With a sample of both scripts: fonts come in one file per script.
   await Promise.all([
-    document.fonts.load(`400 26px ${FONT}`),
-    document.fonts.load(`700 26px ${FONT}`),
+    document.fonts.load(`400 26px ${FONT}`, "نص Text 1"),
+    document.fonts.load(`700 26px ${FONT}`, "نص Text 1"),
   ]).catch(() => undefined);
 
-  const pages: HTMLCanvasElement[] = [];
-  let ctx!: CanvasRenderingContext2D;
-  let y = 0;
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("canvas");
 
+  const pages: Draw[][] = [];
+  let y = 0;
   const newPage = () => {
-    const c = document.createElement("canvas");
-    c.width = W;
-    c.height = H;
-    ctx = c.getContext("2d")!;
-    ctx.fillStyle = "#ffffff";
-    ctx.fillRect(0, 0, W, H);
-    ctx.direction = "rtl";
-    ctx.textAlign = "right";
-    ctx.textBaseline = "alphabetic";
-    pages.push(c);
+    pages.push([]);
     y = M;
   };
   const ensure = (h: number) => {
     if (y + h > H - M) newPage();
   };
-  const font = (size: number, bold = false) => {
-    ctx.font = `${bold ? 700 : 400} ${size}px ${FONT}`;
+  const draw = (d: Draw) => pages[pages.length - 1].push(d);
+  const text = (s: string, x: number, baseline: number, size: number, color: string, bold = false) =>
+    draw((c) => {
+      c.font = fontOf(size, bold);
+      c.fillStyle = color;
+      c.fillText(s, x, baseline);
+    });
+  const lines = (s: string, max: number, size: number, bold = false) => {
+    ctx.font = fontOf(size, bold);
+    return wrap(ctx, s, max);
   };
 
   newPage();
 
   // Header
-  font(24, true);
-  ctx.fillStyle = ACCENT;
-  ctx.fillText("ملخصي", W - M, y + 24);
+  text("ملخصي", W - M, y + 24, 24, ACCENT, true);
   y += 70;
-  font(44, true);
-  ctx.fillStyle = INK;
-  for (const line of wrap(ctx, sheet.title, W - 2 * M)) {
-    ctx.fillText(line, W - M, y + 44);
+  for (const line of lines(sheet.title, W - 2 * M, 44, true)) {
+    text(line, W - M, y + 44, 44, INK, true);
     y += 66;
   }
-  font(26);
-  ctx.fillStyle = MUTED;
-  for (const line of wrap(ctx, sheet.subtitle, W - 2 * M)) {
-    ctx.fillText(line, W - M, y + 26);
+  for (const line of lines(sheet.subtitle, W - 2 * M, 26)) {
+    text(line, W - M, y + 26, 26, MUTED);
     y += 44;
   }
-  font(22);
-  ctx.fillText(`${sheet.owner} · ${new Date().toLocaleDateString("ar-EG-u-nu-latn", { dateStyle: "long" })}`, W - M, y + 22);
+  text(`${sheet.owner} · ${formatDate(new Date())}`, W - M, y + 22, 22, MUTED);
   y += 50;
-  ctx.fillStyle = "#e4e4e4";
-  ctx.fillRect(M, y, W - 2 * M, 2);
+  const rule = y;
+  draw((c) => {
+    c.fillStyle = "#e4e4e4";
+    c.fillRect(M, rule, W - 2 * M, 2);
+  });
   y += 50;
 
   // Notes, one after the other
   const bodyW = W - 2 * M - 70;
   sheet.notes.forEach((n, i) => {
-    font(28);
-    const lines = n.body.split(/\r?\n/).flatMap((p) => (p.trim() ? wrap(ctx, p, bodyW) : [""]));
+    const body = n.body.split(/\r?\n/).flatMap((p) => (p.trim() ? lines(p, bodyW, 28) : [""]));
     const lineH = 50;
-    ensure(Math.min(lines.length, 3) * lineH + (n.at_seconds != null ? 44 : 0));
+    ensure(Math.min(body.length, 3) * lineH + (n.at_seconds != null ? 44 : 0));
 
     // number badge
-    ctx.fillStyle = ACCENT;
-    ctx.beginPath();
-    ctx.arc(W - M - 22, y + 18, 22, 0, Math.PI * 2);
-    ctx.fill();
-    font(22, true);
-    ctx.fillStyle = "#ffffff";
-    ctx.textAlign = "center";
-    ctx.direction = "ltr";
-    ctx.fillText(String(i + 1), W - M - 22, y + 26);
-    ctx.textAlign = "right";
-    ctx.direction = "rtl";
+    const top = y;
+    draw((c) => {
+      c.fillStyle = ACCENT;
+      c.beginPath();
+      c.arc(W - M - 22, top + 18, 22, 0, Math.PI * 2);
+      c.fill();
+      c.font = fontOf(22, true);
+      c.fillStyle = "#ffffff";
+      c.textAlign = "center";
+      c.direction = "ltr";
+      c.fillText(String(i + 1), W - M - 22, top + 26);
+      c.textAlign = "right";
+      c.direction = "rtl";
+    });
 
     const x = W - M - 70;
     if (n.at_seconds != null) {
-      font(20, true);
-      ctx.fillStyle = MUTED;
-      ctx.fillText(`عند الدقيقة ${clock(n.at_seconds)}`, x, y + 22);
+      text(`عند الدقيقة ${clock(n.at_seconds)}`, x, y + 22, 20, MUTED, true);
       y += 40;
     }
-    font(28);
-    ctx.fillStyle = INK;
-    for (const line of lines) {
+    for (const line of body) {
       ensure(lineH);
-      ctx.fillText(line, x, y + 30);
+      text(line, x, y + 30, 28, INK);
       y += lineH;
     }
     y += 30;
   });
 
-  // Page numbers
-  pages.forEach((c, i) => {
-    const g = c.getContext("2d")!;
-    g.font = `400 20px ${FONT}`;
-    g.fillStyle = "#9a9a9a";
-    g.textAlign = "center";
-    g.direction = "rtl";
-    g.fillText(`صفحة ${i + 1} من ${pages.length}`, W / 2, H - 50);
-  });
-
-  const images = await Promise.all(pages.map(toJpeg));
+  const images: Awaited<ReturnType<typeof toJpeg>>[] = [];
+  for (const [i, ops] of pages.entries()) {
+    ctx.fillStyle = "#ffffff";
+    ctx.fillRect(0, 0, W, H);
+    ctx.direction = "rtl";
+    ctx.textAlign = "right";
+    ctx.textBaseline = "alphabetic";
+    for (const op of ops) op(ctx);
+    ctx.font = fontOf(20);
+    ctx.fillStyle = "#9a9a9a";
+    ctx.textAlign = "center";
+    ctx.fillText(`صفحة ${i + 1} من ${pages.length}`, W / 2, H - 50);
+    images.push(await toJpeg(canvas));
+  }
+  // Hand the memory back now, not whenever the canvas is collected.
+  canvas.width = canvas.height = 0;
   const blob = buildPdf(images);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
@@ -135,6 +145,8 @@ export async function downloadNotesPdf(sheet: NotesSheet, fileName: string): Pro
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 10_000);
 }
+
+const fontOf = (size: number, bold = false) => `${bold ? 700 : 400} ${size}px ${FONT}`;
 
 /** Greedy word wrap; words longer than the line are split by character. */
 function wrap(ctx: CanvasRenderingContext2D, text: string, max: number): string[] {

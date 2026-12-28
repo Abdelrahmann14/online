@@ -63,7 +63,7 @@ export function CourseContentModal({ course, onClose }: { course: CatalogCourse 
       <div className="mt-20">
         {detailQ.isLoading ? (
           <Loader />
-        ) : detailQ.isError ? (
+        ) : detailQ.isError && !detailQ.data ? (
           <ErrorState message="تعذّر تحميل محتوى الكورس" error={detailQ.error} onRetry={() => detailQ.refetch()} />
         ) : lectures.length === 0 ? (
           <EmptyState icon={Layers} title="لا توجد محاضرات في هذا الكورس بعد" />

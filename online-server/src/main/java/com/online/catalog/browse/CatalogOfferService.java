@@ -37,7 +37,8 @@ public class CatalogOfferService {
         Map<UUID, Head> byOffer = new LinkedHashMap<>();
         jdbc.query("""
                 select o.id, o.name, o.brief, o.price, o.discount, g.label_ar as grade, o.image_updated_at,
-                       l.id as lecture_id, l.name as lecture_name, l.price as lecture_price,
+                       l.id as lecture_id, l.name as lecture_name,
+                       case when c.type = 'center' then 0 else l.price end as lecture_price,
                        c.id as course_id, c.name as course_name,
                        exists (select 1 from enrollment e
                                where e.user_id = me.id and e.lecture_id = l.id and e.status = 'active') as owned

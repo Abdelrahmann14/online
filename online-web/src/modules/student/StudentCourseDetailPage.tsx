@@ -1,18 +1,18 @@
 import { useEffect, useId, useRef, useState, type FormEvent, type Ref } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { BackLink, Button, Collapse, EmptyState, ErrorState, Field, FieldError, Loader, Modal } from "@/components/ui";
 import { ChevronDown, ChevronLeft, CircleCheck, Clock, Layers, Lock, MonitorPlay, School, Ticket } from "@/components/icons";
 import { errorMessage } from "@/lib/api";
-import { formatHours, formatMoney, formatNumber } from "@/lib/format";
-import { catalogCourse, courseImageUrl, type CatalogCourseDetail, type CatalogLecture } from "./catalog";
+import { formatHours, formatLectures, formatMoney, formatNumber } from "@/lib/format";
+import { catalogCourse, courseImageUrl, refused, type CatalogCourseDetail, type CatalogLecture } from "./catalog";
 import { CourseCover, CourseStats } from "./CourseCard";
 import { buyLecture } from "./redeemApi";
 
 /** One course: its lectures newest first, beside a pinned full-height course
- *  card (cover, details, stats). Each lecture opens in
- *  place to buy it (code, or straight in when free) or to enter it. */
+ *  card (cover, details, stats). Each lecture opens in place to buy it with a
+ *  code, to open it (free), or to enter it. */
 export function StudentCourseDetailPage() {
   const { id = "" } = useParams();
   const courseQ = useQuery({ queryKey: ["catalog", "course", id], queryFn: () => catalogCourse(id) });
@@ -42,7 +42,7 @@ export function StudentCourseDetailPage() {
 
       {courseQ.isLoading ? (
         <Loader />
-      ) : courseQ.isError ? (
+      ) : courseQ.isError && (!course || refused(courseQ.error)) ? (
         <ErrorState message="تعذّر تحميل الكورس" error={courseQ.error} onRetry={() => courseQ.refetch()} />
       ) : course ? (
         // RTL: lectures take the start (right) column; the course card sits on
@@ -52,7 +52,7 @@ export function StudentCourseDetailPage() {
             <div className="mb-12 hidden lg:block">
               <BackLink to="/user" label="الكورسات" />
             </div>
-            {lectures.length > 0 && <OwnedProgress owned={owned} total={lectures.length} />}
+            {lectures.length > 0 && <OwnedProgress owned={owned} total={lectures.length} free={course.total_price <= 0} />}
             <div className="mt-8 flex flex-wrap items-baseline justify-between gap-8">
               <h2 className="text-body font-bold text-strong">محاضرات الكورس</h2>
               {lectures.length > 1 && <span className="text-caption text-mid-gray">الأحدث أولًا</span>}
@@ -76,20 +76,34 @@ export function StudentCourseDetailPage() {
                       open={openId === l.id}
                       onToggle={() => setPicked(openId === l.id ? null : l.id)}
                       onBuy={() => setBuying(l)}
-                      courseId={id}
                     />
                   ))}
               </ol>
             )}
-            {lectures.length > 0 && owned < lectures.length && <HowToUnlock />}
+            {lectures.some((l) => !l.enrolled && l.price > 0) && <HowToUnlock />}
           </section>
           <CourseAside course={course} lectureCount={lectures.length} />
         </div>
       ) : null}
 
-      <BuyModal lecture={buying} courseId={id} onClose={() => setBuying(null)} />
+      <BuyModal lecture={buying} onClose={() => setBuying(null)} />
     </div>
   );
+}
+
+/** A lecture was opened: every list that says what the student has, and the
+ *  birthday box when it was its code. */
+function refreshOwned(qc: QueryClient) {
+  for (const key of ["catalog", "stats", "birthday-gift"]) qc.invalidateQueries({ queryKey: [key] });
+}
+
+/** "عنصر واحد", "عنصران", "5 عناصر", "12 عنصرًا". */
+function itemsLabel(n: number): string {
+  if (n === 0) return "لا يوجد محتوى بعد";
+  if (n === 1) return "عنصر واحد";
+  if (n === 2) return "عنصران";
+  const tail = n % 100;
+  return `${formatNumber(n)} ${tail >= 3 && tail <= 10 ? "عناصر" : tail >= 11 ? "عنصرًا" : "عنصر"}`;
 }
 
 /** The real steps to open a paid lecture, under the list while some are still locked. */
@@ -126,8 +140,8 @@ function HowToUnlock() {
   );
 }
 
-/** How much of the course the student owns, and what to do about the rest. */
-function OwnedProgress({ owned, total }: { owned: number; total: number }) {
+/** How much of the course the student owns. Nothing is "bought" in a free course. */
+function OwnedProgress({ owned, total, free }: { owned: number; total: number; free: boolean }) {
   const all = owned === total;
   const pct = Math.round((owned / total) * 100);
   return (
@@ -138,16 +152,16 @@ function OwnedProgress({ owned, total }: { owned: number; total: number }) {
         </span>
         <div className="min-w-0">
           <p className="text-body font-bold text-strong">
-            {all ? "اشتريت جميع محاضرات الكورس" : (
+            {all ? (free ? "فتحت جميع محاضرات الكورس" : "اشتريت جميع محاضرات الكورس") : (
               <>
-                اشتريت <bdi className="font-numeric">{formatNumber(owned)}</bdi> من <bdi className="font-numeric">{formatNumber(total)}</bdi> محاضرات
+                {free ? "فتحت" : "اشتريت"} <bdi className="font-numeric">{formatNumber(owned)}</bdi> من {formatLectures(total)}
               </>
             )}
           </p>
         </div>
       </div>
       <div className="flex flex-1 items-center gap-12 sm:max-w-[22rem] sm:ms-auto">
-        <div className="h-[8px] flex-1 overflow-hidden rounded-pills bg-fog" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="المحاضرات التي اشتريتها">
+        <div className="h-[8px] flex-1 overflow-hidden rounded-pills bg-fog" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={free ? "المحاضرات التي فتحتها" : "المحاضرات التي اشتريتها"}>
           <div className="h-full rounded-pills bg-success-fg transition-[width] duration-700" style={{ width: `${pct}%` }} />
         </div>
         <bdi dir="ltr" className="font-numeric text-body-sm font-bold text-strong">{pct}%</bdi>
@@ -195,7 +209,6 @@ function LectureRow({
   open,
   onToggle,
   onBuy,
-  courseId,
   rowRef,
 }: {
   rowRef?: Ref<HTMLLIElement>;
@@ -204,19 +217,17 @@ function LectureRow({
   open: boolean;
   onToggle: () => void;
   onBuy: () => void;
-  courseId: string;
 }) {
   const uid = useId();
   const nav = useNavigate();
   const qc = useQueryClient();
   const free = l.price <= 0;
 
-  // Free lecture: "شراء" enrolls at once and opens it.
+  // Free lecture: opens at once, without a code.
   const takeFree = useMutation({
     mutationFn: () => buyLecture(l.id),
     onSuccess: () => {
-      qc.invalidateQueries({ queryKey: ["catalog", "course", courseId] });
-      qc.invalidateQueries({ queryKey: ["catalog", "my-lectures"] });
+      refreshOwned(qc);
       nav(`/user/lectures/${l.id}`);
     },
     onError: (e) => toast.error(errorMessage(e, "تعذّر فتح الحصة")),
@@ -243,9 +254,7 @@ function LectureRow({
         <div className="min-w-0 flex-1">
           <p className="text-body font-semibold text-strong">{l.name}</p>
           <p className="flex flex-wrap items-center gap-x-8 text-caption text-mid-gray">
-            <span>
-              <span className="font-numeric">{formatNumber(l.item_count)}</span> عنصر
-            </span>
+            <span>{itemsLabel(l.item_count)}</span>
             {l.total_seconds > 0 && (
               <span className="inline-flex items-center gap-4">
                 <Clock className="size-[12px]" aria-hidden />
@@ -257,7 +266,7 @@ function LectureRow({
         {l.enrolled ? (
           <span className="inline-flex shrink-0 items-center gap-4 rounded-pills bg-success-soft px-10 py-4 text-caption font-bold text-success-fg">
             <CircleCheck className="size-[14px]" aria-hidden />
-            مشتراة
+            {free ? "مفتوحة" : "مشتراة"}
           </span>
         ) : (
           <span className="shrink-0 font-numeric text-body-sm font-bold text-money">{free ? "مجانية" : formatMoney(l.price)}</span>
@@ -293,7 +302,7 @@ function LectureRow({
               loading={takeFree.isPending}
               onClick={() => (free ? takeFree.mutate() : onBuy())}
             >
-              شراء
+              {free ? "فتح الحصة" : "شراء"}
             </Button>
           )}
         </div>
@@ -304,30 +313,37 @@ function LectureRow({
 
 /* ───────────────────────────── Buy with a code ───────────────────────────── */
 
-function BuyModal({ lecture, courseId, onClose }: { lecture: CatalogLecture | null; courseId: string; onClose: () => void }) {
+function BuyModal({ lecture, onClose }: { lecture: CatalogLecture | null; onClose: () => void }) {
   const qc = useQueryClient();
   const [code, setCode] = useState("");
   const [error, setError] = useState<string | null>(null);
 
-  const close = () => {
-    setCode("");
-    setError(null);
-    onClose();
-  };
-
   const buy = useMutation({
     mutationFn: () => buyLecture(lecture!.id, code.trim()),
-    onSuccess: () => {
-      toast.success("تم شراء الحصة");
-      qc.invalidateQueries({ queryKey: ["catalog", "course", courseId] });
-      qc.invalidateQueries({ queryKey: ["catalog", "my-lectures"] });
-      close();
+    onSuccess: (r) => {
+      // Already open (another tab, by staff) or free by now: the code is still good.
+      if (r.enrolled_lectures === 0 || r.target_type === "free") {
+        toast.success("الحصة مفتوحة في حسابك دون الحاجة إلى الكود. لم يتم استخدامه، فاحتفظ به لحصة أخرى", { duration: 8000 });
+      } else toast.success("تم شراء الحصة");
+      refreshOwned(qc);
+      reset();
     },
     onError: (e) => setError(errorMessage(e, "تعذّر شراء الحصة")),
   });
 
+  const reset = () => {
+    setCode("");
+    setError(null);
+    onClose();
+  };
+  // Stays open until the answer is here: it says whether the code was spent.
+  const close = () => {
+    if (!buy.isPending) reset();
+  };
+
   const submit = (e: FormEvent) => {
     e.preventDefault();
+    if (buy.isPending) return;
     if (!code.trim()) return setError("أدخل كود الحصة");
     setError(null);
     buy.mutate();
@@ -353,7 +369,7 @@ function BuyModal({ lecture, courseId, onClose }: { lecture: CatalogLecture | nu
       <form id="buy-form" onSubmit={submit} className="flex flex-col gap-12" noValidate>
         <p className="text-body-sm text-charcoal">
           أدخل كود الحصة أو كود عرض يشملها. السعر{" "}
-          <span className="font-numeric font-bold text-money">{lecture ? formatMoney(lecture.price) : ""}</span>.
+          <span className="font-numeric font-bold text-money">{lecture ? formatMoney(lecture.price) : ""}</span>
         </p>
         <Field
           label="الكود"

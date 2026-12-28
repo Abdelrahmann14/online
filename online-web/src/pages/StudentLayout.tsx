@@ -122,8 +122,10 @@ function StudentChrome() {
         </div>
       </header>
 
+      {/* Clipped sideways: a tab sliding in starts outside the edge, and a phone
+          then keeps the whole page that much wider. */}
       <main
-        className={`mx-auto ${wide ? "max-w-[120rem]" : "max-w-[80rem]"} px-16 pb-[6rem] pt-20 sm:px-24 sm:pt-24 md:pb-40`}
+        className={`mx-auto overflow-x-clip ${wide ? "max-w-[120rem]" : "max-w-[80rem]"} px-16 pb-[6rem] pt-20 sm:px-24 sm:pt-24 md:pb-40`}
       >
         <div key={location.pathname} className="animate-fade-in-up">
           <Suspense fallback={<Loader />}>

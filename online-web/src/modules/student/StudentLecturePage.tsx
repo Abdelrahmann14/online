@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useParams, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { Collapse, EmptyState, ErrorState, Loader, PageHeader } from "@/components/ui";
+import { Button, Collapse, EmptyState, ErrorState, Loader, PageHeader } from "@/components/ui";
 import {
   Check,
   ChevronDown,
@@ -15,14 +15,14 @@ import {
   Paperclip,
   Play,
   PlayCircle,
-  Ticket,
 } from "@/components/icons";
 import { ApiError, errorMessage } from "@/lib/api";
 import { downloadFile } from "@/lib/download";
-import { catalogLecture, type CatalogItem, type CatalogLectureContent } from "./catalog";
+import { catalogLecture, lectureDoor, refused, type CatalogItem, type CatalogLectureContent, type LectureDoor } from "./catalog";
 import { getExamInfo } from "./examApi";
+import { buyLecture } from "./redeemApi";
 import { completeVideo, playGrant, type PlayGrant } from "./videoApi";
-import { VideoPlayer, type PlayerHandle } from "./VideoPlayer";
+import { clock, latinKey, VideoPlayer, type PlayerHandle } from "./VideoPlayer";
 import { VideoStudyPanel } from "./VideoStudyPanel";
 import { FilePreview, MaterialTypeIcon } from "@/components/FilePreview";
 import { KIND_LABEL, fileKind } from "@/lib/fileKind";
@@ -30,14 +30,12 @@ import { KIND_LABEL, fileKind } from "@/lib/fileKind";
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40";
 const PRIMARY = `inline-flex items-center justify-center gap-8 rounded-buttons bg-aubergine px-16 py-10 text-body-sm font-bold text-white shadow-subtle-2 transition hover:bg-plum-shadow disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS}`;
 const PANEL = "rounded-cards border border-fog bg-pure-white shadow-card";
-const REDEEM =
-  "inline-flex items-center justify-center gap-8 rounded-buttons bg-gold px-16 py-10 text-body-sm font-bold text-ink shadow-subtle-2 transition hover:bg-gold-deep hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40";
 
 type Active = { itemId: string; title: string; grant: PlayGrant };
 
 const media = (q: string) => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(q).matches : false);
 
-/** Lecture content with lock state + limited-view video player.
+/** Lecture content + limited-view video player.
  *  Desktop: content sidebar on the start side, player on the end side. */
 export function StudentLecturePage() {
   const { id = "" } = useParams();
@@ -76,7 +74,7 @@ function LectureView({ id }: { id: string }) {
   // (dev tools, view source, save page, print).
   useEffect(() => {
     const block = (e: globalThis.KeyboardEvent) => {
-      const k = e.key.toLowerCase();
+      const k = latinKey(e);
       const mod = e.ctrlKey || e.metaKey;
       if (
         e.key === "F12" ||
@@ -130,7 +128,11 @@ function LectureView({ id }: { id: string }) {
       // The view just spent shows in the content list (and anywhere it is cached).
       qc.invalidateQueries({ queryKey: ["catalog", "lecture", id] });
     },
-    onError: (e) => toast.error(errorMessage(e, "تعذّر تشغيل الفيديو")),
+    onError: (e) => {
+      toast.error(errorMessage(e, "تعذّر تشغيل الفيديو"));
+      // Hidden, moved behind an exam, or closed since this page was loaded: show it as it is now.
+      if (refused(e)) qc.invalidateQueries({ queryKey: ["catalog", "lecture", id] });
+    },
   });
 
   // Seed with what the server already counts as done, so re-watching a
@@ -147,10 +149,12 @@ function LectureView({ id }: { id: string }) {
       setCompleted((prev) => new Set(prev).add(itemId));
       toast.success("تم تسجيل إكمال الفيديو");
       qc.invalidateQueries({ queryKey: ["stats"] });
-      // Finishing this video may open the next item.
       qc.invalidateQueries({ queryKey: ["catalog", "lecture", id] });
     },
-    onError: () => toast.error("تعذّر تسجيل إكمال الفيديو"),
+    onError: (e) => toast.error(errorMessage(e, "تعذّر تسجيل إكمال الفيديو")),
+    // A line that dropped in the last minute must not cost the student the whole
+    // viewing. Paused while offline, sent when the line is back.
+    retry: (n, e) => n < 5 && !(e instanceof ApiError && e.status >= 400 && e.status < 500),
   });
 
   const download = useMutation({
@@ -166,41 +170,21 @@ function LectureView({ id }: { id: string }) {
 
   const c = contentQ.data;
   const from = navState?.from;
-  // A notification link carries only the video's id: its title comes from the content list.
-  const questionsTitle = questionsFor
-    ? (questionsFor.title ?? c?.items.find((x) => x.id === questionsFor.itemId)?.title ?? "")
-    : "";
+  // A notification link carries only the video's id: its title comes from the
+  // content list. Not in the list (hidden or deleted since): nothing to open.
+  const askedVideo = questionsFor ? c?.items.find((x) => x.type === "video" && x.id === questionsFor.itemId) : undefined;
+  const questionsTitle = askedVideo?.title ?? questionsFor?.title ?? "";
   /** The playing video's panel opens on its questions when those were asked for. */
   const activeAsked = active != null && questionsFor?.itemId === active.itemId ? questionsFor : null;
 
-  if (contentQ.isError) {
-    // Not bought: the content page stays shut; send them back to buy it.
-    const notBought = contentQ.error instanceof ApiError && contentQ.error.status === 403;
+  // A refresh that failed on a weak line keeps what is on screen: replacing it
+  // would stop the video that is playing, and starting it again costs a view.
+  if (contentQ.isError && (!c || refused(contentQ.error))) {
+    if (contentQ.error instanceof ApiError && contentQ.error.status === 403) return <ClosedLecture id={id} />;
     return (
       <div className="flex flex-col gap-24">
         <PageHeader back={{ label: "رجوع" }} title="المحاضرة" />
-        {notBought ? (
-          <EmptyState
-            icon={Lock}
-            title="لم تشتر هذه الحصة بعد"
-            hint={contentQ.error.message}
-            action={
-              <div className="flex flex-wrap items-center justify-center gap-12">
-                <Link
-                  to={`/user/redeem/${id}`}
-                  className="inline-flex items-center gap-8 rounded-buttons bg-aubergine px-16 py-10 text-body-sm font-bold text-white shadow-subtle-2 hover:bg-plum-shadow"
-                >
-                  افتحها بكود
-                </Link>
-                <Link to="/user" className="text-body-sm font-bold text-brand hover:underline">
-                  العودة إلى الكورسات
-                </Link>
-              </div>
-            }
-          />
-        ) : (
-          <ErrorState message="تعذّر تحميل المحاضرة" error={contentQ.error} onRetry={() => contentQ.refetch()} />
-        )}
+        <ErrorState message="تعذّر تحميل المحاضرة" error={contentQ.error} onRetry={() => contentQ.refetch()} />
       </div>
     );
   }
@@ -271,7 +255,10 @@ function LectureView({ id }: { id: string }) {
             )}
           </section>
 
-          {!active && c && questionsFor && (
+          {!active && c && questionsFor && !askedVideo && (
+            <EmptyState compact icon={MonitorPlay} title="هذا الفيديو لم يعد متاحًا" />
+          )}
+          {!active && c && questionsFor && askedVideo && (
             <div className="flex flex-col gap-4">
               {questionsTitle && <h2 className="px-4 text-[20px] font-bold text-strong">{questionsTitle}</h2>}
               <VideoStudyPanel
@@ -280,7 +267,7 @@ function LectureView({ id }: { id: string }) {
                 lectureName={c.name}
                 itemId={questionsFor.itemId}
                 videoTitle={questionsTitle}
-                player={playerApi}
+                player={null}
                 initialTab="questions"
               />
             </div>
@@ -326,6 +313,78 @@ function LectureView({ id }: { id: string }) {
       </div>
     </div>
   );
+}
+
+/* ───────────────────────────── Not open ───────────────────────────── */
+
+const CLOSED_TITLE = { offer: "لم تعد هذه الحصة ضمن العرض الذي اشتريته", staff: "أوقفت الإدارة وصولك إلى هذه الحصة" } as const;
+
+/** Why the lecture does not open for this student, and the way in: at once when it is free, else with a code. */
+function ClosedLecture({ id }: { id: string }) {
+  const qc = useQueryClient();
+  const doorQ = useQuery({ queryKey: ["catalog", "door", id], queryFn: () => lectureDoor(id), staleTime: 0 });
+  const open = useMutation({
+    mutationFn: () => buyLecture(id),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["catalog"] });
+      qc.invalidateQueries({ queryKey: ["stats"] });
+    },
+    onError: (e) => toast.error(errorMessage(e, "تعذّر فتح الحصة")),
+  });
+  const door = doorQ.data;
+  return (
+    <div className="flex flex-col gap-24">
+      <PageHeader back={{ label: "رجوع" }} title={door?.name ?? "المحاضرة"} />
+      {doorQ.isLoading ? (
+        <Loader />
+      ) : !door ? (
+        refused(doorQ.error) ? (
+          <EmptyState icon={Lock} title="هذه الحصة غير متاحة لك" hint={errorMessage(doorQ.error, "")} action={<ToCourses />} />
+        ) : (
+          <ErrorState message="تعذّر تحميل المحاضرة" error={doorQ.error} onRetry={() => doorQ.refetch()} />
+        )
+      ) : (
+        <EmptyState
+          icon={Lock}
+          title={door.closed_by ? CLOSED_TITLE[door.closed_by] : door.free ? "هذه الحصة مجانية" : "لم تشتر هذه الحصة بعد"}
+          hint={doorHint(door)}
+          action={
+            <div className="flex flex-wrap items-center justify-center gap-16">
+              {door.available && door.free && door.closed_by !== "staff" && (
+                <Button loading={open.isPending || open.isSuccess} onClick={() => open.mutate()}>
+                  فتح الحصة
+                </Button>
+              )}
+              {door.available && !door.free && (
+                <Link to={`/user/redeem/${id}`} className={PRIMARY}>
+                  افتحها بكود
+                </Link>
+              )}
+              {door.available ? (
+                <Link to={`/user/courses/${door.course_id}?lecture=${id}`} className="text-body-sm font-bold text-brand hover:underline">
+                  صفحة الكورس
+                </Link>
+              ) : (
+                <ToCourses />
+              )}
+            </div>
+          }
+        />
+      )}
+    </div>
+  );
+}
+
+const ToCourses = () => (
+  <Link to="/user" className="text-body-sm font-bold text-brand hover:underline">
+    العودة إلى الكورسات
+  </Link>
+);
+
+function doorHint(door: LectureDoor): string {
+  if (!door.available) return "الحصة غير متاحة للفتح حاليًا.";
+  if (door.closed_by === "staff") return door.free ? "تواصل مع المسؤول لاستعادته." : "تواصل مع المسؤول لاستعادته، أو افتحها بكود جديد.";
+  return door.free ? "تفتح مباشرة دون كود." : "تفتح بكود الحصة أو بكود عرض يشملها.";
 }
 
 const THEATER_KEY = "online.theater";
@@ -377,16 +436,18 @@ function PlayerPlaceholder() {
 
 /* ───────────────────────────── Content panel ───────────────────────────── */
 
-/** Arabic count: 1 → one, 2 → dual, 3-10 → plural, 11+ → singular. */
+/** Arabic count: 1 → one, 2 → dual, 3-10 → plural, 0 and 11+ → singular. */
 function countOf(n: number, [one, two, few, many]: [string, string, string, string]) {
   if (n === 1) return one;
   if (n === 2) return two;
+  const tail = n % 100;
   return (
     <>
-      {num(n)} {n <= 10 ? few : many}
+      {num(n)} {tail >= 3 && tail <= 10 ? few : many}
     </>
   );
 }
+const TIMES: [string, string, string, string] = ["مرة واحدة", "مرتان", "مرات", "مرة"];
 
 function PanelTitle({ children, meta }: { children: ReactNode; meta?: ReactNode }) {
   return (
@@ -445,7 +506,6 @@ function ContentPanel({
               item={it}
               last={i === items.length - 1}
               lectureId={lectureId}
-              enrolled={content?.enrolled ?? false}
               open={openId === it.id}
               onToggle={() => onToggle(it.id)}
               playing={activeId === it.id}
@@ -482,7 +542,6 @@ function ItemRow({
   item,
   last,
   lectureId,
-  enrolled,
   open,
   onToggle,
   playing,
@@ -497,7 +556,6 @@ function ItemRow({
   item: CatalogItem;
   last: boolean;
   lectureId: string;
-  enrolled: boolean;
   open: boolean;
   onToggle: () => void;
   playing: boolean;
@@ -516,32 +574,31 @@ function ItemRow({
   const examQ = useQuery({
     queryKey: ["exam-info", item.id],
     queryFn: () => getExamInfo(item.id),
-    enabled: !isVideo && !item.locked && !item.blocked && open,
+    enabled: !isVideo && !item.blocked && open,
     staleTime: 30_000,
   });
   const exam = examQ.data;
 
-  const passed = exam?.best_score != null && exam.best_score >= exam.pass_percentage;
   // Server-side progress (survives reloads) + anything finished this visit.
-  const done = completed || item.completed || passed;
-  // Enrolled, but an earlier step isn't finished yet.
-  const blocked = !item.locked && !done && !!item.blocked;
-  const shut = item.locked || blocked;
-  const StatusIcon = done ? Check : shut ? Lock : isVideo ? Play : CircleHelp;
+  const done = completed || item.completed;
+  // Waits behind an exam, also when it was finished before the teacher put that exam in front of it.
+  const blocked = item.blocked;
+  const StatusIcon = done ? Check : blocked ? Lock : isVideo ? Play : CircleHelp;
   const circle = done
     ? "bg-success-soft text-success-fg"
-    : shut
+    : blocked
       ? "border-2 border-carbon/20 bg-canvas text-charcoal"
       : playing
         ? "bg-aubergine text-white"
         : "border-2 border-aubergine bg-canvas text-brand";
-  const status = done ? "مكتمل" : item.locked ? "مغلق" : blocked ? "يفتح بعد الامتحان" : undefined;
+  const status = done ? "مكتمل" : blocked ? "يفتح بعد الامتحان" : undefined;
 
   // Views: the latest play grant if one was issued this visit, else the server's count.
   const viewsUsed = grant ? grant.views_used : (item.views_used ?? 0);
   const maxViews = grant ? grant.max_views : item.max_views;
   const remaining = maxViews != null ? Math.max(0, maxViews - viewsUsed) : null;
   const examMinutes = exam?.duration_minutes ?? item.duration_minutes;
+  const usedUp = exam != null && !exam.resumable && exam.max_attempts != null && exam.attempts_used >= exam.max_attempts;
 
   return (
     <li className="relative">
@@ -568,7 +625,7 @@ function ItemRow({
           {status && <span className="sr-only">{status}</span>}
         </span>
         <span className="min-w-0 flex-1">
-          <span className={`block text-body font-bold ${shut ? "text-charcoal" : "text-strong"}`}>{item.title}</span>
+          <span className={`block text-body font-bold ${blocked && !done ? "text-charcoal" : "text-strong"}`}>{item.title}</span>
           <span className="mt-[2px] flex flex-wrap items-center gap-6 text-caption text-charcoal">
             {isVideo ? "فيديو" : "امتحان"}
             {isVideo && item.duration_seconds != null && item.duration_seconds > 0 && (
@@ -580,7 +637,7 @@ function ItemRow({
                 </span>
               </>
             )}
-            {!isVideo && examMinutes != null && (
+            {!isVideo && examMinutes != null && examMinutes > 0 && (
               <>
                 <span aria-hidden>·</span>
                 <span>{num(examMinutes)} دقيقة</span>
@@ -607,19 +664,7 @@ function ItemRow({
       </button>
 
       <Collapse open={open} id={panelId} labelledBy={headId} className="pb-12 pe-12 ps-[64px] pt-4">
-        {item.locked ? (
-          <div className="flex flex-col gap-10">
-            <p className="text-body-sm text-charcoal">
-              {enrolled ? "هذا العنصر غير متاح لك حاليًا." : "هذا المحتوى مغلق. فعّل المحاضرة بكود لعرضه."}
-            </p>
-            {!enrolled && (
-              <Link to={`/user/redeem/${lectureId}`} className={`${REDEEM} self-start`}>
-                <Ticket className="size-[16px]" aria-hidden />
-                تفعيل كود
-              </Link>
-            )}
-          </div>
-        ) : blocked ? (
+        {blocked ? (
           <p className="text-body-sm text-charcoal">
             {waitingFor ? (
               <>
@@ -632,8 +677,8 @@ function ItemRow({
         ) : isVideo ? (
           <div className="flex flex-col gap-10">
             <dl className="flex flex-wrap gap-x-16 gap-y-4 text-body-sm">
-              <StatRow label="شاهدته">{num(viewsUsed)} مرة</StatRow>
-              <StatRow label="المتبقي">{remaining != null ? <>{num(remaining)} مرة</> : "بلا حد"}</StatRow>
+              <StatRow label="شاهدته">{countOf(viewsUsed, TIMES)}</StatRow>
+              <StatRow label="المتبقي">{remaining != null ? countOf(remaining, TIMES) : "بلا حد"}</StatRow>
             </dl>
             {remaining === 0 && <p className="text-caption text-danger-fg">استنفدت جميع مرات المشاهدة لهذا الفيديو.</p>}
             {!playing && (
@@ -649,7 +694,7 @@ function ItemRow({
               <Loader />
             ) : exam ? (
               <dl className="flex flex-wrap gap-x-16 gap-y-4 text-body-sm">
-                <StatRow label="المدة">{num(exam.duration_minutes)} دقيقة</StatRow>
+                <StatRow label="المدة">{exam.duration_minutes > 0 ? <>{num(exam.duration_minutes)} دقيقة</> : "بلا وقت محدد"}</StatRow>
                 <StatRow label="المحاولات">
                   {exam.max_attempts != null ? num(`${exam.attempts_used} / ${exam.max_attempts}`) : "بلا حد"}
                 </StatRow>
@@ -657,15 +702,18 @@ function ItemRow({
                 {exam.best_score != null && <StatRow label="أفضل نتيجة">{num(`${Math.round(exam.best_score)}%`)}</StatRow>}
               </dl>
             ) : examQ.isError ? (
-              <p className="text-caption text-danger-fg">تعذّر تحميل بيانات الامتحان</p>
+              <p className="flex flex-wrap items-center gap-8 text-caption text-danger-fg">
+                تعذّر تحميل بيانات الامتحان
+                <button type="button" onClick={() => examQ.refetch()} className={`font-bold text-brand hover:underline ${FOCUS}`}>
+                  إعادة المحاولة
+                </button>
+              </p>
             ) : null}
-            {exam && !exam.can_attempt && !exam.resumable && (
-              <p className="text-caption text-danger-fg">لا توجد محاولات متبقية لهذا الامتحان.</p>
-            )}
+            {usedUp && <p className="text-caption text-danger-fg">لا توجد محاولات متبقية لهذا الامتحان.</p>}
             {/* The exam page goes back to this entry (not a new one) when it is done. */}
             <Link to={`/user/exams/${item.id}`} state={{ fromLecture: lectureId }} className={`${PRIMARY} self-start !px-16 !py-8`}>
               <CircleHelp className="size-[16px]" aria-hidden />
-              {exam?.resumable ? "أكمل الامتحان" : "ابدأ الامتحان"}
+              {exam?.resumable ? "أكمل الامتحان" : usedUp ? "صفحة الامتحان" : "ابدأ الامتحان"}
             </Link>
           </div>
         )}
@@ -688,8 +736,6 @@ function MaterialsPanel({
   onDownload: (m: { id: string; title: string }) => void;
 }) {
   const materials = content?.materials ?? [];
-  // Only open files can be previewed; prev/next walks through those.
-  const openFiles = materials.filter((m) => !m.locked);
   const [previewIndex, setPreviewIndex] = useState<number | null>(null);
   return (
     <section>
@@ -705,26 +751,14 @@ function MaterialsPanel({
         </p>
       ) : (
         <ul className="flex flex-col">
-          {materials.map((m) => {
+          {materials.map((m, i) => {
             const busy = downloadingId === m.id;
             const kindLabel = KIND_LABEL[fileKind(m.file_type, m.title)];
-            if (m.locked) {
-              return (
-                <li key={m.id} className="flex items-center gap-12 rounded-[12px] px-12 py-10">
-                  <MaterialTypeIcon mime={m.file_type} name={m.title} className="size-[20px] shrink-0 text-charcoal" />
-                  <span className="min-w-0 flex-1 break-words text-body font-bold text-strong">{m.title}</span>
-                  <span className="inline-flex shrink-0 items-center gap-4 text-caption text-charcoal">
-                    <Lock className="size-[12px]" aria-hidden />
-                    مغلق
-                  </span>
-                </li>
-              );
-            }
             return (
               <li key={m.id} className="flex items-center gap-4 rounded-[12px] transition-colors hover:bg-purple-haze">
                 <button
                   type="button"
-                  onClick={() => setPreviewIndex(openFiles.findIndex((f) => f.id === m.id))}
+                  onClick={() => setPreviewIndex(i)}
                   aria-label={`معاينة ${m.title}`}
                   title="معاينة"
                   className={`flex min-w-0 flex-1 items-center gap-12 rounded-[12px] px-12 py-10 text-start ${FOCUS}`}
@@ -750,16 +784,7 @@ function MaterialsPanel({
           })}
         </ul>
       )}
-      <FilePreview files={openFiles} index={previewIndex} onIndexChange={setPreviewIndex} onClose={() => setPreviewIndex(null)} />
+      <FilePreview files={materials} index={previewIndex} onIndexChange={setPreviewIndex} onClose={() => setPreviewIndex(null)} />
     </section>
   );
-}
-
-/** 754 → "12:34", 3754 → "1:02:34". */
-function clock(total: number): string {
-  const h = Math.floor(total / 3600);
-  const m = Math.floor((total % 3600) / 60);
-  const sec = total % 60;
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return h ? `${h}:${pad(m)}:${pad(sec)}` : `${m}:${pad(sec)}`;
 }

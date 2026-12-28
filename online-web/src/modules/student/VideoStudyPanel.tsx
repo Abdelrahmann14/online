@@ -2,11 +2,11 @@ import { useEffect, useId, useRef, useState, type FormEvent, type KeyboardEvent,
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { useAuth } from "@/auth/AuthContext";
-import { Button, ConfirmDialog, Loader, TabPanel } from "@/components/ui";
+import { Button, ConfirmDialog, ErrorState, Loader, TabPanel } from "@/components/ui";
 import { Clock, Download, Loader2, Lock, MessageCircle, NotebookPen, Pencil, Trash2 } from "@/components/icons";
 import { errorMessage } from "@/lib/api";
 import { downloadNotesPdf } from "@/lib/notesPdf";
-import { ChatComposer, ChatThread, type ChatMessage } from "@/components/Chat";
+import { addSent, ChatComposer, ChatThread, MAX_TEXT, TooLong, useDraft, type ChatMessage } from "@/components/Chat";
 import {
   addNote,
   askQuestion,
@@ -18,6 +18,7 @@ import {
   type VideoComment,
   type VideoNote,
 } from "./feedbackApi";
+import { refused } from "./catalog";
 import { clock, type PlayerHandle } from "./VideoPlayer";
 import { REPLIES_KEY } from "./RepliesBell";
 
@@ -40,7 +41,8 @@ export function VideoStudyPanel({
   lectureName: string;
   itemId: string;
   videoTitle: string;
-  player: RefObject<PlayerHandle | null>;
+  /** Null when the panel is open without the video playing: no moment to pin or jump to. */
+  player: RefObject<PlayerHandle | null> | null;
   initialTab?: Tab;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab);
@@ -98,14 +100,14 @@ function NotesTab({
   lectureName: string;
   itemId: string;
   videoTitle: string;
-  player: RefObject<PlayerHandle | null>;
+  player: RefObject<PlayerHandle | null> | null;
 }) {
   const qc = useQueryClient();
   const { user } = useAuth();
   const key = ["video-notes", itemId];
   const notesQ = useQuery({ queryKey: key, queryFn: () => listNotes(lectureId, itemId) });
   const notes = notesQ.data ?? [];
-  const [text, setText] = useState("");
+  const draft = useDraft(`${user?.id}:note:${itemId}`);
   const [pin, setPin] = useState(true);
   const [editing, setEditing] = useState<VideoNote | null>(null);
   const [removing, setRemoving] = useState<VideoNote | null>(null);
@@ -113,10 +115,10 @@ function NotesTab({
   const listEnd = useRef<HTMLLIElement>(null);
 
   const add = useMutation({
-    mutationFn: () => addNote(lectureId, itemId, text.trim(), pin ? (player.current?.currentTime() ?? null) : null),
-    onSuccess: (n) => {
-      qc.setQueryData<VideoNote[]>(key, (old) => [...(old ?? []), n]);
-      setText("");
+    mutationFn: (v: { body: string; at: number | null }) => addNote(lectureId, itemId, v.body, v.at),
+    onSuccess: async (n, v) => {
+      draft.sent(v.body);
+      await addSent(qc, key, n);
       requestAnimationFrame(() => listEnd.current?.scrollIntoView({ block: "nearest", behavior: "smooth" }));
     },
     onError: (e) => toast.error(errorMessage(e, "تعذّر حفظ الملاحظة")),
@@ -143,8 +145,8 @@ function NotesTab({
 
   const submit = (e?: FormEvent) => {
     e?.preventDefault();
-    if (!text.trim() || add.isPending) return;
-    add.mutate();
+    if (!draft.text.trim() || add.isPending) return;
+    add.mutate({ body: draft.text.trim(), at: pin ? (player?.current?.currentTime() ?? null) : null });
   };
 
   const exportPdf = async () => {
@@ -188,6 +190,9 @@ function NotesTab({
 
       {notesQ.isLoading ? (
         <Loader />
+      ) : notesQ.isError && (!notesQ.data || refused(notesQ.error)) ? (
+        // Never as an empty list: the student would think their notes are gone.
+        <ErrorState message="تعذّر تحميل ملاحظاتك" error={notesQ.error} onRetry={() => notesQ.refetch()} />
       ) : notes.length === 0 ? (
         <div className="flex items-start gap-12 py-4">
           <NotebookPen className="mt-[2px] size-[22px] shrink-0 text-charcoal" aria-hidden />
@@ -202,7 +207,7 @@ function NotesTab({
             <li key={n.id} className="group flex gap-12 py-12">
               <span className="w-[24px] shrink-0 pt-[2px] text-center font-numeric text-body font-bold text-charcoal">{i + 1}</span>
               <div className="min-w-0 flex-1">
-                {n.at_seconds != null && <TimeChip seconds={n.at_seconds} onSeek={(s) => player.current?.seek(s)} />}
+                {n.at_seconds != null && <TimeChip seconds={n.at_seconds} onSeek={player ? (s) => player.current?.seek(s) : undefined} />}
                 {editing?.id === n.id ? (
                   <EditNote
                     initial={n.body}
@@ -211,7 +216,7 @@ function NotesTab({
                     onSave={(body) => save.mutate({ id: n.id, body })}
                   />
                 ) : (
-                  <p className="whitespace-pre-wrap break-words text-body text-strong">{n.body}</p>
+                  <p dir="auto" className="whitespace-pre-wrap break-words text-body text-strong">{n.body}</p>
                 )}
               </div>
               {editing?.id !== n.id && (
@@ -237,28 +242,31 @@ function NotesTab({
         <AutoTextarea
           id="new-note"
           bare
-          value={text}
-          onChange={setText}
+          value={draft.text}
+          onChange={draft.write}
           onSubmit={submit}
           placeholder="اكتب ملاحظة جديدة…"
-          maxLength={2000}
+          maxLength={MAX_TEXT}
         />
         <div className={COMPOSER_BAR}>
-          <label className="flex cursor-pointer items-center gap-8 text-caption text-charcoal">
-            <input type="checkbox" checked={pin} onChange={(e) => setPin(e.target.checked)} className="size-[16px] accent-aubergine" />
-            اربطها بالدقيقة الحالية من الفيديو
-          </label>
-          <div className="flex items-center gap-10">
+          {player && (
+            <label className="flex cursor-pointer items-center gap-8 text-caption text-charcoal">
+              <input type="checkbox" checked={pin} onChange={(e) => setPin(e.target.checked)} className="size-[16px] accent-aubergine" />
+              اربطها بالدقيقة الحالية من الفيديو
+            </label>
+          )}
+          <div className="ms-auto flex items-center gap-10">
             <span className="hidden text-caption text-charcoal sm:inline">
               <bdi dir="ltr">Ctrl + Enter</bdi> للحفظ
             </span>
-            <Button type="submit" loading={add.isPending} disabled={!text.trim()}>
+            <Button type="submit" loading={add.isPending} disabled={!draft.text.trim()}>
               {!add.isPending && <NotebookPen className="size-[16px]" aria-hidden />}
               إضافة الملاحظة
             </Button>
           </div>
         </div>
       </form>
+      {draft.text.length >= MAX_TEXT && <TooLong />}
 
       <ConfirmDialog
         open={removing != null}
@@ -291,7 +299,8 @@ function EditNote({
   const submit = () => v.trim() && onSave(v.trim());
   return (
     <div className="flex flex-col gap-8">
-      <AutoTextarea value={v} onChange={setV} onSubmit={submit} autoFocus maxLength={2000} />
+      <AutoTextarea value={v} onChange={setV} onSubmit={submit} autoFocus maxLength={MAX_TEXT} />
+      {v.length >= MAX_TEXT && <TooLong />}
       <div className="flex gap-8">
         <Button className="!px-16 !py-6" onClick={submit} loading={saving} disabled={!v.trim()}>
           حفظ
@@ -306,7 +315,7 @@ function EditNote({
 
 /* ───────────────────────────── Questions ───────────────────────────── */
 
-function QuestionsTab({ lectureId, itemId, player }: { lectureId: string; itemId: string; player: RefObject<PlayerHandle | null> }) {
+function QuestionsTab({ lectureId, itemId, player }: { lectureId: string; itemId: string; player: RefObject<PlayerHandle | null> | null }) {
   const qc = useQueryClient();
   const { user } = useAuth();
   const key = ["video-thread", itemId];
@@ -327,15 +336,15 @@ function QuestionsTab({ lectureId, itemId, player }: { lectureId: string; itemId
     refetchInterval: 30_000,
   });
   const msgs = threadQ.data ?? [];
-  const [text, setText] = useState("");
+  const draft = useDraft(`${user?.id}:question:${itemId}`);
   const [pin, setPin] = useState(true);
 
   const ask = useMutation({
-    mutationFn: () => askQuestion(lectureId, itemId, text.trim(), pin ? (player.current?.currentTime() ?? null) : null),
-    onSuccess: (c) => {
-      qc.setQueryData<typeof msgs>(key, (old) => [...(old ?? []), c]);
-      setText("");
+    mutationFn: (v: { body: string; at: number | null }) => askQuestion(lectureId, itemId, v.body, v.at),
+    onSuccess: async (c, v) => {
+      draft.sent(v.body);
       toast.success("تم إرسال سؤالك إلى المدرس");
+      await addSent(qc, key, c);
     },
     onError: (e) => toast.error(errorMessage(e, "تعذّر إرسال السؤال")),
   });
@@ -358,27 +367,36 @@ function QuestionsTab({ lectureId, itemId, player }: { lectureId: string; itemId
         أسئلتك هنا خاصة: تصل إلى المدرس فقط، ولا يراها أي طالب آخر. سيظهر الرد هنا.
       </p>
 
-      <ChatThread
-        messages={chat}
-        loading={threadQ.isLoading}
-        onSeek={(s) => player.current?.seek(s)}
-        empty={{ title: "لا توجد أسئلة على هذا الفيديو بعد", hint: "اكتب سؤالك أدناه، ويمكنك إرفاق الدقيقة التي توقفت عندها." }}
-        className="max-h-[480px] pe-4"
-      />
+      {threadQ.isError && (!threadQ.data || refused(threadQ.error)) ? (
+        <ErrorState message="تعذّر تحميل أسئلتك" error={threadQ.error} onRetry={() => threadQ.refetch()} />
+      ) : (
+        <ChatThread
+          messages={chat}
+          loading={threadQ.isLoading}
+          onSeek={player ? (s) => player.current?.seek(s) : undefined}
+          empty={{
+            title: "لا توجد أسئلة على هذا الفيديو بعد",
+            hint: player ? "اكتب سؤالك أدناه، ويمكنك إرفاق الدقيقة التي توقفت عندها." : "اكتب سؤالك أدناه.",
+          }}
+          className="max-h-[480px] pe-4"
+        />
+      )}
 
       <ChatComposer
         id="new-question"
         label="سؤال للمدرس"
-        value={text}
-        onChange={setText}
-        onSend={() => ask.mutate()}
+        value={draft.text}
+        onChange={draft.write}
+        onSend={() => ask.mutate({ body: draft.text.trim(), at: pin ? (player?.current?.currentTime() ?? null) : null })}
         sending={ask.isPending}
         placeholder="اكتب سؤالك للمدرس…"
         options={
-          <label className="flex cursor-pointer items-center gap-8 text-caption text-charcoal">
-            <input type="checkbox" checked={pin} onChange={(e) => setPin(e.target.checked)} className="size-[16px] accent-aubergine" />
-            أرفق الدقيقة التي توقفت عندها
-          </label>
+          player && (
+            <label className="flex cursor-pointer items-center gap-8 text-caption text-charcoal">
+              <input type="checkbox" checked={pin} onChange={(e) => setPin(e.target.checked)} className="size-[16px] accent-aubergine" />
+              أرفق الدقيقة التي توقفت عندها
+            </label>
+          )
         }
       />
     </div>
@@ -387,20 +405,25 @@ function QuestionsTab({ lectureId, itemId, player }: { lectureId: string; itemId
 
 /* ───────────────────────────── Bits ───────────────────────────── */
 
-function TimeChip({ seconds, onSeek, light }: { seconds: number; onSeek: (s: number) => void; light?: boolean }) {
+function TimeChip({ seconds, onSeek }: { seconds: number; onSeek?: (s: number) => void }) {
+  const cls = "mb-4 inline-flex items-center gap-4 rounded-pills bg-purple-haze px-8 py-[2px] text-[12px] font-bold text-brand";
+  const body = (
+    <>
+      <Clock className="size-[12px]" aria-hidden />
+      <bdi dir="ltr" className="font-numeric">
+        {clock(seconds)}
+      </bdi>
+    </>
+  );
+  if (!onSeek) return <span className={cls}>{body}</span>;
   return (
     <button
       type="button"
       onClick={() => onSeek(seconds)}
       title="الانتقال إلى هذه الدقيقة في الفيديو"
-      className={`mb-4 inline-flex items-center gap-4 rounded-pills px-8 py-[2px] text-[12px] font-bold transition ${
-        light ? "bg-white/20 text-white hover:bg-white/30" : "bg-purple-haze text-brand hover:bg-accent-line"
-      }`}
+      className={`${cls} transition hover:bg-accent-line focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40`}
     >
-      <Clock className="size-[12px]" aria-hidden />
-      <bdi dir="ltr" className="font-numeric">
-        {clock(seconds)}
-      </bdi>
+      {body}
     </button>
   );
 }

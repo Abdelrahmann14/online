@@ -5,7 +5,7 @@ import { EmptyState, Loader, ErrorState } from "@/components/ui";
 import { BookOpen, GraduationCap, Pencil, Ticket } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { getProfile } from "./api";
-import { myCourses, myLectures, type CatalogCourse } from "./catalog";
+import { myCourses, type CatalogCourse } from "./catalog";
 import { CourseCard } from "./CourseCard";
 import { CourseContentModal } from "./CourseContentModal";
 import { CourseTypeTabs } from "./CourseTypeTabs";
@@ -21,11 +21,8 @@ export function StudentHome() {
   const gradeLabel = profileQ.data?.grade_label ?? null;
   const noGrade = profileQ.isSuccess && !profileQ.data.grade_id;
 
-  const lecturesQ = useQuery({ queryKey: ["catalog", "my-lectures"], queryFn: myLectures });
-  const ownedIn = new Map<string, number>();
-  for (const l of lecturesQ.data ?? []) if (l.course_id) ownedIn.set(l.course_id, (ownedIn.get(l.course_id) ?? 0) + 1);
   // What the student already opened comes first; the rest keep their order.
-  const started = (c: CatalogCourse) => (ownedIn.has(c.id) ? 0 : 1);
+  const started = (c: CatalogCourse) => (c.owned_count > 0 ? 0 : 1);
   const sorted = [...courses].sort((a, b) => started(a) - started(b));
 
   const center = sorted.filter((c) => c.type === "center");
@@ -49,7 +46,6 @@ export function StudentHome() {
             <CourseCard
               course={c}
               onShowContent={() => setPreviewing(c)}
-              owned={ownedIn.get(c.id)}
               wide={wide}
               showType={!bothTypes}
             />
@@ -100,7 +96,7 @@ export function StudentHome() {
         />
       ) : coursesQ.isLoading ? (
         <Loader />
-      ) : coursesQ.isError ? (
+      ) : coursesQ.isError && !coursesQ.data ? (
         <ErrorState message="تعذّر تحميل الكورسات" error={coursesQ.error} onRetry={() => coursesQ.refetch()} />
       ) : courses.length === 0 ? (
         <EmptyState
