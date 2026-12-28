@@ -25,12 +25,16 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Staff's side of new accounts: who is waiting, the decision, and the rules. */
 @RestController
 @RequestMapping("/api/signup-requests")
 public class SignupRequestController {
+
+    /** A number is linked, even if it is away for a moment. */
+    private static final Set<String> LINKED = Set.of("connected", "reconnecting", "resting");
 
     private final SignupRequestService service;
     private final SignupSettings settings;
@@ -60,7 +64,9 @@ public class SignupRequestController {
     @PostMapping("/approve")
     @PreAuthorize("hasAuthority('PERM_approve:signup:requests')")
     public Map<String, Integer> approve(@Valid @RequestBody Approve req, @AuthenticationPrincipal String staff) {
-        return Map.of("approved", service.approve(req.ids(), req.from(), UUID.fromString(staff)));
+        // Asked here, not in the service: no transaction may wait for the bridge.
+        boolean tell = LINKED.contains(whatsapp.status().state());
+        return Map.of("approved", service.approve(req.ids(), req.from(), UUID.fromString(staff), tell));
     }
 
     @PostMapping("/{id}/reject")

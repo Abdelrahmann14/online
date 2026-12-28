@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -127,9 +128,13 @@ public class SignupRequestService {
      * were approved now. A rejected request may be approved after all, but only
      * from the rejected ones ({@code from}): a list of waiting requests drawn
      * before a colleague refused one must not open that account.
+     *
+     * @param tell a WhatsApp number is linked. Without one no message is made at
+     *             all (owner, 2026-12-28): kept ones would all go out on the day
+     *             a number is linked, to students who signed in long ago
      */
     @Transactional
-    public int approve(List<UUID> ids, String from, UUID staff) {
+    public int approve(List<UUID> ids, String from, UUID staff, boolean tell) {
         List<Map<String, Object>> done = jdbc.queryForList("""
                 update app_user set status = 'active', updated_at = now(), version = version + 1
                  where id in (:ids) and status in (:from)
@@ -140,12 +145,24 @@ public class SignupRequestService {
             UUID id = (UUID) u.get("id");
             decide(id, "approved", null, staff);
             permissionCache.evict(id);
-            if (u.get("phone") != null) {
+            if (tell && u.get("phone") != null) {
                 outbox.add(id, (String) u.get("phone"), "approved",
                         approvedText((String) u.get("first_name"), (String) u.get("email")));
             }
         }
         return done.size();
+    }
+
+    /**
+     * The linked number may be away for a while (its phone, the internet, a rest
+     * WhatsApp asked for); after a day the news is old and is not sent any more.
+     * Runs at the start too, before the first waiting message is sent.
+     */
+    @Scheduled(fixedDelay = 60 * 60_000)
+    void dropOldNews() {
+        jdbc.update("""
+                update whatsapp_message set status = 'failed', error = 'not_connected'
+                 where status = 'queued' and kind = 'approved' and created_at < now() - interval '1 day'""", Map.of());
     }
 
     @Transactional
