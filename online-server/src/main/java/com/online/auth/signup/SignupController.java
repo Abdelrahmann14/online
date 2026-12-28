@@ -1,6 +1,9 @@
 package com.online.auth.signup;
 
+import com.online.auth.LoginRateLimiter;
+import com.online.auth.dto.LoginRequest;
 import com.online.auth.signup.SignupDtos.CodeBody;
+import com.online.auth.signup.SignupDtos.ReturnedForm;
 import com.online.auth.signup.SignupDtos.SignupOptions;
 import com.online.auth.signup.SignupDtos.SignupRequest;
 import com.online.auth.signup.SignupDtos.SignupResult;
@@ -10,6 +13,7 @@ import com.online.whatsapp.PhoneCodeService.CodeSent;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -31,8 +35,10 @@ public class SignupController {
 
     private final SignupService service;
     private final SignupRateLimiter rateLimiter;
+    private final LoginRateLimiter signIns;
 
-    public SignupController(SignupService service, SignupRateLimiter rateLimiter) {
+    public SignupController(SignupService service, SignupRateLimiter rateLimiter, LoginRateLimiter signIns) {
+        this.signIns = signIns;
         this.service = service;
         this.rateLimiter = rateLimiter;
     }
@@ -59,6 +65,34 @@ public class SignupController {
         } finally {
             if (!created) rateLimiter.releaseCreated(ip);
         }
+    }
+
+    /**
+     * The form of a request staff sent back, for whoever knows its password.
+     * It answers whether a password is right, so its tries are the sign-in's tries.
+     */
+    @PostMapping("/returned")
+    public ReturnedForm returned(@Valid @RequestBody LoginRequest req, HttpServletRequest http) {
+        LoginRateLimiter.Attempt attempt = signIns.begin(req.email(), clientIp(http));
+        if (attempt.blocked()) throw tooManySignIns();
+        boolean settled = false;
+        try {
+            ReturnedForm form = service.returned(req.email(), req.password());
+            signIns.succeeded(attempt);
+            settled = true;
+            return form;
+        } catch (BadCredentialsException e) {
+            signIns.failed(attempt);
+            settled = true;
+            if (attempt.accountLocked()) throw tooManySignIns();
+            throw e;
+        } finally {
+            if (!settled) signIns.abandoned(attempt);
+        }
+    }
+
+    private static TooManyAttemptsException tooManySignIns() {
+        return new TooManyAttemptsException("محاولات كثيرة. حاول بعد قليل");
     }
 
     @PostMapping("/codes/{id}")

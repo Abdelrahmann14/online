@@ -3,6 +3,7 @@ package com.online.auth.signup;
 import com.online.auth.security.PermissionService;
 import com.online.auth.signup.SignupRequestDtos.RequestRow;
 import com.online.common.exception.BusinessRuleException;
+import com.online.common.exception.FieldValidationException;
 import com.online.signupform.SignupFieldDtos.Answer;
 import com.online.signupform.SignupFormService;
 import com.online.user.repository.UserSearchRepositoryImpl;
@@ -11,6 +12,7 @@ import com.online.whatsapp.WhatsAppProperties;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
+import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -26,6 +28,10 @@ import java.util.UUID;
  * student finishes the form, with status "pending", which no sign-in accepts;
  * approving it makes it an ordinary active account and tells the student on
  * WhatsApp.
+ *
+ * <p>Rejecting is never final (owner, 2026-12-28): it sends the request back
+ * with what must be corrected. The student reads it when signing in, opens the
+ * same form filled in, and sends it again for another look.
  */
 @Service
 public class SignupRequestService {
@@ -47,19 +53,25 @@ public class SignupRequestService {
         this.props = props;
     }
 
-    /** Called with the account's own insert, in its transaction. */
-    void open(UUID userId) {
-        jdbc.update("insert into signup_request (user_id) values (:u)", new MapSqlParameterSource("u", userId));
+    /** Called with the account's own insert, in its transaction. {@code asked}: what
+     *  staff asked to correct last time, so they see it beside the new one; null = a first request. */
+    void open(UUID userId, String asked) {
+        jdbc.update("insert into signup_request (user_id, reason) values (:u, :asked)",
+                new MapSqlParameterSource("u", userId).addValue("asked", asked));
     }
 
     /**
      * Called before a new account's insert, in its transaction. One statement
      * that looks at the status itself: whoever holds the email by now (another
      * signup sent at the same moment, a request approved meanwhile) must stay.
+     * Returns what staff had asked to correct, or null.
      */
-    void dropRejected(String email) {
-        jdbc.update("delete from app_user where lower(email) = lower(:e) and status = 'rejected'",
-                new MapSqlParameterSource("e", email));
+    String dropRejected(String email) {
+        List<String> asked = jdbc.queryForList("""
+                delete from app_user u where lower(u.email) = lower(:e) and u.status = 'rejected'
+                returning (select r.reason from signup_request r where r.user_id = u.id)""",
+                new MapSqlParameterSource("e", email), String.class);
+        return asked.isEmpty() ? null : asked.get(0);
     }
 
     @Transactional(readOnly = true)
@@ -145,16 +157,25 @@ public class SignupRequestService {
         decide(id, "rejected", SignupDtos.clean(reason), staff);
     }
 
-    /** Why the account can't sign in, in words for its owner. */
+    /**
+     * Why the account can't sign in, in words for its owner. A request sent
+     * back is refused from here, under "returned": that name tells the sign-in
+     * page to offer the form again.
+     */
     @Transactional(readOnly = true)
     public String whyClosed(UUID userId, String status) {
         if ("pending".equals(status)) {
             return "طلبك قيد المراجعة من فريق المنصة. يمكنك تسجيل الدخول بعد الموافقة عليه";
         }
-        List<String> reason = jdbc.queryForList("select reason from signup_request where user_id = :u and reason is not null",
-                new MapSqlParameterSource("u", userId), String.class);
-        return "لم تتم الموافقة على طلبك" + (reason.isEmpty() ? "" : ": " + reason.get(0))
-                + ". يمكنك إرسال طلب جديد ببيانات صحيحة";
+        String reason = reason(userId);
+        throw new FieldValidationException(HttpStatus.FORBIDDEN, "returned", "أعاد فريق المنصة طلبك لتعديله"
+                + (reason == null ? "" : ": " + reason.replaceAll("[.\\s]+$", "")) + ". صحّح بياناتك وأرسل الطلب من جديد");
+    }
+
+    /** What staff asked to correct, or null. */
+    String reason(UUID userId) {
+        return jdbc.queryForList("select reason from signup_request where user_id = :u and reason is not null",
+                new MapSqlParameterSource("u", userId), String.class).stream().findFirst().orElse(null);
     }
 
     String approvedText(String firstName, String email) {

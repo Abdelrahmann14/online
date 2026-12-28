@@ -2,6 +2,7 @@ package com.online.auth.signup;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.online.auth.AuthService;
+import com.online.auth.signup.SignupDtos.ReturnedForm;
 import com.online.auth.signup.SignupDtos.SignupRequest;
 import com.online.auth.signup.SignupDtos.SignupResult;
 import com.online.auth.signup.SignupSettings.Rules;
@@ -12,6 +13,8 @@ import com.online.common.exception.FieldValidationException;
 import com.online.rbac.entity.Role;
 import com.online.rbac.repository.RoleRepository;
 import com.online.signupform.SignupField;
+import com.online.signupform.SignupFieldDtos.ExtraField;
+import com.online.signupform.SignupFieldDtos.FieldView;
 import com.online.signupform.SignupFormService;
 import com.online.user.entity.AppUser;
 import com.online.user.repository.UserRepository;
@@ -24,9 +27,11 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.PlatformTransactionManager;
 
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
@@ -57,6 +62,8 @@ class SignupServiceTest {
     private final SignupRequestService requests = mock(SignupRequestService.class);
     private final PhoneCodeService codes = mock(PhoneCodeService.class);
     private final AuthService auth = mock(AuthService.class);
+    private final PasswordEncoder encoder = mock(PasswordEncoder.class);
+    private final SignupFormService signupForm = mock(SignupFormService.class);
     private final Grade grade = new Grade();
     private SignupService service;
 
@@ -67,9 +74,8 @@ class SignupServiceTest {
         when(grades.findById(grade.getId())).thenReturn(Optional.of(grade));
         RoleRepository roles = mock(RoleRepository.class);
         when(roles.findByName("STUDENT")).thenReturn(Optional.of(new Role()));
-        PasswordEncoder encoder = mock(PasswordEncoder.class);
         when(encoder.encode("secret123")).thenReturn("HASH");
-        SignupFormService form = mock(SignupFormService.class);
+        SignupFormService form = signupForm;
         SignupField parent = new SignupField();
         parent.setFieldKey("parent_phone");
         when(form.validate(anyMap(), eq(PHONE), anyMap()))
@@ -100,7 +106,7 @@ class SignupServiceTest {
         assertThat(saved().getStatus()).isEqualTo("active");
         verify(auth).issueSession(any());
         verifyNoInteractions(codes);
-        verify(requests, never()).open(any());
+        verify(requests, never()).open(any(), any());
     }
 
     @Test
@@ -112,7 +118,7 @@ class SignupServiceTest {
         AppUser u = saved();
         assertThat(u.getStatus()).isEqualTo("pending");
         assertThat(u.getPhoneVerifiedAt()).isNull();
-        verify(requests).open(u.getId());
+        verify(requests).open(u.getId(), null);
         verifyNoInteractions(auth);
     }
 
@@ -162,10 +168,38 @@ class SignupServiceTest {
         assertThatThrownBy(() -> service.register(form())).hasMessageContaining("قيد المراجعة");
         verify(requests, never()).dropRejected(any());
         old.setStatus("rejected");
+        when(requests.dropRejected("ahmed25@gmail.com")).thenReturn("اكتب اسمك الرباعي");
         assertThat(service.register(form()).step()).isEqualTo("review");
         InOrder order = inOrder(requests, users);
         order.verify(requests).dropRejected("ahmed25@gmail.com");
         order.verify(users).saveAndFlush(any());
+        // Staff see beside the corrected request what they had asked for.
+        order.verify(requests).open(any(), eq("اكتب اسمك الرباعي"));
+    }
+
+    @Test
+    void onlyItsOwnerOpensARequestSentBack() {
+        AppUser u = new AppUser();
+        u.setFirstName("أحمد");
+        u.setSecondName("محمد علي");
+        u.setEmail("ahmed25@gmail.com");
+        u.setPasswordHash("HASH");
+        u.setStatus("rejected");
+        when(users.findByEmailIgnoreCase("ahmed25@gmail.com")).thenReturn(Optional.of(u));
+        when(encoder.matches("secret123", "HASH")).thenReturn(true);
+        when(requests.reason(u.getId())).thenReturn("اكتب اسمك الرباعي");
+        when(signupForm.extraFields(u.getId())).thenReturn(List.of(
+                new ExtraField(new FieldView(null, "school", "المدرسة", "text", null, null, List.of(), null, null, true), "النور", "النور"),
+                new ExtraField(new FieldView(null, "city", "المدينة", "text", null, null, List.of(), null, null, true), null, null)));
+
+        ReturnedForm r = service.returned("ahmed25@gmail.com", "secret123");
+        assertThat(r.reason()).isEqualTo("اكتب اسمك الرباعي");
+        assertThat(r.answers()).isEqualTo(Map.of("school", "النور"));
+
+        assertThatThrownBy(() -> service.returned("ahmed25@gmail.com", "guess")).isInstanceOf(BadCredentialsException.class);
+        assertThatThrownBy(() -> service.returned("nobody25@gmail.com", "secret123")).isInstanceOf(BadCredentialsException.class);
+        u.setStatus("active"); // a member's data is not read from here, even with the password
+        assertThatThrownBy(() -> service.returned("ahmed25@gmail.com", "secret123")).hasMessageContaining("ليس في انتظار تعديل");
     }
 
     /** Another signup with the email got in between the check and the insert: it stays, the unique index refuses ours. */

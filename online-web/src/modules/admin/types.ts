@@ -136,6 +136,8 @@ export type OfferSummary = {
   /** Codes generated for this offer, and how many are still unused (older servers omit them). */
   codes_total?: number;
   codes_unused?: number;
+  /** Students who used one of its codes. */
+  buyers?: number;
   /** Cover picture version; null = no picture (older servers omit it). */
   image_version?: number | null;
 };

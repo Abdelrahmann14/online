@@ -1,6 +1,7 @@
 package com.online.auth.signup;
 
 import com.online.auth.security.PermissionService;
+import com.online.common.exception.FieldValidationException;
 import com.online.signupform.SignupFormService;
 import com.online.whatsapp.WhatsAppOutbox;
 import com.online.whatsapp.WhatsAppProperties;
@@ -13,10 +14,14 @@ import java.util.List;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /** Which accounts staff's decisions and a new signup may touch. */
 class SignupRequestServiceTest {
@@ -41,7 +46,20 @@ class SignupRequestServiceTest {
 
     @Test
     void aNewSignupReplacesARejectedAccountOnly() {
-        service.dropRejected("ahmed25@gmail.com");
-        verify(jdbc).update(contains("status = 'rejected'"), org.mockito.ArgumentMatchers.any(SqlParameterSource.class));
+        when(jdbc.queryForList(contains("status = 'rejected'"), any(SqlParameterSource.class), eq(String.class)))
+                .thenReturn(List.of("اكتب اسمك الرباعي"));
+        assertThat(service.dropRejected("ahmed25@gmail.com")).isEqualTo("اكتب اسمك الرباعي");
+    }
+
+    /** The sign-in page offers the form again on seeing "returned". */
+    @Test
+    void aRequestSentBackSaysWhatToCorrect() {
+        when(jdbc.queryForList(anyString(), any(SqlParameterSource.class), eq(String.class)))
+                .thenReturn(List.of("اكتب اسمك الرباعي."));
+        assertThatThrownBy(() -> service.whyClosed(UUID.randomUUID(), "rejected"))
+                .isInstanceOf(FieldValidationException.class)
+                .satisfies(e -> assertThat(((FieldValidationException) e).getErrors().get("returned"))
+                        .contains("اكتب اسمك الرباعي. صحّح"));
+        assertThat(service.whyClosed(UUID.randomUUID(), "pending")).contains("قيد المراجعة");
     }
 }

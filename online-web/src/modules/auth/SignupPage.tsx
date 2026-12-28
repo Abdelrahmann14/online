@@ -11,6 +11,7 @@ import { api, ApiError, errorMessage } from "@/lib/api";
 import { groupByStage } from "@/lib/grades";
 import { AuthShell, PasswordInput } from "./AuthShell";
 import { CodeStep } from "./CodeStep";
+import { arrivedRequest, forgetArrived, type ReturnedRequest } from "./SignupPageReturned";
 import {
   acceptPhone,
   asciiDigits,
@@ -162,6 +163,20 @@ function loadDraft(): Draft {
     return { core: EMPTY, answers: {} };
   }
 }
+/** The form as it was sent, for a request staff sent back. */
+function draftOf(r: ReturnedRequest, password: string): Draft {
+  const core: Core = {
+    ...EMPTY,
+    full_name: cleanName(`${r.first_name} ${r.second_name}`).trim(),
+    email: cleanEmail(r.email),
+    phone: acceptPhone("", r.phone ?? ""),
+    grade_id: r.grade_id ?? "",
+    gender: r.gender ?? "",
+    password,
+    confirm: password,
+  };
+  return { core, answers: r.answers };
+}
 function saveDraft(core: Core, answers: Answers) {
   try {
     const { password: _p, confirm: _c, website: _w, ...rest } = core;
@@ -210,8 +225,9 @@ export function SignupPage() {
   // `open`: the course picked on the landing page, if any: it opens after signup.
   // `inReview`: the account waits for staff. Kept with the page's place in the
   // history, so a refresh does not land on an empty form.
-  const state = location.state as { open?: string; inReview?: "whatsapp" | "site" } | null;
-  const { open, inReview } = state ?? {};
+  // `returned`: staff sent the request back; what they asked to correct (may be empty).
+  const state = location.state as { open?: string; inReview?: "whatsapp" | "site"; returned?: string } | null;
+  const { open, inReview, returned } = state ?? {};
 
   const optionsQ = useQuery({
     queryKey: ["signup-options"],
@@ -220,7 +236,13 @@ export function SignupPage() {
   });
   const fields = useMemo(() => optionsQ.data?.fields ?? [], [optionsQ.data]);
 
-  const [initial] = useState(loadDraft);
+  const [initial] = useState(() => {
+    const arrived = arrivedRequest();
+    if (!arrived) return loadDraft();
+    saveCodeId(null); // a code asked for before belongs to an older form
+    return draftOf(arrived.request, arrived.password);
+  });
+  useEffect(forgetArrived, []);
   const [form, setForm] = useState<Core>(initial.core);
   const [answers, setAnswers] = useState<Answers>(initial.answers);
   const [step, setStep] = useState<Step>(1);
@@ -344,7 +366,7 @@ export function SignupPage() {
     clearDraft();
     if (res.step === "review") {
       // Numbers are being checked = the platform's WhatsApp works, so the approval is announced there.
-      navigate(location.pathname, { replace: true, state: { ...state, inReview: verify ? "whatsapp" : "site" } });
+      navigate(location.pathname, { replace: true, state: { open, inReview: verify ? "whatsapp" : "site" } });
       return;
     }
     creating.current = true;
@@ -500,16 +522,24 @@ export function SignupPage() {
       ) : (
         <>
           <div className="mb-24 flex flex-col gap-6 text-center">
-            <h1 className="text-subheading font-bold text-strong">إنشاء حساب طالب</h1>
-            <p className="text-body-sm text-mid-gray">
-              لديك حساب بالفعل؟{" "}
-              <Link to="/login" state={location.state} className="font-bold text-brand hover:underline">
-                سجّل الدخول
-              </Link>
-            </p>
+            <h1 className="text-subheading font-bold text-strong">{returned != null ? "تعديل طلبك" : "إنشاء حساب طالب"}</h1>
+            {returned == null && (
+              <p className="text-body-sm text-mid-gray">
+                لديك حساب بالفعل؟{" "}
+                <Link to="/login" state={location.state} className="font-bold text-brand hover:underline">
+                  سجّل الدخول
+                </Link>
+              </p>
+            )}
           </div>
 
           <Stepper steps={steps} step={step} onBack={setStep} />
+          {returned && step !== 3 && (
+            <div className="mb-20 flex flex-col gap-4 rounded-buttons bg-gold-soft px-16 py-12 text-body-sm">
+              <b className="text-gold-fg">المطلوب تعديله</b>
+              <p className="whitespace-pre-line break-words text-strong">{returned}</p>
+            </div>
+          )}
 
           <h3 ref={headingRef} tabIndex={-1} className="sr-only">
             الخطوة {step} من {steps.length}: {steps[step - 1].label}
@@ -712,7 +742,7 @@ export function SignupPage() {
               <div className="flex flex-col-reverse gap-12 sm:flex-row">
                 <BackLink label="رجوع" onClick={() => setStep(1)} disabled={submitting} className="h-auto self-stretch sm:self-auto" />
                 <Button type="submit" loading={submitting} className="flex-1">
-                  {verify ? "إرسال كود التأكيد" : "إنشاء الحساب"}
+                  {verify ? "إرسال كود التأكيد" : returned != null ? "إرسال الطلب" : "إنشاء الحساب"}
                 </Button>
               </div>
             </form>

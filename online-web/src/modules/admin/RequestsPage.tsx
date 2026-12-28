@@ -17,7 +17,7 @@ import {
   TabPanel,
   Tabs,
 } from "@/components/ui";
-import { Check, Search, UserPlus, X } from "@/components/icons";
+import { Check, Pencil, Search, UserPlus } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
 import { ApiError, errorMessage } from "@/lib/api";
 import { formatStamp } from "@/lib/format";
@@ -28,13 +28,13 @@ import { SignupRules } from "./SignupRules";
 const TABS: { id: RequestStatus; label: string }[] = [
   { id: "pending", label: "في الانتظار" },
   { id: "approved", label: "تمت الموافقة" },
-  { id: "rejected", label: "مرفوضة" },
+  { id: "rejected", label: "معادة للتعديل" },
 ];
 
 const EMPTY: Record<RequestStatus, string> = {
   pending: "لا توجد طلبات في الانتظار",
   approved: "لم تتم الموافقة على أي طلب بعد",
-  rejected: "لا توجد طلبات مرفوضة",
+  rejected: "لا توجد طلبات في انتظار تعديل من الطلاب",
 };
 
 /** «طلب واحد» / «طلبان» / «5 طلبات» / «12 طلبًا». */
@@ -45,7 +45,7 @@ function requestsCount(n: number): string {
   return `${n} ${r >= 3 && r <= 10 ? "طلبات" : r >= 11 ? "طلبًا" : "طلب"}`;
 }
 
-/** New accounts: staff read what each student wrote, then open the account or refuse it. */
+/** New accounts: staff read what each student wrote, then open the account or send it back to be corrected. */
 export function RequestsPage() {
   const qc = useQueryClient();
   const { hasPermission } = useAuth();
@@ -265,14 +265,20 @@ function RequestCard({
         ))}
       </dl>
 
+      {tab === "pending" && r.reason && (
+        <p className="mt-16 break-words rounded-buttons bg-gold-soft px-12 py-10 text-body-sm text-strong">
+          <b className="text-gold-fg">أعاد الطالب إرساله بعد التعديل.</b> كان المطلوب: {r.reason}
+        </p>
+      )}
+
       {tab !== "pending" && r.decided_at && (
         <div className="mt-16 flex flex-wrap items-center gap-x-12 gap-y-6 text-caption text-mid-gray">
           <span>
-            {tab === "approved" ? "وافق" : "رفض"} {r.decided_by ?? "أحد أعضاء الفريق"} ·{" "}
+            {tab === "approved" ? "وافق" : "أعاده"} {r.decided_by ?? "أحد أعضاء الفريق"} ·{" "}
             <span className="font-numeric">{formatStamp(r.decided_at)}</span>
           </span>
           {tab === "approved" && <MessageState request={r} />}
-          {r.reason && <span className="basis-full text-body-sm text-charcoal">السبب: {r.reason}</span>}
+          {r.reason && <span className="basis-full text-body-sm text-charcoal">المطلوب تعديله: {r.reason}</span>}
         </div>
       )}
 
@@ -284,8 +290,8 @@ function RequestCard({
           </Button>
           {tab === "pending" && (
             <Button variant="outline" disabled={busy} onClick={onReject} className="flex-1 sm:flex-none">
-              <X className="size-[16px]" />
-              رفض
+              <Pencil className="size-[16px]" />
+              طلب تعديل
             </Button>
           )}
         </div>
@@ -327,11 +333,11 @@ function RejectModal({
   const reject = useMutation({
     mutationFn: () => rejectRequest(request.id, reason.trim()),
     onSuccess: () => {
-      toast.success("تم رفض الطلب");
+      toast.success("تمت إعادة الطلب إلى الطالب");
       onDone();
     },
     onError: (e) => {
-      toast.error(errorMessage(e, "تعذّر رفض الطلب"));
+      toast.error(errorMessage(e, "تعذّرت إعادة الطلب"));
       if (e instanceof ApiError && e.status === 409) onDone(); // decided meanwhile
     },
   });
@@ -339,11 +345,11 @@ function RejectModal({
     <Modal
       open
       onClose={onClose}
-      title={`رفض طلب ${request.name}`}
+      title={`طلب تعديل من ${request.name}`}
       footer={
         <>
-          <Button variant="danger" loading={reject.isPending} onClick={() => reject.mutate()}>
-            رفض الطلب
+          <Button loading={reject.isPending} disabled={!reason.trim()} onClick={() => reject.mutate()}>
+            إعادة الطلب إلى الطالب
           </Button>
           <Button variant="ghost" onClick={onClose} disabled={reject.isPending}>
             إلغاء
@@ -353,7 +359,7 @@ function RejectModal({
     >
       <div className="flex flex-col gap-8">
         <label htmlFor="reject-reason" className="text-caption font-semibold text-charcoal">
-          السبب (اختياري)
+          ما الذي يجب أن يعدّله الطالب؟
         </label>
         <textarea
           id="reject-reason"
@@ -365,7 +371,7 @@ function RejectModal({
           className="field-box resize-y"
         />
         <p className="text-caption text-mid-gray">
-          يظهر السبب للطالب عند محاولة تسجيل الدخول، ويستطيع إرسال طلب جديد بالبريد نفسه.
+          يرى الطالب هذه الرسالة عند محاولة تسجيل الدخول، ثم يعدّل بياناته ويرسل الطلب من جديد، ويعود إلى قائمة الانتظار.
         </p>
       </div>
     </Modal>

@@ -3,6 +3,7 @@ package com.online.auth.signup;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.online.auth.AuthService;
+import com.online.auth.signup.SignupDtos.ReturnedForm;
 import com.online.auth.signup.SignupDtos.SignupGrade;
 import com.online.auth.signup.SignupDtos.SignupOptions;
 import com.online.auth.signup.SignupDtos.SignupRequest;
@@ -22,6 +23,7 @@ import com.online.whatsapp.PhoneCodeService.CodeSent;
 import com.online.whatsapp.PhoneCodeService.Proven;
 import com.online.whatsapp.PhoneCodeService.Purpose;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -137,6 +139,23 @@ public class SignupService {
         return codes.state(verificationId, Purpose.signup, null);
     }
 
+    /** What the owner of a request staff sent back wrote in it. Not one transaction: bcrypt is slow (see AuthService). */
+    public ReturnedForm returned(String email, String password) {
+        AppUser u = users.findByEmailIgnoreCase(email).orElse(null);
+        if (u == null || u.getPasswordHash() == null || !passwordEncoder.matches(password, u.getPasswordHash())) {
+            throw new BadCredentialsException("invalid");
+        }
+        if (!"rejected".equals(u.getStatus())) {
+            throw new BusinessRuleException("هذا الطلب ليس في انتظار تعديل منك");
+        }
+        Map<String, Object> answers = new LinkedHashMap<>();
+        form.extraFields(u.getId()).forEach(x -> {
+            if (x.value() != null) answers.put(x.field().key(), x.value());
+        });
+        return new ReturnedForm(requests.reason(u.getId()), u.getFirstName(), u.getSecondName(), u.getEmail(),
+                u.getPhone(), u.getGender(), u.getGradeId(), answers);
+    }
+
     private void checkOpen() {
         if (!props.enabled()) {
             throw new BusinessRuleException(HttpStatus.FORBIDDEN,
@@ -166,8 +185,8 @@ public class SignupService {
     /** In a transaction. The form is checked again: it may have waited half an hour for its code. */
     private SignupResult create(NewStudent s, Instant phoneVerifiedAt) {
         Checked checked = check(s.email(), s.phone(), s.grade_id(), s.answers());
-        // A refused request makes room for the new one with the same email.
-        requests.dropRejected(s.email());
+        // A request sent back for correction makes room for the corrected one, same email.
+        String asked = requests.dropRejected(s.email());
         boolean review = settings.get().review_requests();
         AppUser u = new AppUser();
         u.setFirstName(s.first_name());
@@ -186,7 +205,7 @@ public class SignupService {
         AppUser saved = users.saveAndFlush(u);
         form.store(saved, checked.answers());
         if (review) {
-            requests.open(saved.getId());
+            requests.open(saved.getId(), asked);
             return new SignupResult("review", null, null);
         }
         return new SignupResult("done", null, authService.issueSession(saved));

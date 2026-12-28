@@ -83,6 +83,11 @@ public final class SignupDtos {
         }
     }
 
+    /** A request staff sent back, as its owner wrote it, to correct and send again.
+     *  {@code reason}: what staff asked for. {@code answers}: {field_key: value}. */
+    public record ReturnedForm(String reason, String first_name, String second_name, String email, String phone,
+                               String gender, UUID grade_id, Map<String, Object> answers) {}
+
     public record CodeBody(
             @NotBlank(message = "اكتب الكود المكوّن من 6 أرقام")
             @Pattern(regexp = "[0-9]{6}", message = "الكود 6 أرقام") String code) {

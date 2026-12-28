@@ -2,6 +2,7 @@ import { api, type Page } from "@/lib/api";
 
 /* ── New accounts waiting for staff ── */
 
+/** "rejected" = sent back to the student to correct and send again; never final. */
 export type RequestStatus = "pending" | "approved" | "rejected";
 
 export type SignupRequestRow = {
@@ -17,6 +18,7 @@ export type SignupRequestRow = {
   created_at: string;
   decided_at: string | null;
   decided_by: string | null;
+  /** What the student was asked to correct; on a waiting request, last time. */
   reason: string | null;
   /** The approval message on WhatsApp; null = none. */
   message_status: "queued" | "sent" | "failed" | null;
@@ -41,7 +43,7 @@ export const waitingRequests = () => api.get<{ count: number }>("/signup-request
 export const approveRequests = (ids: string[], from: RequestStatus) =>
   api.post<{ approved: number }>("/signup-requests/approve", { ids, from });
 export const rejectRequest = (id: string, reason: string) =>
-  api.post<void>(`/signup-requests/${id}/reject`, { reason: reason || null });
+  api.post<void>(`/signup-requests/${id}/reject`, { reason });
 export const getSignupSettings = () => api.get<SignupSettings>("/signup-requests/settings");
 /** Only the switch that was turned: a colleague may be turning the other one. */
 export const setSignupSettings = (rules: Partial<SignupRules>) => api.put<SignupSettings>("/signup-requests/settings", rules);

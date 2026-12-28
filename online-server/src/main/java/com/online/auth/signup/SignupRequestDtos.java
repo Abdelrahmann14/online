@@ -1,5 +1,6 @@
 package com.online.auth.signup;
 
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
@@ -26,6 +27,7 @@ public final class SignupRequestDtos {
             Instant created_at,
             Instant decided_at,
             String decided_by,
+            /* What the student was asked to correct; on a waiting request, last time. */
             String reason,
             /* The approval message: queued | sent | failed; null = none. */
             String message_status,
@@ -39,7 +41,10 @@ public final class SignupRequestDtos {
             /* The list they were picked from: pending | rejected; null = either. */
             @Pattern(regexp = "pending|rejected", message = "الحالة غير صالحة") String from) {}
 
-    public record Reject(@Size(max = 300, message = "السبب طويل جدًا (300 حرف كحد أقصى)") String reason) {}
+    /** Sent back to the student, who cannot correct what they are not told. */
+    public record Reject(
+            @NotBlank(message = "اكتب للطالب ما يجب أن يعدّله")
+            @Size(max = 300, message = "النص طويل جدًا (300 حرف كحد أقصى)") String reason) {}
 
     /**
      * @param whatsapp_connected numbers can be checked now
