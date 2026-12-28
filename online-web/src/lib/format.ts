@@ -7,13 +7,18 @@ export function formatNumber(n: number): string {
   return n.toLocaleString("en-US");
 }
 
-/** Money in EGP, Latin digits: 50 -> "50.00 ج.م." */
-/** Total study time for cards: 5400 → "1.5 ساعة", 1500 → "25 دقيقة". */
+/** Total study time for cards: 1500 → "25 دقيقة", 5400 → "1.5 ساعة", 10800 → "3 ساعات". */
 export function formatHours(seconds: number): string {
-  if (seconds <= 0) return "لا يوجد";
-  if (seconds < 3600) return `${Math.max(1, Math.round(seconds / 60))} دقيقة`;
+  if (!(seconds > 0)) return "لا يوجد";
+  const min = Math.max(1, Math.round(seconds / 60));
+  if (min === 1) return "دقيقة واحدة";
+  if (min === 2) return "دقيقتان";
+  if (min < 60) return `${min} ${min <= 10 ? "دقائق" : "دقيقة"}`;
   const h = Math.round((seconds / 3600) * 10) / 10;
-  return `${h.toLocaleString("en-US")} ساعة`;
+  if (h === 1) return "ساعة واحدة";
+  if (h === 2) return "ساعتان";
+  const tail = h % 100;
+  return `${h.toLocaleString("en-US")} ${Number.isInteger(h) && tail >= 3 && tail <= 10 ? "ساعات" : "ساعة"}`;
 }
 
 /** "محاضرة واحدة", "محاضرتان", "5 محاضرات", "12 محاضرة": the counted noun
@@ -49,6 +54,7 @@ export function formatExams(n: number): string {
   return `${formatNumber(n)} ${tail >= 3 && tail <= 10 ? "امتحانات" : tail >= 11 ? "امتحانًا" : "امتحان"}`;
 }
 
+/** Money in EGP, Latin digits: 50 -> "50.00 ج.م." */
 export function formatMoney(amount: number): string {
   return `${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} ج.م.`;
 }
@@ -65,29 +71,22 @@ export function roleLabel(name: string): string {
   return ROLE_LABELS[name] ?? name;
 }
 
-/** Date with Arabic month names but Latin numerals, e.g. "3 مايو 2010". */
-export function formatDate(value: string | Date): string {
-  const d = typeof value === "string" ? new Date(value) : value;
-  return d.toLocaleDateString("ar-EG-u-nu-latn", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-}
+/** Every day and hour on the platform is Cairo's, wherever the device is and
+ *  whatever its clock is set to: the exams, codes and gifts go by it. */
+export const TIME_ZONE = "Africa/Cairo";
 
-export function formatDateTime(value: string | Date): string {
-  const d = typeof value === "string" ? new Date(value) : value;
-  return d.toLocaleString("ar-EG-u-nu-latn", {
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}
+const cairo = (options: Intl.DateTimeFormatOptions) => {
+  const format = new Intl.DateTimeFormat("ar-EG-u-nu-latn", { ...options, timeZone: TIME_ZONE });
+  return (value: string | Date) => {
+    const d = typeof value === "string" ? new Date(value) : value;
+    return Number.isNaN(d.getTime()) ? "غير معروف" : format.format(d);
+  };
+};
+
+/** Date with Arabic month names but Latin numerals, e.g. "3 مايو 2010". */
+export const formatDate = cairo({ day: "numeric", month: "long", year: "numeric" });
+
+export const formatDateTime = cairo({ day: "numeric", month: "long", year: "numeric", hour: "2-digit", minute: "2-digit" });
 
 /** Row timestamp, short and exact (as in Center): "24/9/2026، 9:25 م". */
-export function formatStamp(value: string | Date): string {
-  const d = typeof value === "string" ? new Date(value) : value;
-  return d.toLocaleString("ar-EG-u-nu-latn", { dateStyle: "short", timeStyle: "short" });
-}
+export const formatStamp = cairo({ dateStyle: "short", timeStyle: "short" });

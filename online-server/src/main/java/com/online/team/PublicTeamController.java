@@ -32,7 +32,7 @@ public class PublicTeamController {
 
     @GetMapping("/{id}/photo")
     public ResponseEntity<byte[]> photo(@PathVariable UUID id) {
-        TeamPhoto photo = service.photo(id);
+        TeamPhoto photo = service.publicPhoto(id);
         return ResponseEntity.ok()
                 .contentType(MediaType.parseMediaType(photo.getContentType()))
                 .cacheControl(CacheControl.maxAge(30, TimeUnit.DAYS).cachePublic())

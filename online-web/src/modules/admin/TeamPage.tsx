@@ -19,13 +19,15 @@ import {
 } from "@/components/ui";
 import { ArrowDown, ArrowUp, Eye, EyeOff, ImagePlus, Pencil, Plus, Trash2, UsersRound } from "@/components/icons";
 import { useAuth } from "@/auth/AuthContext";
+import { AuthedImage } from "@/components/AuthedImage";
 import { ApiError, errorMessage } from "@/lib/api";
-import { TEAM_ARCH, teamPhotoUrl } from "@/modules/public/landing/teamApi";
+import { TEAM_ARCH } from "@/modules/public/landing/teamApi";
 import {
   createTeamMember,
   deleteTeamMember,
   listTeam,
   reorderTeam,
+  setTeamMemberActive,
   updateTeamMember,
   uploadTeamPhoto,
   type TeamBody,
@@ -55,8 +57,7 @@ export function TeamPage() {
   };
 
   const toggle = useMutation({
-    mutationFn: (m: TeamMemberAdmin) =>
-      updateTeamMember(m.id, { name: m.name, job: m.job, bio: m.bio, active: !m.active }),
+    mutationFn: (m: TeamMemberAdmin) => setTeamMemberActive(m.id, !m.active),
     onSuccess: (_d, m) => toast.success(m.active ? "لن يظهر في الصفحة الرئيسية" : "سيظهر في الصفحة الرئيسية"),
     onError: (e) => toast.error(errorMessage(e, "تعذّر حفظ التعديل")),
     onSettled: refresh,
@@ -64,7 +65,7 @@ export function TeamPage() {
 
   const reorder = useMutation({
     mutationFn: reorderTeam,
-    onMutate: async (ids) => {
+    onMutate: async ({ ids }) => {
       await qc.cancelQueries({ queryKey: KEY });
       const prev = qc.getQueryData<TeamMemberAdmin[]>(KEY);
       if (prev) {
@@ -81,18 +82,17 @@ export function TeamPage() {
   });
 
   function move(at: number, by: -1 | 1) {
-    const ids = team.map((m) => m.id);
+    const was = team.map((m) => m.id);
+    const ids = [...was];
     [ids[at], ids[at + by]] = [ids[at + by], ids[at]];
-    reorder.mutate(ids);
+    reorder.mutate({ ids, was });
   }
 
   const del = useMutation({
     mutationFn: deleteTeamMember,
-    onSuccess: () => {
-      toast.success("تم الحذف من الفريق");
-      refresh();
-    },
+    onSuccess: () => toast.success("تم الحذف من الفريق"),
     onError: (e) => toast.error(errorMessage(e, "تعذّر الحذف")),
+    onSettled: refresh,
   });
 
   const addButton = canCreate && (
@@ -142,15 +142,15 @@ export function TeamPage() {
                   </IconButton>
                 </div>
               )}
-              <Photo src={teamPhotoUrl(m.id, m.photo_version)} className={`w-[72px] ${m.active ? "" : "opacity-50"}`} />
-              <div className="flex min-w-0 flex-1 flex-col gap-4">
+              <Photo of={m} className={`w-[72px] ${m.active ? "" : "opacity-50"}`} />
+              <div className="flex min-w-0 flex-1 flex-col gap-4 [overflow-wrap:anywhere]">
                 <span className="flex flex-wrap items-center gap-8">
                   <span className={`text-body font-bold ${m.active ? "text-strong" : "text-mid-gray"}`}>{m.name}</span>
                   {!m.active && <Badge tone="warning">مخفي</Badge>}
                   {m.photo_version == null && <Badge tone="warning">بدون صورة، فلن يظهر</Badge>}
                 </span>
                 {m.job && <span className="text-caption font-semibold text-charcoal">{m.job}</span>}
-                <span className="line-clamp-2 text-body-sm text-mid-gray [overflow-wrap:anywhere]">{m.bio}</span>
+                <span className="line-clamp-2 text-body-sm text-mid-gray">{m.bio}</span>
               </div>
               <div className="flex w-full shrink-0 items-center justify-end gap-4 sm:w-auto">
                 {canUpdate && (
@@ -158,6 +158,7 @@ export function TeamPage() {
                     <IconButton
                       label={m.active ? "إخفاء من الصفحة الرئيسية" : "إظهار في الصفحة الرئيسية"}
                       onClick={() => toggle.mutate(m)}
+                      disabled={toggle.isPending && toggle.variables.id === m.id}
                     >
                       {m.active ? <EyeOff className="size-[16px]" /> : <Eye className="size-[16px]" />}
                     </IconButton>
@@ -205,11 +206,14 @@ export function TeamPage() {
   );
 }
 
-function Photo({ src, className }: { src: string | null; className: string }) {
+/** Through the staff address: the public one has no photos of hidden people. */
+const photoPath = (m: TeamMemberAdmin) => (m.photo_version == null ? null : `/team/${m.id}/photo`);
+
+function Photo({ of: m, className }: { of: TeamMemberAdmin; className: string }) {
   return (
     <span className={`block aspect-[4/5] shrink-0 overflow-hidden bg-fog ${className}`} style={{ borderRadius: TEAM_ARCH }}>
-      {src ? (
-        <img src={src} alt="" className="size-full object-cover" />
+      {m.photo_version != null ? (
+        <AuthedImage path={photoPath(m)} version={m.photo_version} className="size-full object-cover" />
       ) : (
         <span className="flex size-full items-center justify-center text-mid-gray">
           <UsersRound className="size-[22px]" />
@@ -239,7 +243,10 @@ function MemberEditor({
   const [picked, setPicked] = useState<Framed | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const file = useRef<HTMLInputElement>(null);
-  const current = member ? teamPhotoUrl(member.id, member.photo_version) : null;
+  const current = member && photoPath(member);
+  /** The person as this form knows them: what the server compares an edit with. */
+  const seen = useRef(member);
+  const qc = useQueryClient();
 
   const set = <K extends keyof TeamBody>(key: K, value: TeamBody[K]) => {
     setForm((f) => ({ ...f, [key]: value }));
@@ -250,7 +257,10 @@ function MemberEditor({
     mutationFn: async () => {
       const photo = picked && (await framedJpeg(picked));
       const body = { ...form, name: form.name.trim(), job: form.job?.trim() || null, bio: form.bio.trim() };
-      const saved = member ? await updateTeamMember(member.id, body) : await createTeamMember(body);
+      const s = seen.current;
+      const saved = s
+        ? await updateTeamMember(s.id, { ...body, seen: { name: s.name, job: s.job, bio: s.bio, active: s.active } })
+        : await createTeamMember(body);
       // The person is saved now: a photo that fails must not look like a failed
       // save, or pressing the button again would add them twice.
       try {
@@ -269,8 +279,14 @@ function MemberEditor({
       }
       onClose();
     },
-    onError: (e) => {
+    onError: async (e) => {
       const errs = e instanceof ApiError ? e.errors : {};
+      if (member && e instanceof ApiError && e.status === 409) {
+        // A colleague was here first. What is typed stays, and saving again is a choice.
+        onSaved();
+        const now = await qc.fetchQuery({ queryKey: KEY, queryFn: listTeam }).catch(() => null);
+        seen.current = now?.find((m) => m.id === member.id) ?? seen.current;
+      }
       if (["name", "job", "bio"].some((k) => errs[k])) setErrors(errs);
       else toast.error(errorMessage(e, "تعذّر الحفظ"));
     },
@@ -323,7 +339,7 @@ function MemberEditor({
               style={{ borderRadius: TEAM_ARCH }}
             >
               {current ? (
-                <img src={current} alt="" className="size-full object-cover" />
+                <AuthedImage path={current} version={member?.photo_version} className="size-full object-cover" />
               ) : (
                 <span className="flex size-full flex-col items-center justify-center gap-6 px-16 text-center">
                   <ImagePlus className="size-[28px] text-brand" />

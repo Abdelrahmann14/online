@@ -18,10 +18,17 @@ public final class TeamDtos {
             @Size(max = 60, message = "الدور طويل جدًا (60 حرفًا كحد أقصى)") String job,
             @NotBlank(message = "الوصف مطلوب")
             @Size(max = 400, message = "الوصف طويل جدًا (400 حرف كحد أقصى)") String bio,
-            @NotNull(message = "حدّد هل الشخص ظاهر") Boolean active
+            @NotNull(message = "حدّد هل الشخص ظاهر") Boolean active,
+            /** The person as the form was opened on, so a colleague's newer edit is not undone unseen. */
+            Seen seen
     ) {}
 
-    public record ReorderBody(@NotNull(message = "الترتيب مطلوب") List<UUID> ids) {}
+    public record Seen(String name, String job, String bio, boolean active) {}
+
+    public record ActiveBody(@NotNull(message = "حدّد هل الشخص ظاهر") Boolean active) {}
+
+    /** `was`: the order the caller was looking at. */
+    public record ReorderBody(@NotNull(message = "الترتيب مطلوب") List<UUID> ids, List<UUID> was) {}
 
     /** What the dashboard sees. */
     public record MemberAdmin(UUID id, String name, String job, String bio, boolean active, Long photo_version) {

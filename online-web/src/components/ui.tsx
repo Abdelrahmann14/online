@@ -4,6 +4,7 @@ import {
   cloneElement,
   forwardRef,
   isValidElement,
+  useCallback,
   useEffect,
   useId,
   useLayoutEffect,
@@ -39,7 +40,7 @@ import {
 /* ────────────────────────────── Button ────────────────────────────── */
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
-  variant?: "primary" | "accent" | "ghost" | "outline" | "danger";
+  variant?: "primary" | "ghost" | "outline" | "danger";
   loading?: boolean;
 };
 
@@ -56,13 +57,12 @@ export function Button({
   const solid = "shadow-[0_2px_8px_-1px_rgba(29,28,29,0.3)] hover:shadow-[0_4px_14px_-2px_rgba(29,28,29,0.38)] hover:-translate-y-px";
   const styles = {
     primary: `bg-aubergine text-white ${solid} hover:bg-plum-shadow`,
-    accent: `bg-gold text-ink ${solid} hover:bg-gold-deep hover:text-white`,
     ghost: "bg-transparent text-brand hover:bg-purple-haze",
     outline: "border border-accent-line bg-pure-white text-brand shadow-subtle-2 hover:bg-purple-haze",
     danger: `bg-danger text-white ${solid} hover:opacity-90`,
   }[variant];
   return (
-    <button className={`${base} ${styles} ${className}`} disabled={disabled || loading} {...rest}>
+    <button className={`${base} ${styles} ${className}`} disabled={disabled || loading} aria-busy={loading || undefined} {...rest}>
       {loading && <Loader2 className="size-[16px] animate-spin" />}
       {children}
     </button>
@@ -99,6 +99,7 @@ export const Field = forwardRef<HTMLInputElement, InputProps>(function Field(
       id={inputId}
       className={`field-box ${className}`}
       aria-invalid={error ? true : undefined}
+      aria-describedby={error ? `${inputId}-error` : undefined}
       {...rest}
       // A placeholder is required for the float-on-value rule (:placeholder-shown).
       placeholder={rest.placeholder || " "}
@@ -113,7 +114,7 @@ export const Field = forwardRef<HTMLInputElement, InputProps>(function Field(
       ) : (
         input
       )}
-      {error && <FieldError message={error} />}
+      {error && <FieldError id={`${inputId}-error`} message={error} />}
     </div>
   );
 });
@@ -161,10 +162,10 @@ export function FloatField({
   );
 }
 
-export function FieldError({ message }: { message: string }) {
+export function FieldError({ message, id }: { message: string; id?: string }) {
   return (
-    <p className="flex items-center gap-6 text-caption text-danger-fg">
-      <AlertCircle className="size-[16px]" />
+    <p id={id} className="flex items-center gap-6 text-caption text-danger-fg">
+      <AlertCircle className="size-[16px] shrink-0" aria-hidden />
       {message}
     </p>
   );
@@ -289,6 +290,10 @@ export function Badge({
  *  ConfirmDialog opened over a form modal). */
 const modalStack: symbol[] = [];
 
+/** Escape presses that belong to an open list or date picker: they close it,
+ *  not the form under it with everything typed there. */
+const popoverEscapes = new WeakSet<Event>();
+
 const FOCUSABLE =
   'a[href], area[href], button:not([disabled]), input:not([disabled]):not([type="hidden"]), select:not([disabled]), textarea:not([disabled]), iframe, [contenteditable="true"], [tabindex]:not([tabindex="-1"])';
 
@@ -328,17 +333,24 @@ export function Modal({
     };
   }, [open, token]);
 
+  const titleId = useId();
+  const dialogRef = useRef<HTMLDivElement>(null);
+  const footerRef = useRef<HTMLDivElement>(null);
+
+  // While its own button is at work the dialog stays: closing it would look like
+  // cancelling, and the answer would then close whatever was opened after it.
+  const close = useCallback(() => {
+    if (!footerRef.current?.querySelector('[aria-busy="true"]')) onClose();
+  }, [onClose]);
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && modalStack[modalStack.length - 1] === token) onClose();
+      if (e.key === "Escape" && modalStack[modalStack.length - 1] === token && !popoverEscapes.has(e)) close();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [open, onClose, token]);
-
-  const titleId = useId();
-  const dialogRef = useRef<HTMLDivElement>(null);
+  }, [open, close, token]);
 
   // Focus moves into the dialog on open and back to whatever had it before
   // once the dialog closes. The dialog itself takes it (unless a child used
@@ -381,8 +393,9 @@ export function Modal({
   // Backdrop click does NOTHING by default (plan §8.2) so typed input is never lost.
   return createPortal(
     <div
+      data-modal
       onMouseDown={(e) => {
-        if (dismissible && e.target === e.currentTarget) onClose();
+        if (dismissible && e.target === e.currentTarget) close();
       }}
       className="fixed inset-0 z-50 flex items-center justify-center bg-ink/50 p-16 backdrop-blur-sm animate-fade-in"
     >
@@ -393,16 +406,25 @@ export function Modal({
         aria-labelledby={titleId}
         tabIndex={-1}
         onKeyDown={onKeyDown}
-        className={`flex max-h-[90vh] w-full ${wide ? "max-w-3xl" : "max-w-lg"} flex-col overflow-hidden rounded-cards bg-pure-white shadow-pop outline-none animate-scale-in`}
+        className={`group/modal flex max-h-full w-full sm:max-h-[92%] ${wide ? "max-w-3xl" : "max-w-lg"} flex-col overflow-hidden rounded-cards bg-pure-white shadow-pop outline-none animate-scale-in`}
       >
-        <div className="flex items-center justify-between border-b border-fog bg-canvas px-24 py-16">
-          <h2 id={titleId} className="text-body font-bold text-strong">{title}</h2>
-          <button onClick={onClose} className="rounded-buttons p-6 text-mid-gray transition hover:bg-purple-haze hover:text-strong" aria-label="إغلاق">
+        <div className="flex items-center justify-between gap-12 border-b border-fog bg-canvas px-24 py-16">
+          <h2 id={titleId} className="min-w-0 text-body font-bold text-strong [overflow-wrap:anywhere]">{title}</h2>
+          <button
+            type="button"
+            onClick={close}
+            className="shrink-0 rounded-buttons p-6 text-mid-gray transition hover:bg-purple-haze hover:text-strong group-has-[[data-modal-footer]_[aria-busy=true]]/modal:cursor-not-allowed group-has-[[data-modal-footer]_[aria-busy=true]]/modal:opacity-40"
+            aria-label="إغلاق"
+          >
             <X className="size-5" />
           </button>
         </div>
         <div className="flex-1 overflow-y-auto px-24 py-20">{children}</div>
-        {footer && <div className="flex justify-start gap-8 border-t border-fog px-24 py-16">{footer}</div>}
+        {footer && (
+          <div ref={footerRef} data-modal-footer className="flex flex-wrap justify-start gap-8 border-t border-fog px-24 py-16">
+            {footer}
+          </div>
+        )}
       </div>
     </div>,
     document.body,
@@ -455,7 +477,7 @@ export function ConfirmDialog({
         </>
       }
     >
-      <p className="text-body-sm text-charcoal">{message}</p>
+      <p className="text-body-sm text-charcoal [overflow-wrap:anywhere]">{message}</p>
     </Modal>
   );
 }
@@ -495,22 +517,25 @@ export function Select({
         )}
         error={error}
       >
-        {(close) => (
-          <ul className="max-h-64 overflow-y-auto">
+        {(close, listId) => (
+          <ul id={listId} role="listbox" aria-label={label} className="max-h-64 overflow-y-auto">
             {options.map((o) => (
-              <li key={o.value}>
+              <li key={o.value} role="presentation">
                 <button
                   type="button"
+                  role="option"
+                  aria-selected={o.value === value}
+                  tabIndex={-1}
                   onClick={() => {
                     onChange(o.value);
                     close();
                   }}
-                  className={`flex w-full items-center justify-between rounded-[8px] px-12 py-8 text-start text-body-sm transition ${
+                  className={`flex w-full items-center justify-between gap-8 rounded-[8px] px-12 py-8 text-start text-body-sm transition ${
                     o.value === value ? "bg-purple-haze font-semibold text-brand" : "text-charcoal hover:bg-purple-haze"
                   }`}
                 >
-                  {o.label}
-                  {o.value === value && <Check className="size-[16px]" />}
+                  <span className="min-w-0 [overflow-wrap:anywhere]">{o.label}</span>
+                  {o.value === value && <Check className="size-[16px] shrink-0" aria-hidden />}
                 </button>
               </li>
             ))}
@@ -551,17 +576,20 @@ export function MultiSelect({
           </span>
         )}
       >
-        {() => (
-          <ul className="max-h-64 overflow-y-auto">
+        {(_close, listId) => (
+          <ul id={listId} role="listbox" aria-multiselectable aria-label={label} className="max-h-64 overflow-y-auto">
             {options.map((o) => (
-              <li key={o.value}>
+              <li key={o.value} role="presentation">
                 <button
                   type="button"
+                  role="option"
+                  aria-selected={values.includes(o.value)}
+                  tabIndex={-1}
                   onClick={() => toggle(o.value)}
                   className="flex w-full items-center gap-8 rounded-[8px] px-12 py-8 text-start text-body-sm text-charcoal transition hover:bg-purple-haze"
                 >
                   <span
-                    className={`flex size-[16px] items-center justify-center rounded-tags border ${
+                    className={`flex size-[16px] shrink-0 items-center justify-center rounded-tags border ${
                       values.includes(o.value) ? "border-aubergine bg-aubergine text-white" : "border-mid-gray"
                     }`}
                   >
@@ -579,7 +607,8 @@ export function MultiSelect({
 }
 
 /** Shared portal dropdown: positions a panel under the trigger, closes on
- *  outside click / Escape. */
+ *  outside click / Escape. From the keyboard: Enter, Space or an arrow opens it
+ *  on the chosen option, arrows move, Tab closes it and goes on. */
 function Dropdown({
   trigger,
   children,
@@ -588,7 +617,7 @@ function Dropdown({
   filled,
 }: {
   trigger: (open: boolean) => ReactNode;
-  children: (close: () => void) => ReactNode;
+  children: (close: () => void, listId: string) => ReactNode;
   error?: string;
   label?: string;
   filled?: boolean;
@@ -597,8 +626,47 @@ function Dropdown({
   const btnRef = useRef<HTMLButtonElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
   const id = useId();
+  const listId = `${id}-list`;
   // Under its own field (above it near the bottom of the screen), following it while anything scrolls.
   const panelStyle = usePopoverStyle(open, btnRef, panelRef);
+  const placed = panelStyle.visibility !== "hidden";
+
+  // The panel sits at the end of <body>, out of Tab's way: the keyboard is taken
+  // to it on opening and back to the field on closing.
+  const byKeyboard = useRef(false);
+  const options = () => [...(panelRef.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? [])];
+  function openAt(keyboard: boolean) {
+    byKeyboard.current = keyboard;
+    setOpen(true);
+  }
+  function close() {
+    btnRef.current?.focus({ preventScroll: true });
+    setOpen(false);
+  }
+  useEffect(() => {
+    if (!open || !placed || !byKeyboard.current) return;
+    byKeyboard.current = false;
+    const all = options();
+    (all.find((o) => o.getAttribute("aria-selected") === "true") ?? all[0])?.focus();
+  }, [open, placed]);
+
+  function onPanelKey(e: ReactKeyboardEvent) {
+    // Tab goes on from the field, and a dialog around it still keeps it inside.
+    if (e.key === "Tab") return close();
+    e.stopPropagation();
+    if (e.key === "Escape") return close();
+    const all = options();
+    const at = all.indexOf(document.activeElement as HTMLElement);
+    const to =
+      e.key === "ArrowDown" ? Math.min(at + 1, all.length - 1)
+      : e.key === "ArrowUp" ? Math.max(at - 1, 0)
+      : e.key === "Home" ? 0
+      : e.key === "End" ? all.length - 1
+      : -1;
+    if (to < 0) return;
+    e.preventDefault();
+    all[to]?.focus();
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -610,7 +678,11 @@ function Dropdown({
         setOpen(false);
       }
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      if (panelRef.current?.contains(document.activeElement)) btnRef.current?.focus({ preventScroll: true });
+      setOpen(false);
+    };
     document.addEventListener("mousedown", onDocClick);
     document.addEventListener("keydown", onKey);
     return () => {
@@ -624,9 +696,17 @@ function Dropdown({
       ref={btnRef}
       id={id}
       type="button"
-      onClick={() => setOpen((o) => !o)}
+      // A press of Enter or Space arrives as a click without a mouse (detail 0).
+      onClick={(e) => (open ? setOpen(false) : openAt(e.detail === 0))}
+      onKeyDown={(e) => {
+        if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+        e.preventDefault();
+        if (!open) return openAt(true);
+        options()[0]?.focus();
+      }}
       aria-haspopup="listbox"
       aria-expanded={open}
+      aria-controls={open ? listId : undefined}
       data-open={open ? "true" : undefined}
       data-invalid={error ? "true" : undefined}
       className="field-box flex items-center justify-between gap-8 pe-12 text-start"
@@ -649,9 +729,10 @@ function Dropdown({
           <div
             ref={panelRef}
             style={panelStyle}
+            onKeyDown={onPanelKey}
             className="no-scrollbar z-[60] overflow-y-auto rounded-[12px] border border-fog bg-pure-white p-4 shadow-lg animate-scale-in"
           >
-            {children(() => setOpen(false))}
+            {children(close, listId)}
           </div>,
           document.body,
         )}
@@ -721,9 +802,14 @@ export function usePopoverStyle(
     place();
     const ro = new ResizeObserver(place);
     if (panelRef.current) ro.observe(panelRef.current);
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key === "Escape") popoverEscapes.add(e);
+    };
     window.addEventListener("resize", place);
     window.addEventListener("scroll", place, true);
+    window.addEventListener("keydown", onEscape, true);
     return () => {
+      window.removeEventListener("keydown", onEscape, true);
       ro.disconnect();
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
@@ -797,7 +883,11 @@ export function Table<T>({
             <tr
               key={keyOf(row)}
               onClick={() => onRowClick?.(row)}
-              className={`border-b border-fog last:border-0 ${onRowClick ? "cursor-pointer transition-colors hover:bg-purple-haze" : ""}`}
+              tabIndex={onRowClick ? 0 : undefined}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && e.target === e.currentTarget) onRowClick?.(row);
+              }}
+              className={`border-b border-fog last:border-0 ${onRowClick ? "cursor-pointer transition-colors hover:bg-purple-haze focus-visible:-outline-offset-2" : ""}`}
             >
               {columns.map((c, i) => (
                 <td key={i} className={`px-16 py-12 text-strong ${c.className ?? ""}`}>
@@ -889,6 +979,7 @@ export function Pagination({
         <div className="flex items-center gap-6">
           {/* RTL: right chevron = previous, left chevron = next. */}
           <button
+            type="button"
             onClick={() => onPage(page - 1)}
             disabled={current === 1}
             aria-label="السابق"
@@ -902,6 +993,7 @@ export function Pagination({
             ) : (
               <button
                 key={p}
+                type="button"
                 onClick={() => onPage(p - 1)}
                 aria-current={p === current ? "page" : undefined}
                 className={`${cell} ${
@@ -915,6 +1007,7 @@ export function Pagination({
             ),
           )}
           <button
+            type="button"
             onClick={() => onPage(page + 1)}
             disabled={current === totalPages}
             aria-label="التالي"
@@ -973,16 +1066,27 @@ export function Tabs({
   active: string;
   onChange: (id: string) => void;
 }) {
+  // RTL: the left arrow goes to the next tab.
+  const onKeyDown = (e: ReactKeyboardEvent<HTMLDivElement>) => {
+    const by = e.key === "ArrowLeft" ? 1 : e.key === "ArrowRight" ? -1 : 0;
+    if (!by) return;
+    e.preventDefault();
+    const next = (tabs.findIndex((t) => t.id === active) + by + tabs.length) % tabs.length;
+    onChange(tabs[next].id);
+    e.currentTarget.querySelectorAll<HTMLElement>('[role="tab"]')[next]?.focus();
+  };
   return (
     // The base line is an inset shadow, not a border the tabs overlap with
     // -mb-px: that 1px overflow made the scroll container show a tiny
     // vertical scrollbar. Still swipeable sideways on narrow screens.
-    <div role="tablist" className="no-scrollbar flex gap-4 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-fog)]">
+    <div role="tablist" onKeyDown={onKeyDown} className="no-scrollbar flex gap-4 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-fog)]">
       {tabs.map((t) => (
         <button
           key={t.id}
+          type="button"
           role="tab"
           aria-selected={active === t.id}
+          tabIndex={active === t.id ? 0 : -1}
           onClick={() => onChange(t.id)}
           className={`shrink-0 whitespace-nowrap border-b-2 px-16 py-10 text-body-sm transition ${
             active === t.id
@@ -1027,7 +1131,7 @@ export function Collapse({
       onTransitionEnd={(e) => {
         if (e.target === e.currentTarget && !open) setKeep(false);
       }}
-      className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${
+      className={`grid transition-[grid-template-rows,opacity] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] ${
         open ? "grid-rows-[1fr] opacity-100" : "grid-rows-[0fr] opacity-0"
       }`}
     >

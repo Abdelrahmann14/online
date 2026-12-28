@@ -27,9 +27,12 @@ function glide(e: MouseEvent<HTMLAnchorElement>) {
   window.history.replaceState(window.history.state, "", hash);
 }
 
-/** Public/marketing shell: ink header that continues the hero, notebook footer. */
+/** Public/marketing shell: ink header that continues the hero, and the footer. */
 export function PublicLayout() {
-  const { user, isAdmin } = useAuth();
+  const { user, isAdmin, loading, restoreError } = useAuth();
+  // A saved session still being checked, or that could not be: not a visitor, so
+  // no «إنشاء حساب» that turns into «حسابي» a moment later.
+  const signedIn = !!user || loading || !!restoreError;
   // «آخر المحاضرات» is left out of the page when there is nothing to show.
   const overview = usePublicOverview();
   const hasLatest = overview.isPending || !!overview.data?.grades.some((g) => g.latest.length > 0);
@@ -66,7 +69,7 @@ export function PublicLayout() {
           </nav>
           <div className="flex items-center gap-4">
             <ThemeToggle className="flex size-[36px] shrink-0 items-center justify-center rounded-buttons text-lavender-mist/80 transition hover:bg-nav-hover hover:text-nav-hover-fg" />
-            {user ? (
+            {signedIn ? (
               <Link
                 to={isAdmin ? "/admin" : "/user"}
                 className="inline-flex items-center gap-8 whitespace-nowrap rounded-buttons bg-gold px-12 py-10 text-body-sm font-bold text-ink max-[374px]:px-8 max-[374px]:text-[12px] transition hover:bg-gold-deep hover:text-white sm:px-16"

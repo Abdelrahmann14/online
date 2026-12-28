@@ -18,5 +18,5 @@ export function useTeam() {
   });
 }
 
-export const teamPhotoUrl = (id: string, version: number | null) =>
-  version == null ? null : `${API_BASE_URL}/public/team/${id}/photo?v=${version}`;
+export const teamPhotoUrl = (id: string, version: number) =>
+  `${API_BASE_URL}/public/team/${id}/photo?v=${version}`;

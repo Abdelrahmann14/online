@@ -189,6 +189,11 @@ function Arcade({ people }: { people: TeamMember[] }) {
   const onMove = (e: PointerEvent<HTMLDivElement>) => {
     const g = drag.current;
     if (!g) return;
+    // Let go of outside the row, before it was being dragged: nothing is held any more.
+    if (!e.buttons) {
+      drag.current = null;
+      return;
+    }
     const dx = e.clientX - g.x;
     if (!g.moved) {
       if (Math.abs(dx) < 6) return;
@@ -274,7 +279,7 @@ function Arcade({ people }: { people: TeamMember[] }) {
               </svg>
               <div className="relative overflow-hidden bg-canvas" style={{ borderRadius: TEAM_ARCH }}>
                 <img
-                  src={teamPhotoUrl(m.id, m.photo_version)!}
+                  src={teamPhotoUrl(m.id, m.photo_version)}
                   alt=""
                   width={720}
                   height={900}
@@ -306,7 +311,7 @@ function Arcade({ people }: { people: TeamMember[] }) {
               role={n > 1 ? "tabpanel" : undefined}
               id={`${uid}-panel-${i}`}
               aria-labelledby={n > 1 ? `${uid}-tab-${i}` : undefined}
-              className={`col-start-1 row-start-1 text-center ${i === front ? "" : "invisible"}`}
+              className={`col-start-1 row-start-1 min-w-0 text-center [overflow-wrap:anywhere] ${i === front ? "" : "invisible"}`}
             >
               <h3 className="text-[1.75rem] font-extrabold leading-snug text-strong sm:text-[2.25rem]">
                 <PenMark kind="underline">
@@ -320,7 +325,7 @@ function Arcade({ people }: { people: TeamMember[] }) {
               )}
               <p
                 data-about
-                className={`whitespace-pre-line text-pretty text-body leading-[1.9] text-charcoal [overflow-wrap:anywhere] ${m.job ? "mt-8" : "mt-20"}`}
+                className={`whitespace-pre-line text-pretty text-body leading-[1.9] text-charcoal ${m.job ? "mt-8" : "mt-20"}`}
               >
                 {m.bio}
               </p>
@@ -389,7 +394,7 @@ function Face({
       className="group relative size-[52px] rounded-pills bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 focus-visible:ring-offset-4 focus-visible:ring-offset-canvas sm:size-[60px]"
     >
       <img
-        src={teamPhotoUrl(person.id, person.photo_version)!}
+        src={teamPhotoUrl(person.id, person.photo_version)}
         alt=""
         loading="lazy"
         decoding="async"

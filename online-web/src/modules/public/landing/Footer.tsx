@@ -58,9 +58,9 @@ export function Footer() {
             </PenMark>
           </h2>
           <ul className="flex gap-12">
-            {LINKS.map((l) => (
-              <li key={l.key} data-link>
-                <SocialLink {...l} href={site.social[l.key]} />
+            {LINKS.map(({ key, ...l }) => (
+              <li key={key} data-link>
+                <SocialLink {...l} href={site.social[key]} />
               </li>
             ))}
           </ul>

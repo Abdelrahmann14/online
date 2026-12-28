@@ -9,7 +9,13 @@ export type Grade = {
 };
 
 /** Grade as the super admin manages it, with what points at it. */
-export type GradeAdmin = Grade & { courses: number; offers: number; students: number };
+export type GradeAdmin = Grade & {
+  courses: number;
+  offers: number;
+  students: number;
+  /** Signups of this grade not accepted yet. */
+  requests?: number;
+};
 
 export type Permission = { id: string; code: string };
 

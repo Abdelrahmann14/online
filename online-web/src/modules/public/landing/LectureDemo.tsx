@@ -23,7 +23,8 @@ const clock = (p: number) => {
  */
 export const LectureDemo = memo(function LectureDemo({ onStep }: { onStep: (step: number) => void }) {
   const ref = useRef<HTMLDivElement>(null);
-  const tl = useRef<gsap.core.Timeline | null>(null);
+  /** Everything that loops here. */
+  const loops = useRef<gsap.core.Animation[]>([]);
   const seen = useRef(false);
 
   useGSAP(
@@ -147,12 +148,12 @@ export const LectureDemo = memo(function LectureDemo({ onStep }: { onStep: (step
         swap("mine-get", "mine-done");
         t.to($("hand"), { autoAlpha: 0, duration: 0.3 }, "+=0.3");
 
-        tl.current = t;
-        if (seen.current) t.play();
         // Alive, not a still: the teacher moves a little while the lesson runs.
-        gsap.to($("teacher"), { y: -3, rotation: 0.6, transformOrigin: "50% 100%", duration: 2.2, ease: "sine.inOut", yoyo: true, repeat: -1 });
+        const sway = gsap.to($("teacher"), { y: -3, rotation: 0.6, transformOrigin: "50% 100%", duration: 2.2, ease: "sine.inOut", yoyo: true, repeat: -1, paused: true });
+        loops.current = [t, sway];
+        if (seen.current) loops.current.forEach((a) => a.play());
         return () => {
-          tl.current = null;
+          loops.current = [];
           typed.textContent = wasTyped;
           typed.style.opacity = "";
           video.p = SEEN;
@@ -170,8 +171,7 @@ export const LectureDemo = memo(function LectureDemo({ onStep }: { onStep: (step
     const io = new IntersectionObserver(
       ([e]) => {
         seen.current = e.isIntersecting;
-        if (e.isIntersecting) tl.current?.play();
-        else tl.current?.pause();
+        loops.current.forEach((a) => (e.isIntersecting ? a.play() : a.pause()));
       },
       { threshold: 0.35 },
     );
@@ -179,7 +179,7 @@ export const LectureDemo = memo(function LectureDemo({ onStep }: { onStep: (step
     return () => {
       io.disconnect();
       seen.current = false;
-      tl.current?.pause(0);
+      loops.current.forEach((a) => a.pause(0));
     };
   }, []);
 

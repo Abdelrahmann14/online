@@ -297,10 +297,14 @@ export const reorderGrades = (ids: string[]) => api.put<GradeAdmin[]>("/grades/o
 /* ── Team (landing page) ── */
 
 export type TeamBody = { name: string; job: string | null; bio: string; active: boolean };
+/** `seen`: the person as the form was opened on; a colleague's newer edit answers 409. */
+export type TeamEdit = TeamBody & { seen: TeamBody };
 
 export const listTeam = () => api.get<TeamMemberAdmin[]>("/team");
 export const createTeamMember = (body: TeamBody) => api.post<TeamMemberAdmin>("/team", body);
-export const updateTeamMember = (id: string, body: TeamBody) => api.put<TeamMemberAdmin>(`/team/${id}`, body);
+export const updateTeamMember = (id: string, body: TeamEdit) => api.put<TeamMemberAdmin>(`/team/${id}`, body);
+export const setTeamMemberActive = (id: string, active: boolean) => api.put<TeamMemberAdmin>(`/team/${id}/active`, { active });
 export const deleteTeamMember = (id: string) => api.del<void>(`/team/${id}`);
-export const reorderTeam = (ids: string[]) => api.put<TeamMemberAdmin[]>("/team/order", { ids });
+/** `was`: the order on the screen before the move. */
+export const reorderTeam = (order: { ids: string[]; was: string[] }) => api.put<TeamMemberAdmin[]>("/team/order", order);
 export const uploadTeamPhoto = (id: string, file: Blob) => api.upload<{ photo_version: number }>(`/team/${id}/photo`, file);

@@ -31,13 +31,13 @@
   /* Text sitting on the fixed ink surfaces (sidebar, top bars, hero). */
   --color-on-ink: #f9f0ff;
   /* Status text (the plain status colours stay solid fills). */
-  --color-gold-fg: #8f6200;
+  --color-gold-fg: #855b00;
   --color-success-fg: #6b2fa3;
-  --color-danger-fg: #c8184e;
+  --color-danger-fg: #bd1649;
   --color-info-fg: #8a2a91;
-  --color-warning-fg: #a35f00;
+  --color-warning-fg: #905400;
   /* Money figures (prices, totals): the one place gold survives in the app. */
-  --color-money: #8f6200;
+  --color-money: #855b00;
   /* Toasts are always a dark chip. */
   --color-toast: #1d1c1d;
   /* Nav items on the ink bars (sidebar / top bars). */
@@ -72,14 +72,11 @@
   --color-pure-white: #222529; /* cards, panels, inputs, popovers */
   --color-soft-white: #27292d;
   --color-purple-haze: #2c2d31; /* hover / selected rows */
-  --color-ice-blue: #2b1f36;
   --color-fog: #35373b; /* borders, tracks, dividers */
   --color-field-line: #565856; /* Slack input border */
   --color-field-line-hover: #7c7e82;
   --color-field-bg: #1a1d21;
   --color-field-bg-focus: #16181b;
-  --color-field-focus: #c98bea;
-  --color-field-focus-fg: #c98bea;
   /* Chrome: Slack dark sidebar + top bar replace the light-mode aubergine. */
   --color-ink: #281e2b; /* same hue as the button purple, just dark */
   --color-ink-soft: #352839;
@@ -92,27 +89,15 @@
   --color-charcoal: #d1d2d3;
   --color-mid-gray: #ababad;
   --color-steel: #9a9b9e;
-  /* Dark accents: purple primary actions, purple selection, lavender links (no green/blue, user rule). */
   --color-aubergine: #8a3ea3; /* primary buttons, checked controls, selected borders */
   --color-plum-shadow: #9d52b6; /* primary hover */
-  --color-brand: #c98bea; /* links + brand-coloured text */
-  --color-accent-line: #5b3d6b;
   --color-nav-active: #8a3ea3; /* active nav item = button purple (one purple in dark) */
   --color-nav-active-fg: #ffffff;
   --color-nav-hover: #352839;
   --color-nav-hover-fg: #ffffff;
-  --color-table-head: #8a3ea3; /* same as primary buttons (aubergine) */
   --color-table-head-fg: #ffffff;
-  /* Status (Slack dark accents) */
-  --color-info: #c98bea;
-  --color-gold-soft: #3b3120;
-  --color-gold-fg: #ecb22e;
-  --color-success-soft: #2e2240;
-  --color-success-fg: #c9a2f2;
   --color-danger-soft: #3c1d27;
   --color-danger-fg: #f26d91;
-  --color-info-soft: #2b1f36;
-  --color-info-fg: #c98bea;
   --color-warning-fg: #e8912d;
   --color-toast: #2c2d31;
 
@@ -184,9 +169,6 @@ body {
   .lg\:h-screen {
     height: calc(100vh / 0.9);
   }
-  .max-h-\[90vh\] {
-    max-height: calc(90vh / 0.9);
-  }
 }
 
 body {
@@ -202,6 +184,10 @@ body {
 ::selection {
   background-color: var(--color-gold-soft);
   color: var(--color-strong);
+}
+/* The soft tints are nearly the card itself in dark: selected text did not show. */
+:root[data-theme="dark"] ::selection {
+  background-color: #5b5e64;
 }
 
 /* Mouse cursor tells what is under it: hand on anything clickable, text
@@ -234,7 +220,7 @@ body {
   }
 }
 
-/* Numerals and money read in Space Grotesk (tabular) while Arabic stays Kufi. */
+/* Numerals and money: digits of one width, so columns line up. */
 .font-numeric,
 .tabular {
   font-family: var(--font-numeric);
@@ -276,6 +262,16 @@ select:not([dir]) {
   -webkit-overflow-scrolling: touch;
 }
 
+/* A dialog is open: the page behind it stays where it is (a page that scrolls
+   in a panel of its own never moved). Only one of html and body may hide its
+   overflow, or the sticky headers come loose. */
+html:has([data-modal]) {
+  overflow: hidden;
+}
+html:has([data-modal]) body {
+  overflow: visible !important;
+}
+
 /* Swipeable rows (tabs) that should never show a scrollbar. */
 .no-scrollbar {
   scrollbar-width: none;
@@ -288,6 +284,10 @@ select:not([dir]) {
 *:focus-visible {
   outline: 2px solid var(--color-info);
   outline-offset: 2px;
+}
+/* A dialog takes the focus itself when it opens: nothing to point out there. */
+[role="dialog"]:focus-visible {
+  outline: none;
 }
 
 /* ── Motion: soft, quick entrances. Disabled under reduced-motion. ── */
@@ -541,6 +541,13 @@ select:not([dir]) {
   }
   html:has(.auth-form) {
     scrollbar-gutter: auto;
+  }
+  /* From laptops up the admin panel scrolls and the page never does: an empty
+     lane there was a light strip beside the dark frame. */
+  @media (min-width: 1024px) {
+    html:has(.page-scroll) {
+      scrollbar-gutter: auto;
+    }
   }
   html::-webkit-scrollbar,
   .page-scroll::-webkit-scrollbar {

@@ -1,4 +1,6 @@
-import { useEffect, useRef, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
+import { usePublicOverview } from "./landing/overview";
+import { useTeam } from "./landing/teamApi";
 import { Hero } from "./landing/Hero";
 import { Inside } from "./landing/Inside";
 import { Latest } from "./landing/Latest";
@@ -42,30 +44,14 @@ function useReveal() {
       { rootMargin: "0px 0px -10% 0px", threshold: 0.12 },
     );
     pending().forEach((el) => io.observe(el));
-    // Sections that render after data loads (the stage cards) mount later:
-    // observe those too, or they'd stay invisible.
-    const mo = new MutationObserver(() =>
-      pending().forEach((el) => io.observe(el)),
-    );
-    mo.observe(root, { childList: true, subtree: true });
-    return () => {
-      io.disconnect();
-      mo.disconnect();
-    };
+    return () => io.disconnect();
   }, []);
   return ref;
 }
 
 export function HomePage() {
   const ref = useReveal();
-  // Arriving via /#inside or another section link: scroll to that section.
-  useEffect(() => {
-    const id = window.location.hash.slice(1);
-    if (id)
-      requestAnimationFrame(() =>
-        document.getElementById(id)?.scrollIntoView({ block: "start" }),
-      );
-  }, []);
+  useArrival();
   usePageMotion(ref);
   const progress = useReadingProgress();
   return (
@@ -82,10 +68,56 @@ export function HomePage() {
       <Inside />
       <Teacher />
       <Team />
-      {/* Faint calligraphy rising to the right, standing on the footer. */}
-      <div aria-hidden className="calligraphy pointer-events-none absolute bottom-0 right-0 -z-10" />
+      <Calligraphy />
     </div>
   );
+}
+
+/** Faint calligraphy rising to the right, standing on the footer. Its picture is
+ *  fetched on the way down, not with the first screen. */
+function Calligraphy() {
+  const ref = useRef<HTMLDivElement>(null);
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    if (near) return;
+    const io = new IntersectionObserver(([e]) => e.isIntersecting && setNear(true), { rootMargin: "150% 0px" });
+    io.observe(ref.current!);
+    return () => io.disconnect();
+  }, [near]);
+  return (
+    <div
+      ref={ref}
+      aria-hidden
+      className={`pointer-events-none absolute bottom-0 right-0 -z-10 ${near ? "calligraphy" : "h-[20rem] w-full"}`}
+    />
+  );
+}
+
+/** Arriving by a section's link (/#inside): the page opens there. The lectures
+ *  and the team come from the server, and what is above a section can change its
+ *  height with them, so it is done again when they are in, unless the visitor
+ *  has moved by then. */
+function useArrival() {
+  const overview = usePublicOverview();
+  const team = useTeam();
+  const settled = !overview.isPending && !team.isPending;
+  const moved = useRef(false);
+  useEffect(() => {
+    const onMove = () => {
+      moved.current = true;
+    };
+    const signs = ["wheel", "touchmove", "keydown", "pointerdown"] as const;
+    signs.forEach((s) => window.addEventListener(s, onMove, { passive: true, once: true }));
+    return () => signs.forEach((s) => window.removeEventListener(s, onMove));
+  }, []);
+  useEffect(() => {
+    const id = window.location.hash.slice(1);
+    if (!id || moved.current) return;
+    const frame = requestAnimationFrame(() => {
+      document.getElementById(id)?.scrollIntoView({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [settled]);
 }
 
 /** Fills the thin bar from 0 to 1. Measured on every scroll, never kept: the page

@@ -2,8 +2,8 @@
 // language. Palette + scale come from the Slack style reference (DESIGN (5).md);
 // the two Arabic adaptations are here in code:
 //   1. Fonts: Slack's Latin display/UI faces do not render Arabic, so all UI
-//      text uses Noto Kufi Arabic; money/number columns use Space Grotesk
-//      (tabular). Slack's SIZE / WEIGHT / LINE-HEIGHT / TRACKING scale is kept.
+//      text uses Noto Kufi Arabic, numbers included.
+//      Slack's SIZE / WEIGHT / LINE-HEIGHT / TRACKING scale is kept.
 //   2. RTL is handled in CSS (logical properties), not here.
 // Change a value, run `npm run generate`, and theme.css follows.
 
@@ -22,8 +22,8 @@ export const color = {
   "sky-mist": "#a45fbf",
   carbon: "#1d1c1d",
   charcoal: "#454245",
-  "mid-gray": "#616061",   // muted text (AA on white and on canvas)
-  steel: "#868686",
+  "mid-gray": "#5c5b5c",   // muted text (AA on white, canvas and hovered rows)
+  steel: "#676668",        // placeholders, resting labels, quiet icons (AA on white and canvas)
   fog: "#e6e6e6",          // neutral hairline border / neutral chip
   "pure-white": "#ffffff",
   "soft-white": "#fcfcfc",
