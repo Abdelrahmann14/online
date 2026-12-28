@@ -3,8 +3,9 @@ import { Link, useLocation } from "react-router-dom";
 import { useAuth } from "@/auth/AuthContext";
 import { Button, Field, FieldError } from "@/components/ui";
 import { UserPlus } from "@/components/icons";
-import { errorMessage } from "@/lib/api";
+import { ApiError, errorMessage } from "@/lib/api";
 import { AuthShell, PasswordInput } from "./AuthShell";
+import { EditReturnedRequest } from "./SignupPageReturned";
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -13,16 +14,20 @@ export function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Staff sent this account's signup request back to be corrected.
+  const [returned, setReturned] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
+    setReturned(false);
     setSubmitting(true);
     try {
       // LoginRoute re-renders with the user and sends them to the home page.
       await login(email.trim(), password);
     } catch (err) {
+      setReturned(err instanceof ApiError && "returned" in err.errors);
       setError(errorMessage(err, "تعذّر تسجيل الدخول. حاول مرة أخرى"));
     } finally {
       setSubmitting(false);
@@ -52,6 +57,7 @@ export function LoginPage() {
           onChange={setPassword}
         />
         {error && <FieldError message={error} />}
+        {returned && <EditReturnedRequest email={email} password={password} />}
         <Button type="submit" loading={submitting} disabled={!email.trim() || !password} className="mt-4 w-full">
           دخول
         </Button>
