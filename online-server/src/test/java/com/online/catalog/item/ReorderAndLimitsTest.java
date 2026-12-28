@@ -53,11 +53,11 @@ class ReorderAndLimitsTest {
                 mock(QuestionRepository.class), mock(NamedParameterJdbcTemplate.class));
 
         assertField(() -> service.create(UUID.randomUUID(), new CreateItem("exam", null,
-                new ExamInput("امتحان", 10, 101, null, null, null), null)), "exam.pass_percentage");
+                new ExamInput("امتحان", 10, 101, null, null, null, null), null)), "exam.pass_percentage");
         assertField(() -> service.create(UUID.randomUUID(), new CreateItem("exam", null,
-                new ExamInput("امتحان", -5, 50, null, null, null), null)), "exam.duration_minutes");
+                new ExamInput("امتحان", -5, 50, null, null, null, null), null)), "exam.duration_minutes");
         assertField(() -> service.create(UUID.randomUUID(), new CreateItem("exam", null,
-                new ExamInput("امتحان", 10, 50, null, "at_time", Instant.now().minusSeconds(3600)), null)), "exam.result_at");
+                new ExamInput("امتحان", 10, 50, null, "at_time", Instant.now().minusSeconds(3600), null), null)), "exam.result_at");
 
         // Update: the name is required there too.
         UUID id = UUID.randomUUID();
@@ -69,10 +69,10 @@ class ReorderAndLimitsTest {
         e.setName("قديم");
         when(items.findById(id)).thenReturn(Optional.of(item));
         when(exams.findById(id)).thenReturn(Optional.of(e));
-        assertField(() -> service.update(id, new ItemDtos.UpdateItem(null, new ExamInput(" ", 10, 50, null, null, null))),
+        assertField(() -> service.update(id, new ItemDtos.UpdateItem(null, new ExamInput(" ", 10, 50, null, null, null, null))),
                 "exam.name");
         assertField(() -> service.update(id, new ItemDtos.UpdateItem(null,
-                new ExamInput("x".repeat(191), 10, 50, null, null, null))), "exam.name");
+                new ExamInput("x".repeat(191), 10, 50, null, null, null, null))), "exam.name");
     }
 
     private static void assertField(org.assertj.core.api.ThrowableAssert.ThrowingCallable call, String field) {

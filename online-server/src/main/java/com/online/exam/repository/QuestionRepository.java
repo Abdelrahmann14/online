@@ -17,6 +17,10 @@ public interface QuestionRepository extends JpaRepository<Question, UUID> {
 
     long countByExamItemId(UUID examItemId);
 
+    /** The exam a question is in, without loading the question (so locking it afterwards reads it fresh). */
+    @Query("select q.examItemId from Question q where q.id = :id")
+    Optional<UUID> findExamItemId(@Param("id") UUID id);
+
     @Query("select coalesce(max(q.sortOrder), -1) from Question q where q.examItemId = :examItemId")
     int maxSortOrder(@Param("examItemId") UUID examItemId);
 

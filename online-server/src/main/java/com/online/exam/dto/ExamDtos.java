@@ -55,7 +55,11 @@ public final class ExamDtos {
             /* an earlier video/exam in the lecture isn't done yet */
             boolean blocked,
             int question_count, int total_points, String result_mode, Instant result_at,
-            UUID lecture_id) {}
+            UUID lecture_id,
+            /* each_attempt | last_attempt: when the right answers show */
+            String answers_mode,
+            /* the unfinished attempt is open on another device right now */
+            boolean elsewhere) {}
 
     public record AttemptStart(
             UUID attempt_id, Instant started_at, Instant deadline /* null = untimed */, Instant server_now,
@@ -83,7 +87,9 @@ public final class ExamDtos {
             Integer time_spent_seconds, int duration_minutes, int answered,
             UUID exam_item_id, UUID lecture_id,
             /* the attempt's own pass mark, not the exam's current one */
-            int pass_percentage) {}
+            int pass_percentage,
+            /* the review (right answers) can be opened now */
+            boolean answers_visible) {}
 
     public record ReviewChoice(UUID id, String text, boolean is_correct) {}
 
@@ -105,5 +111,7 @@ public final class ExamDtos {
             String status, boolean auto_submitted, Instant submitted_at,
             boolean result_visible, Instant result_available_at,
             BigDecimal score_pct, Boolean passed, BigDecimal score_points, BigDecimal total_points,
-            Integer time_spent_seconds, int duration_minutes, Integer pass_percentage, String lecture_name) {}
+            Integer time_spent_seconds, int duration_minutes, Integer pass_percentage, String lecture_name,
+            /* the review (right answers) can be opened now */
+            boolean answers_visible) {}
 }

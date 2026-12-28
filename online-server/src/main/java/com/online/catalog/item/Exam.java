@@ -43,6 +43,12 @@ public class Exam {
     @Column(name = "result_at")
     private Instant resultAt;
 
+    /** each_attempt | last_attempt - when, once the result shows, the right
+     *  answers do too. last_attempt needs maxAttempts. Read live: a change
+     *  counts for attempts already made. */
+    @Column(name = "answers_mode", nullable = false)
+    private String answersMode = "each_attempt";
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt = Instant.now();
 
@@ -57,6 +63,11 @@ public class Exam {
         if ("hidden".equals(resultMode)) return false;
         if ("at_time".equals(resultMode)) return resultAt != null && !now.isBefore(resultAt);
         return true;
+    }
+
+    /** Whether a student with {@code attemptsUsed} attempts may see the right answers, the result being visible. */
+    public boolean answersVisibleAfter(long attemptsUsed) {
+        return !"last_attempt".equals(answersMode) || maxAttempts == null || attemptsUsed >= maxAttempts;
     }
 
     /** When results open (at_time only), else null. */

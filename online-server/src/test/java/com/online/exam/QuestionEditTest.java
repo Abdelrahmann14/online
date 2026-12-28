@@ -60,6 +60,8 @@ class QuestionEditTest {
         ReflectionTestUtils.setField(q, "version", 4L);
         when(items.findById(item.getId())).thenReturn(Optional.of(item));
         when(questions.findById(q.getId())).thenReturn(Optional.of(q));
+        when(questions.existsById(q.getId())).thenReturn(true);
+        when(questions.findExamItemId(q.getId())).thenReturn(Optional.of(item.getId()));
         when(questions.findByExamItemIdOrderBySortOrderAsc(item.getId())).thenReturn(List.of(q));
         when(em.find(Question.class, q.getId(), LockModeType.PESSIMISTIC_WRITE)).thenReturn(q);
         Query sql = mock(Query.class);
@@ -97,6 +99,26 @@ class QuestionEditTest {
         item.setPublishedAt(null);
         service.delete(q.getId());
         verify(questions).delete(q);
+    }
+
+    @Test
+    void theLastQuestionOfAPublishedExamCannotBeEmptied() {
+        assertThatThrownBy(() -> service.update(q.getId(), edit(" ", 4L)))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("آخر سؤال");
+        assertThat(q.getText()).isEqualTo("سؤال");
+
+        q.setImageUpdatedAt(PICTURE_AT); // its picture came first
+        service.update(q.getId(), edit(" ", 4L));
+        assertThat(q.getText()).isEmpty();
+    }
+
+    @Test
+    void aPictureForAnOlderVersionIsRefused() {
+        assertThatThrownBy(() -> service.setImage(q.getId(), null, 3L))
+                .isInstanceOf(BusinessRuleException.class).hasMessageContaining("من مكان آخر");
+        verify(questions, never()).setImage(any(), any(), any(), any());
+        service.setImage(q.getId(), null, 4L);
+        verify(questions).setImage(any(), any(), any(), any());
     }
 
     @Test

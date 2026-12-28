@@ -47,6 +47,8 @@ import static org.mockito.Mockito.when;
  */
 class SnapshotIsolationTest {
 
+    private static final String DEVICE = "phone";
+
     private final LectureItemRepository items = mock(LectureItemRepository.class);
     private final ExamRepository exams = mock(ExamRepository.class);
     private final QuestionRepository questions = mock(QuestionRepository.class);
@@ -88,6 +90,7 @@ class SnapshotIsolationTest {
         when(questions.findByExamItemIdOrderBySortOrderAsc(item.getId())).thenReturn(List.of(q1, q2));
         when(choices.findByQuestionIdInOrderBySortOrderAsc(anyList()))
                 .thenReturn(List.of(q1Right, q1Wrong, q2Right, q2Wrong));
+        when(attempts.holdDevice(any(), any(), org.mockito.ArgumentMatchers.anyInt())).thenReturn(1);
         when(attempts.save(any(QuizAttempt.class))).thenAnswer(inv -> inv.getArgument(0));
         when(answers.findByAttemptId(any())).thenAnswer(inv -> saved.stream()
                 .filter(a -> a.getAttemptId().equals(inv.getArgument(0))).toList());
@@ -108,7 +111,7 @@ class SnapshotIsolationTest {
     }
 
     private QuizAttempt startAndTrack() {
-        AttemptStart start = service.start(user, item.getId(), false);
+        AttemptStart start = service.start(user, item.getId(), false, DEVICE);
         QuizAttempt a = history.isEmpty() ? null : history.get(0);
         // the service saved a new attempt: find it through the save mock's argument
         org.mockito.ArgumentCaptor<QuizAttempt> captor = org.mockito.ArgumentCaptor.forClass(QuizAttempt.class);
@@ -126,8 +129,8 @@ class SnapshotIsolationTest {
         assertThat(running.getSnapshot().duration_minutes()).isEqualTo(10);
 
         // The student answers both questions right, as the exam stood at start.
-        service.saveAnswer(user, running.getId(), q1.getId(), List.of(q1Right.getId()));
-        service.saveAnswer(user, running.getId(), q2.getId(), List.of(q2Right.getId()));
+        service.saveAnswer(user, running.getId(), q1.getId(), List.of(q1Right.getId()), DEVICE);
+        service.saveAnswer(user, running.getId(), q2.getId(), List.of(q2Right.getId()), DEVICE);
 
         // Teacher edits mid-attempt: flips q1's correct choice, bumps its points,
         // deletes q2, raises the pass mark, cuts the duration.
@@ -141,8 +144,8 @@ class SnapshotIsolationTest {
         when(choices.findByQuestionIdInOrderBySortOrderAsc(anyList())).thenReturn(List.of(q1Right, q1Wrong));
 
         // A saved answer to the deleted question still counts; the timer is the old one.
-        service.saveAnswer(user, running.getId(), q2.getId(), List.of(q2Right.getId()));
-        AttemptResult result = service.submit(user, running.getId(), List.of());
+        service.saveAnswer(user, running.getId(), q2.getId(), List.of(q2Right.getId()), DEVICE);
+        AttemptResult result = service.submit(user, running.getId(), List.of(), DEVICE);
 
         assertThat(result.score_pct()).isEqualByComparingTo("100.00");
         assertThat(result.passed()).isTrue();
@@ -172,8 +175,8 @@ class SnapshotIsolationTest {
         assertThat(next.getSnapshot().pass_percentage()).isEqualTo(100);
         assertThat(next.getSnapshot().duration_minutes()).isEqualTo(1);
         assertThat(next.getSnapshot().questions().get(0).text()).isEqualTo("edited");
-        service.saveAnswer(user, next.getId(), q1.getId(), List.of(q1Right.getId())); // the OLD right answer
-        AttemptResult second = service.submit(user, next.getId(), List.of());
+        service.saveAnswer(user, next.getId(), q1.getId(), List.of(q1Right.getId()), DEVICE); // the OLD right answer
+        AttemptResult second = service.submit(user, next.getId(), List.of(), DEVICE);
         assertThat(second.score_pct()).isEqualByComparingTo("0.00");
         assertThat(second.passed()).isFalse();
     }
@@ -181,7 +184,7 @@ class SnapshotIsolationTest {
     @Test
     void anExamWithNoQuestionsCannotBeStarted() {
         when(questions.findByExamItemIdOrderBySortOrderAsc(item.getId())).thenReturn(List.of());
-        assertThatThrownBy(() -> service.start(user, item.getId(), false))
+        assertThatThrownBy(() -> service.start(user, item.getId(), false, DEVICE))
                 .isInstanceOf(BusinessRuleException.class)
                 .hasMessageContaining("لا يحتوي على أسئلة");
     }
@@ -189,7 +192,7 @@ class SnapshotIsolationTest {
     @Test
     void aDraftCannotBeStarted() {
         item.setPublishedAt(null);
-        assertThatThrownBy(() -> service.start(user, item.getId(), false))
+        assertThatThrownBy(() -> service.start(user, item.getId(), false, DEVICE))
                 .isInstanceOf(com.online.common.exception.ResourceNotFoundException.class);
     }
 

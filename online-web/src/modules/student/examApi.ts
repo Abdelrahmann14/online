@@ -1,6 +1,8 @@
 import { api } from "@/lib/api";
 
 export type ResultMode = "on_submit" | "at_time" | "hidden";
+/** Right answers show after every attempt, or once all of them were used. */
+export type AnswersMode = "each_attempt" | "last_attempt";
 
 export type ExamInfo = {
   item_id: string;
@@ -21,6 +23,9 @@ export type ExamInfo = {
   result_mode: ResultMode;
   result_at: string | null;
   lecture_id: string;
+  answers_mode?: AnswersMode;
+  /** The unfinished attempt is open on another device right now. */
+  elsewhere?: boolean;
 };
 
 export type StudentChoice = { id: string; text: string };
@@ -72,6 +77,8 @@ export type AttemptResult = {
   lecture_id: string;
   /** The attempt's own pass mark; missing from a server not restarted since. */
   pass_percentage?: number;
+  /** The review (right answers) can be opened now; missing = yes. */
+  answers_visible?: boolean;
 };
 
 export type ReviewChoice = { id: string; text: string; is_correct: boolean };
@@ -126,6 +133,8 @@ export type QuizResultRow = {
   /** The attempt's own pass mark: the teacher may have changed the exam's since. */
   pass_percentage: number | null;
   lecture_name: string | null;
+  /** The review (right answers) can be opened now; missing = yes. */
+  answers_visible?: boolean;
 };
 
 export const getExamInfo = (itemId: string) => api.get<ExamInfo>(`/student/exams/${itemId}`);
@@ -136,6 +145,8 @@ export const startAttempt = (itemId: string, resume: boolean) =>
 export const answerPath = (attemptId: string, questionId: string) => `/student/attempts/${attemptId}/answers/${questionId}`;
 export const saveAnswer = (attemptId: string, questionId: string, choiceIds: string[]) =>
   api.put<void>(answerPath(attemptId, questionId), { choice_ids: choiceIds });
+/** The exam page is still open on this device. 423 = another device has it now, 409 = the attempt is over. */
+export const stillHere = (attemptId: string) => api.post<void>(`/student/attempts/${attemptId}/here`);
 /** `answers`: only those the server hasn't got yet; it already holds the rest. */
 export const submitAttempt = (attemptId: string, answers: SavedAnswer[]) =>
   api.post<AttemptResult>(`/student/attempts/${attemptId}/submit`, { answers });

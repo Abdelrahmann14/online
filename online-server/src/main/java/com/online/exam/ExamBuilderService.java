@@ -100,9 +100,12 @@ public class ExamBuilderService {
     @Transactional
     public QuestionDto update(UUID questionId, QuestionRequest req) {
         validate(req);
+        UUID examItemId = examOf(questionId);
+        lockOrder(examItemId); // as in delete: see the check below
         Question q = lock(questionId);
-        if (req.version() != null && !req.version().equals(q.getVersion())) {
-            throw new BusinessRuleException("تم تعديل هذا السؤال من مكان آخر بعد أن فتحته. أغلق النافذة وافتحه من جديد لترى آخر نسخة");
+        requireVersion(q, req.version());
+        if (textOf(req).isEmpty() && q.getImageUpdatedAt() == null && isLastAskable(q)) {
+            throw BusinessRuleException.invalid("هذا آخر سؤال في امتحان منشور. اكتب نص السؤال أو أضف صورته أولًا");
         }
         em.lock(q, LockModeType.PESSIMISTIC_FORCE_INCREMENT);
         q.setText(textOf(req));
@@ -122,16 +125,27 @@ public class ExamBuilderService {
      */
     @Transactional
     public void delete(UUID questionId) {
-        UUID examItemId = load(questionId).getExamItemId();
+        UUID examItemId = examOf(questionId);
         lockOrder(examItemId); // two deletes at once must not both see "one more left"
         Question q = lock(questionId);
-        if (q.isAskable() && isPublished(examItemId)
-                && questions.findByExamItemIdOrderBySortOrderAsc(examItemId).stream()
-                    .noneMatch(o -> !o.getId().equals(questionId) && o.isAskable())) {
+        if (isLastAskable(q)) {
             throw new BusinessRuleException("لا يمكن حذف آخر سؤال في امتحان منشور. ألغِ نشر الامتحان أولًا");
         }
         keepImageForAttempts(q);
         questions.delete(q); // choices cascade via DB FK
+    }
+
+    /** The only question students can be asked in a published exam: it stays, an exam without one is never published. */
+    private boolean isLastAskable(Question q) {
+        return q.isAskable() && isPublished(q.getExamItemId())
+                && questions.findByExamItemIdOrderBySortOrderAsc(q.getExamItemId()).stream()
+                    .noneMatch(o -> !o.getId().equals(q.getId()) && o.isAskable());
+    }
+
+    private static void requireVersion(Question q, Long version) {
+        if (version != null && !version.equals(q.getVersion())) {
+            throw new BusinessRuleException("تم تعديل هذا السؤال من مكان آخر بعد أن فتحته. أغلق النافذة وافتحه من جديد لترى آخر نسخة");
+        }
     }
 
     /** The list must be exactly the exam's current questions, else 409 (refresh the page). */
@@ -158,11 +172,14 @@ public class ExamBuilderService {
 
     /* ── Question image: sanitized JPEG bytes in question.image ── */
 
+    /** {@code version}: as in {@link #update}; null = not checked. */
     @Transactional
-    public QuestionDto setImage(UUID questionId, MultipartFile file) {
+    public QuestionDto setImage(UUID questionId, MultipartFile file, Long version) {
         if (!questions.existsById(questionId)) throw new ResourceNotFoundException("السؤال غير موجود");
         byte[] jpeg = sanitizer.toJpegWithin(file, IMAGE_MAX_SIDE);
-        keepImageForAttempts(lock(questionId));
+        Question q = lock(questionId);
+        requireVersion(q, version);
+        keepImageForAttempts(q);
         questions.setImage(questionId, jpeg, "image/jpeg", Instant.now());
         return reload(questionId);
     }
@@ -244,6 +261,11 @@ public class ExamBuilderService {
 
     private Question load(UUID questionId) {
         return questions.findById(questionId)
+                .orElseThrow(() -> new ResourceNotFoundException("السؤال غير موجود"));
+    }
+
+    private UUID examOf(UUID questionId) {
+        return questions.findExamItemId(questionId)
                 .orElseThrow(() -> new ResourceNotFoundException("السؤال غير موجود"));
     }
 

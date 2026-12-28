@@ -316,6 +316,16 @@ function QuestionModal({
         choices: filled.map((c) => ({ ...(c.id ? { id: c.id } : {}), text: c.text.trim(), is_correct: c.is_correct })),
         version: question?.version,
       };
+      if (question && pendingFile && !body.text) {
+        // Text replaced by a picture: the picture goes first, so the question is
+        // never without both (the server refuses that for an exam's last one).
+        const pictured = await uploadQuestionImage(question.id, await fitJpeg(pendingFile), question.version);
+        try {
+          return await updateQuestion(question.id, { ...body, version: pictured.version });
+        } catch (e) {
+          throw Object.assign(new Error("text"), { onlyImage: pictured, cause: e });
+        }
+      }
       const saved = question ? await updateQuestion(question.id, body) : await createQuestion(examItemId, body);
       try {
         if (pendingFile) return await uploadQuestionImage(saved.id, await fitJpeg(pendingFile));
@@ -332,7 +342,13 @@ function QuestionModal({
       onClose();
     },
     onError: (e) => {
-      const err = e as Error & { withoutImage?: AdminQuestion; cause?: unknown };
+      const err = e as Error & { withoutImage?: AdminQuestion; onlyImage?: AdminQuestion; cause?: unknown };
+      if (err.onlyImage) {
+        onSaved(err.onlyImage);
+        toast.error("تم حفظ الصورة، لكن تعذّر حفظ باقي السؤال. افتح السؤال وحاول مرة أخرى.");
+        onClose();
+        return;
+      }
       if (err.withoutImage) {
         onSaved(err.withoutImage);
         const detail = err.cause instanceof Error && /[؀-ۿ]/.test(err.cause.message) ? ` (${err.cause.message})` : "";

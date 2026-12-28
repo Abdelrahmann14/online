@@ -6,6 +6,8 @@ import com.online.catalog.item.ItemDtos.ItemDto;
 import com.online.catalog.item.ItemDtos.VideoInput;
 import com.online.catalog.lecture.LectureRepository;
 import com.online.common.exception.BusinessRuleException;
+import com.online.common.exception.FieldValidationException;
+import com.online.exam.entity.Question;
 import com.online.exam.repository.QuestionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -66,9 +68,21 @@ class ItemPublishTest {
         });
     }
 
+    /** The exam holds this many questions with text. */
+    private void has(ItemDto exam, int n) {
+        when(questions.findByExamItemIdOrderBySortOrderAsc(exam.id())).thenReturn(
+                java.util.stream.IntStream.range(0, n).mapToObj(i -> question("سؤال")).toList());
+    }
+
+    private static Question question(String text) {
+        Question q = new Question();
+        q.setText(text);
+        return q;
+    }
+
     private ItemDto newExam() {
         return service.create(UUID.randomUUID(), new CreateItem("exam", null,
-                new ExamInput("امتحان", 10, 50, null, null, null), true));
+                new ExamInput("امتحان", 10, 50, null, null, null, null), true));
     }
 
     @Test
@@ -76,14 +90,14 @@ class ItemPublishTest {
         ItemDto exam = newExam();
         assertThat(exam.published()).isFalse(); // even when "published" was asked for
 
-        when(questions.countByExamItemId(exam.id())).thenReturn(0L);
+        has(exam, 0);
         assertThatThrownBy(() -> service.setPublished(exam.id(), true))
                 .isInstanceOf(BusinessRuleException.class)
                 .satisfies(e -> assertThat(((BusinessRuleException) e).getStatus()).isEqualTo(HttpStatus.UNPROCESSABLE_ENTITY))
                 .hasMessageContaining("بدون أسئلة");
         assertThat(store.get(exam.id()).isPublished()).isFalse();
 
-        when(questions.countByExamItemId(exam.id())).thenReturn(1L);
+        has(exam, 1);
         ItemDto published = service.setPublished(exam.id(), true);
         assertThat(published.published()).isTrue();
         assertThat(published.published_at()).isNotNull();
@@ -92,9 +106,40 @@ class ItemPublishTest {
     }
 
     @Test
+    void aQuestionWithoutTextOrPictureDoesNotMakeAnExamPublishable() {
+        ItemDto exam = newExam();
+        Question waiting = question(" ");
+        when(questions.findByExamItemIdOrderBySortOrderAsc(exam.id())).thenReturn(List.of(waiting));
+        assertThatThrownBy(() -> service.setPublished(exam.id(), true)).hasMessageContaining("بدون أسئلة");
+
+        waiting.setImageUpdatedAt(Instant.now());
+        assertThat(service.setPublished(exam.id(), true).question_count()).isEqualTo(1);
+    }
+
+    @Test
+    void rightAnswersAfterTheLastAttemptNeedALimit() {
+        ItemDto exam = newExam();
+        assertThat(exam.exam().answers_mode()).isEqualTo("each_attempt");
+        assertThatThrownBy(() -> service.update(exam.id(), exam("last_attempt", null)))
+                .isInstanceOfSatisfying(FieldValidationException.class,
+                        e -> assertThat(e.getErrors()).containsKey("exam.answers_mode"));
+        assertThatThrownBy(() -> service.update(exam.id(), exam("never", 2)))
+                .isInstanceOf(FieldValidationException.class);
+
+        assertThat(service.update(exam.id(), exam("last_attempt", 2)).exam().answers_mode()).isEqualTo("last_attempt");
+        // A page opened before the setting existed sends nothing: it stays as it is.
+        assertThat(service.update(exam.id(), exam(null, 3)).exam().answers_mode()).isEqualTo("last_attempt");
+        assertThat(service.update(exam.id(), exam("each_attempt", null)).exam().answers_mode()).isEqualTo("each_attempt");
+    }
+
+    private static ItemDtos.UpdateItem exam(String answersMode, Integer maxAttempts) {
+        return new ItemDtos.UpdateItem(null, new ExamInput("امتحان", 10, 50, maxAttempts, null, null, answersMode));
+    }
+
+    @Test
     void republishingStampsANewAnnouncementTime() throws Exception {
         ItemDto exam = newExam();
-        when(questions.countByExamItemId(exam.id())).thenReturn(2L);
+        has(exam, 2);
         service.setPublished(exam.id(), true);
         Instant first = store.get(exam.id()).getPublishedAt();
         service.setPublished(exam.id(), false);

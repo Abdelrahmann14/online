@@ -37,6 +37,7 @@ import {
   pts,
   saveAnswer,
   startAttempt,
+  stillHere,
   submitAttempt,
   type AttemptResult,
   type AttemptStart,
@@ -58,7 +59,13 @@ export function ExamTakePage() {
   const fromLecture = (useLocation().state as { fromLecture?: string } | null)?.fromLecture;
   const qc = useQueryClient();
   const activeQ = useQuery({ queryKey: ACTIVE_ATTEMPT_KEY, queryFn: getActiveAttempt, staleTime: 0, retry: false });
-  const infoQ = useQuery({ queryKey: ["exam-info", itemId], queryFn: () => getExamInfo(itemId), staleTime: 0 });
+  const infoQ = useQuery({
+    queryKey: ["exam-info", itemId],
+    queryFn: () => getExamInfo(itemId),
+    staleTime: 0,
+    // Open on another device: watch for the moment it lets go.
+    refetchInterval: (q) => (q.state.data?.elsewhere ? 10_000 : false),
+  });
   const [attempt, setAttempt] = useState<AttemptStart | null>(null);
   /** server clock − local clock, so the countdown follows the server. */
   const [offset, setOffset] = useState(0);
@@ -150,6 +157,12 @@ export function ExamTakePage() {
         onClosed={() => {
           setClosed(true);
           refreshAfterFinish();
+        }}
+        onMoved={() => {
+          // Back to the first screen, which says where the exam is open.
+          setAttempt(null);
+          toast.error("تم فتح الامتحان على جهاز آخر", { id: "exam-moved" });
+          infoQ.refetch();
         }}
       />
     );
@@ -279,16 +292,20 @@ function IntroView({
 }) {
   if (!info) return <Loader />;
   const shut = info.locked || info.blocked;
-  const canGo = !shut && (info.resumable || info.can_attempt);
+  const canGo = !shut && !info.elsewhere && (info.resumable || info.can_attempt);
   const empty = info.question_count === 0;
   const rules = [
     "لا يمكنك مغادرة الامتحان قبل تسليمه.",
+    "يعمل الامتحان على جهاز واحد فقط في الوقت نفسه.",
     "يختلف ترتيب الأسئلة من طالب لآخر.",
     "أي سؤال بلا إجابة درجته صفر.",
     ...(info.duration_minutes ? ["عند انتهاء الوقت، يتم تسليم الامتحان تلقائيًا بما أجبت عنه."] : []),
     info.duration_minutes
       ? "يتم حفظ إجاباتك أولًا بأول، وإذا انقطع الإنترنت فتابع الحل، وسيتم إرسال إجاباتك عند عودته قبل انتهاء الوقت."
       : "يتم حفظ إجاباتك أولًا بأول، وإذا انقطع الإنترنت فتابع الحل كالمعتاد.",
+    ...(info.answers_mode === "last_attempt" && info.result_mode !== "hidden" && (info.max_attempts ?? 0) > 1
+      ? ["تظهر الإجابات الصحيحة بعد استخدام كل المحاولات."]
+      : []),
   ];
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-24">
@@ -332,6 +349,11 @@ function IntroView({
           <Notice lock>هذا الامتحان مغلق. فعّل المحاضرة أولًا لتتمكن من دخوله.</Notice>
         ) : info.blocked ? (
           <Notice lock>يفتح هذا الامتحان بعد أداء الامتحان الذي يسبقه في المحاضرة.</Notice>
+        ) : info.elsewhere ? (
+          <Notice lock>
+            الامتحان مفتوح الآن على جهاز آخر، فأكمله من هناك. إذا أغلقته هناك أو تعطل ذلك الجهاز، فستتمكن من إكماله هنا بعد نحو دقيقتين
+            {info.duration_minutes ? "، والوقت مستمر." : "."}
+          </Notice>
         ) : info.resumable ? (
           <Notice>لديك محاولة لم تسلّمها بعد. أكملها من حيث توقفت{info.duration_minutes ? "، فالوقت مستمر منذ أن بدأتها." : "."}</Notice>
         ) : empty ? (
@@ -407,10 +429,11 @@ function writePending(attemptId: string, pending: Answers) {
 }
 
 /** Debounced per-question autosave. Writes to one question never overlap, a
- *  failed write retries until it lands, and 409 means the server closed it.
+ *  failed write retries until it lands, 409 means the server closed it and 423
+ *  that another device has the exam open now.
  *  `saved` is what the server already holds; `initial` adds this tab's
  *  unacknowledged answers on top, and those go out again at once. */
-function useAutosave(attemptId: string, saved: Answers, initial: Answers, onClosed: () => void) {
+function useAutosave(attemptId: string, saved: Answers, initial: Answers, onClosed: () => void, onMoved: () => void) {
   const latest = useRef<Answers>(initial);
   const sent = useRef<Record<string, string>>(
     Object.fromEntries(Object.entries(saved).map(([k, v]) => [k, answerKey(v)])),
@@ -422,6 +445,8 @@ function useAutosave(attemptId: string, saved: Answers, initial: Answers, onClos
   const everSaved = useRef(false);
   const closedRef = useRef(onClosed);
   closedRef.current = onClosed;
+  const movedRef = useRef(onMoved);
+  movedRef.current = onMoved;
   const [state, setState] = useState<SaveState>("idle");
 
   const refresh = useCallback(() => {
@@ -459,6 +484,9 @@ function useAutosave(attemptId: string, saved: Answers, initial: Answers, onClos
         if (e instanceof ApiError && e.status === 409) {
           stopped.current = true;
           closedRef.current();
+        } else if (e instanceof ApiError && e.status === 423) {
+          stopped.current = true;
+          movedRef.current();
         } else {
           failed.current.add(qid);
           retry = true;
@@ -549,6 +577,9 @@ function useAutosave(attemptId: string, saved: Answers, initial: Answers, onClos
   return { state, change, stop, resume, discard, unsent };
 }
 
+/** The server lets another device in after 90 seconds without a sign of this page. */
+const REPORT_EVERY_MS = 25_000;
+
 /** What ends the exam: the student handing it in, the clock, or the server
  *  having ended it already (time ran out there, or another tab handed it in). */
 type FinishReason = "student" | "time" | "closed";
@@ -558,11 +589,14 @@ function TakeView({
   offset,
   onDone,
   onClosed,
+  onMoved,
 }: {
   attempt: AttemptStart;
   offset: number;
   onDone: (r: AttemptResult, auto: boolean, lost: number) => void;
   onClosed: () => void;
+  /** Another device has the exam open now. */
+  onMoved: () => void;
 }) {
   const questions = attempt.questions;
   const total = questions.length;
@@ -597,7 +631,40 @@ function TakeView({
     // Collect the result the server kept.
     void finish("closed");
   };
-  const save = useAutosave(attempt.attempt_id, saved, initial, handleClosed);
+  const movedOnce = useRef(false);
+  const handleMoved = () => {
+    if (movedOnce.current) return;
+    movedOnce.current = true;
+    // What never left this device is dropped: brought back later it would
+    // replace what was answered on the other one meanwhile.
+    save.stop();
+    save.discard();
+    onMoved();
+  };
+  const save = useAutosave(attempt.attempt_id, saved, initial, handleClosed, handleMoved);
+
+  // The attempt stays with this device while its page reports. Coming back to
+  // the page asks at once whether another device took over meanwhile.
+  const report = useRef(() => {});
+  report.current = () => {
+    if (submitGuard.current || closedOnce.current || movedOnce.current) return;
+    stillHere(attempt.attempt_id).catch((e) => {
+      if (!(e instanceof ApiError)) return;
+      if (e.status === 409) handleClosed();
+      else if (e.status === 423) handleMoved();
+    });
+  };
+  useEffect(() => {
+    const t = setInterval(() => report.current(), REPORT_EVERY_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") report.current();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearInterval(t);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, []);
   /** The time-up submit's next try, if the last one failed. */
   const retryTimer = useRef<number | undefined>(undefined);
   useEffect(() => {
@@ -637,6 +704,7 @@ function TakeView({
         onClosed();
         return;
       }
+      if (e instanceof ApiError && e.status === 423) return handleMoved();
       submitGuard.current = false;
       setSubmitting(false);
       save.resume();
@@ -1182,11 +1250,14 @@ function ResultView({
         )}
       </div>
       {autoNote}
+      {result.answers_visible === false && <p className="text-body-sm text-mid-gray">ستظهر الإجابات الصحيحة بعد استخدام كل المحاولات.</p>}
       <div className="mt-8 flex flex-wrap justify-center gap-8">
-        <Button onClick={() => setReviewing(true)}>
-          <Eye className="size-[16px]" />
-          راجع إجاباتك
-        </Button>
+        {result.answers_visible !== false && (
+          <Button onClick={() => setReviewing(true)}>
+            <Eye className="size-[16px]" />
+            راجع إجاباتك
+          </Button>
+        )}
         {back}
       </div>
     </Card>

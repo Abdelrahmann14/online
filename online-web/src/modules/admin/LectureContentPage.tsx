@@ -52,7 +52,7 @@ import {
   updateItem,
   uploadMaterial,
 } from "./api";
-import type { Item, ResultMode } from "./types";
+import type { AnswersMode, Item, ResultMode } from "./types";
 
 /** Round pill used for the page's three actions. */
 const pillBtn = "!rounded-pills";
@@ -677,6 +677,9 @@ function ExamCard({ item, step, sort, onOpen, onEdit, onDelete, state }: { item:
               : "بعد التسليم"
         }
       />
+      {e.result_mode !== "hidden" && (
+        <Meta label="الإجابات الصحيحة" value={e.answers_mode === "last_attempt" ? "بعد آخر محاولة" : "بعد كل محاولة"} />
+      )}
       {onOpen && (
         <p className="mt-auto flex items-center gap-4 pt-4 text-caption font-bold text-brand">
           اضغط لإدارة الأسئلة
@@ -777,33 +780,58 @@ const EMPTY_ITEM = {
     result_mode: "on_submit" as ResultMode,
     /** ISO instant or "". */
     result_at: "",
+    answers_mode: "each_attempt" as AnswersMode,
   },
 };
 
-const RESULT_OPTIONS: { value: ResultMode; label: string; hint: string }[] = [
-  { value: "on_submit", label: "فورًا بعد التسليم", hint: "يرى الطالب درجته والتصحيح بمجرد التسليم." },
-  { value: "at_time", label: "في موعد محدد", hint: "تظهر النتيجة والتصحيح للطلاب في الموعد الذي تحدده." },
+type HintOption<T extends string> = { value: T; label: string; hint: string; disabled?: boolean };
+
+const RESULT_OPTIONS: HintOption<ResultMode>[] = [
+  { value: "on_submit", label: "فورًا بعد التسليم", hint: "يرى الطالب درجته بمجرد التسليم." },
+  { value: "at_time", label: "في موعد محدد", hint: "تظهر النتيجة للطلاب في الموعد الذي تحدده." },
   { value: "hidden", label: "مخفية", hint: "لا يرى الطالب درجته ولا التصحيح، وتظهر لك فقط." },
 ];
 
-/** Three-option segmented choice for when students see their result. */
-function ResultModeChoice({ value, onChange }: { value: ResultMode; onChange: (v: ResultMode) => void }) {
+/** When, once the result shows, the right answers do too. "The last attempt" needs a limit. */
+const answersOptions = (limited: boolean): HintOption<AnswersMode>[] => [
+  {
+    value: "each_attempt",
+    label: "بعد كل محاولة",
+    hint: limited
+      ? "يرى الطالب الإجابات الصحيحة مع نتيجته، حتى لو بقيت له محاولات."
+      : "يرى الطالب الإجابات الصحيحة مع نتيجته. لإظهارها بعد آخر محاولة، حدد عدد المحاولات.",
+  },
+  {
+    value: "last_attempt",
+    label: "بعد آخر محاولة",
+    hint: "يرى الطالب درجته بعد كل محاولة، ولا تظهر الإجابات الصحيحة إلا بعد استخدام كل محاولاته.",
+    disabled: !limited,
+  },
+];
+
+/** Segmented choice with a line under it saying what the chosen option means. */
+function HintChoice<T extends string>({ id, label, options, value, onChange }: { id: string; label: string; options: HintOption<T>[]; value: T; onChange: (v: T) => void }) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   function onKey(ev: KeyboardEvent<HTMLButtonElement>, i: number) {
     // RTL: left/down = next option, right/up = previous.
     const step = ev.key === "ArrowLeft" || ev.key === "ArrowDown" ? 1 : ev.key === "ArrowRight" || ev.key === "ArrowUp" ? -1 : 0;
     if (!step) return;
     ev.preventDefault();
-    const next = (i + step + RESULT_OPTIONS.length) % RESULT_OPTIONS.length;
-    onChange(RESULT_OPTIONS[next].value);
+    const next = (i + step + options.length) % options.length;
+    if (options[next].disabled) return;
+    onChange(options[next].value);
     refs.current[next]?.focus();
   }
-  const current = RESULT_OPTIONS.find((o) => o.value === value) ?? RESULT_OPTIONS[0];
+  const current = options.find((o) => o.value === value) ?? options[0];
   return (
     <div className="flex flex-col gap-6">
-      <span id="exam-result-label" className="text-caption font-semibold text-strong">إظهار النتيجة والتصحيح للطالب</span>
-      <div role="radiogroup" aria-labelledby="exam-result-label" className="grid w-full grid-cols-1 gap-4 rounded-buttons border border-fog bg-pure-white p-4 sm:grid-cols-3">
-        {RESULT_OPTIONS.map((o, i) => {
+      <span id={id} className="text-caption font-semibold text-strong">{label}</span>
+      <div
+        role="radiogroup"
+        aria-labelledby={id}
+        className={`grid w-full grid-cols-1 gap-4 rounded-buttons border border-fog bg-pure-white p-4 ${options.length === 3 ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}
+      >
+        {options.map((o, i) => {
           const on = value === o.value;
           return (
             <button
@@ -813,9 +841,10 @@ function ResultModeChoice({ value, onChange }: { value: ResultMode; onChange: (v
               role="radio"
               aria-checked={on}
               tabIndex={on ? 0 : -1}
+              disabled={o.disabled}
               onClick={() => onChange(o.value)}
               onKeyDown={(ev) => onKey(ev, i)}
-              className={`rounded-buttons px-12 py-8 text-body-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40 ${
+              className={`rounded-buttons px-12 py-8 text-body-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40 disabled:pointer-events-none disabled:opacity-50 ${
                 on ? "bg-purple-haze font-bold text-brand" : "text-mid-gray hover:bg-purple-haze hover:text-strong"
               }`}
             >
@@ -980,6 +1009,7 @@ function ItemModal({ open, courseId, lectureId, item, onClose }: { open: boolean
           max_attempts: item.exam?.max_attempts != null ? String(item.exam.max_attempts) : "",
           result_mode: item.exam?.result_mode ?? "on_submit",
           result_at: item.exam?.result_at ?? "",
+          answers_mode: item.exam?.answers_mode ?? "each_attempt",
         },
       });
     } else {
@@ -994,6 +1024,8 @@ function ItemModal({ open, courseId, lectureId, item, onClose }: { open: boolean
   const v = state.video;
   const e = state.exam;
   const videoId = youtubeId(v.url);
+  // Without a limit there is no last attempt to wait for.
+  const answersMode: AnswersMode = e.attempts === "limited" ? e.answers_mode : "each_attempt";
   // Duration is read from YouTube itself (hidden player), never typed.
   useYoutubeDuration(open && state.type === "video" ? videoId : null, (sec) =>
     setState((s) => ({ ...s, video: { ...s.video, duration_seconds: String(sec) } })),
@@ -1047,6 +1079,7 @@ function ItemModal({ open, courseId, lectureId, item, onClose }: { open: boolean
         max_attempts: e.attempts === "limited" ? Number(e.max_attempts) : null,
         result_mode: e.result_mode,
         result_at: e.result_mode === "at_time" ? e.result_at : null,
+        answers_mode: answersMode,
       };
       return isEdit ? updateItem(item!.id, { exam: body }) : createItem(lectureId, { type: "exam", exam: body });
     },
@@ -1249,9 +1282,18 @@ function ItemModal({ open, courseId, lectureId, item, onClose }: { open: boolean
               )}
             </div>
             <div className="flex flex-col gap-12">
-              <ResultModeChoice value={e.result_mode} onChange={(result_mode) => setExam({ result_mode })} />
+              <HintChoice id="exam-result-label" label="إظهار النتيجة للطالب" options={RESULT_OPTIONS} value={e.result_mode} onChange={(result_mode) => setExam({ result_mode })} />
               {e.result_mode === "at_time" && (
                 <DateTimeField key={item?.id ?? "new"} label="موعد ظهور النتيجة" value={e.result_at} onChange={(result_at) => setExam({ result_at })} error={errors.result_at} />
+              )}
+              {e.result_mode !== "hidden" && (
+                <HintChoice
+                  id="exam-answers-label"
+                  label="إظهار الإجابات الصحيحة للطالب"
+                  options={answersOptions(e.attempts === "limited")}
+                  value={answersMode}
+                  onChange={(answers_mode) => setExam({ answers_mode })}
+                />
               )}
             </div>
           </>

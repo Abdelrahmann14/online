@@ -66,12 +66,24 @@ import java.util.stream.Collectors;
  * An attempt runs on the exam as it was when it started ({@link ExamSnapshot},
  * V34): the deadline, autosave validation, grading, results and review all read
  * the snapshot, so a teacher's later edits only reach attempts started after them.
+ * When results and right answers show is read from the live exam: the teacher may
+ * change that at any time.
+ * <p>
+ * A running attempt is open on one device at a time ({@link #requireDevice}). A
+ * "device" is a sign-in: every tab of one browser shares it.
  */
 @Service
 public class ExamAttemptService {
 
     /** Seconds after the deadline autosave/submit writes are still accepted. */
     static final long GRACE_SECONDS = 60;
+
+    /**
+     * How long after its last sign of life a device keeps the attempt. The exam
+     * page reports every 25 seconds; browsers slow a page in the background
+     * down to once a minute.
+     */
+    static final int DEVICE_SILENT_SECONDS = 90;
 
     private static final String IN_PROGRESS = "in_progress";
 
@@ -106,7 +118,7 @@ public class ExamAttemptService {
     /* ───────────────────────── info / start ───────────────────────── */
 
     @Transactional
-    public ExamInfo info(UUID userId, UUID examItemId) {
+    public ExamInfo info(UUID userId, UUID examItemId, String device) {
         LectureItem item = requireExamItem(examItemId);
         Exam exam = requireExamConfig(examItemId);
         List<QuizAttempt> history = attempts.findByUserIdAndExamItemIdOrderByAttemptNoDesc(userId, examItemId);
@@ -136,7 +148,8 @@ public class ExamAttemptService {
         int totalPoints = qs.stream().mapToInt(Question::getPoints).sum();
         return new ExamInfo(examItemId, exam.getName(), exam.getDurationMinutes(), exam.getPassPercentage(),
                 exam.getMaxAttempts(), used, canAttempt, best, locked, resumable, blocked,
-                qs.size(), totalPoints, exam.getResultMode(), exam.getResultAt(), item.getLectureId());
+                qs.size(), totalPoints, exam.getResultMode(), exam.getResultAt(), item.getLectureId(),
+                exam.getAnswersMode(), resumable && isOnAnotherDevice(open, device));
     }
 
     /**
@@ -150,7 +163,7 @@ public class ExamAttemptService {
      * attempt; closing it is committed all the same (noRollbackFor).
      */
     @Transactional(noRollbackFor = ApplicationException.class)
-    public AttemptStart start(UUID userId, UUID examItemId, boolean resumeOnly) {
+    public AttemptStart start(UUID userId, UUID examItemId, boolean resumeOnly, String device) {
         LectureItem item = requireExamItem(examItemId);
         Exam exam = requireExamConfig(examItemId);
         if (!hasAccess(userId, item.getLectureId())) {
@@ -161,6 +174,7 @@ public class ExamAttemptService {
         QuizAttempt open = openAttempt(history);
         if (open != null) {
             if (!isOverdue(open)) {
+                requireDevice(open, device);
                 return toStart(open, exam, item, true);
             }
             finalizeLoaded(open);
@@ -191,6 +205,8 @@ public class ExamAttemptService {
         attempt.setStartedAt(Instant.now());
         attempt.setQuestionOrder(qs.stream().map(Question::getId).toArray(UUID[]::new));
         attempt.setSnapshot(snapshot);
+        attempt.setDeviceKey(device);
+        attempt.setDeviceSeenAt(attempt.getStartedAt());
         attempts.save(attempt);
         return toStart(attempt, exam, item, false);
     }
@@ -221,7 +237,25 @@ public class ExamAttemptService {
      * get stuck retrying the same write.
      */
     @Transactional(noRollbackFor = BusinessRuleException.class)
-    public void saveAnswer(UUID userId, UUID attemptId, UUID questionId, List<UUID> choiceIds) {
+    public void saveAnswer(UUID userId, UUID attemptId, UUID questionId, List<UUID> choiceIds, String device) {
+        QuizAttempt attempt = requireRunning(userId, attemptId, device);
+        SnapQuestion q = questionId == null ? null : snapshotOf(attempt).byId().get(questionId);
+        if (q == null) return; // not a question of this attempt: nothing to keep
+        writeAnswer(attempt, q, choiceIds);
+    }
+
+    /**
+     * The exam page is still open on this device: it keeps the attempt. Answers
+     * like {@link #saveAnswer}, so an idle page learns that its attempt was
+     * closed (409) or is open somewhere else (423).
+     */
+    @Transactional(noRollbackFor = BusinessRuleException.class)
+    public void stillHere(UUID userId, UUID attemptId, String device) {
+        requireRunning(userId, attemptId, device);
+    }
+
+    /** The caller's attempt, locked, still running and open on this device; an overdue one is closed on the way. */
+    private QuizAttempt requireRunning(UUID userId, UUID attemptId, String device) {
         QuizAttempt attempt = lockOwned(userId, attemptId);
         if (!IN_PROGRESS.equals(attempt.getStatus())) {
             throw new BusinessRuleException("تم إغلاق هذه المحاولة");
@@ -230,9 +264,23 @@ public class ExamAttemptService {
             grade(attempt, true);
             throw new BusinessRuleException("انتهى الوقت، وتم تسليم المحاولة بإجاباتك المسجلة");
         }
-        SnapQuestion q = questionId == null ? null : snapshotOf(attempt).byId().get(questionId);
-        if (q == null) return; // not a question of this attempt: nothing to keep
-        writeAnswer(attempt, q, choiceIds);
+        requireDevice(attempt, device);
+        return attempt;
+    }
+
+    /** 423 while another device has the running attempt open; else it is this device's from now on. */
+    private void requireDevice(QuizAttempt attempt, String device) {
+        if (attempts.holdDevice(attempt.getId(), device, DEVICE_SILENT_SECONDS) == 0) {
+            throw new BusinessRuleException(HttpStatus.LOCKED,
+                    "الامتحان مفتوح الآن على جهاز آخر. أكمله من هناك، أو أغلقه هناك وانتظر دقيقتين ثم أكمله من هنا");
+        }
+    }
+
+    /** The same rule as {@link QuizAttemptRepository#holdDevice}, only looked at. */
+    private static boolean isOnAnotherDevice(QuizAttempt attempt, String device) {
+        return attempt.getDeviceKey() != null && !attempt.getDeviceKey().equals(device)
+                && attempt.getDeviceSeenAt() != null
+                && !attempt.getDeviceSeenAt().isBefore(Instant.now().minusSeconds(DEVICE_SILENT_SECONDS));
     }
 
     /**
@@ -244,11 +292,12 @@ public class ExamAttemptService {
      * twice keeps its last answer.
      */
     @Transactional
-    public AttemptResult submit(UUID userId, UUID attemptId, List<AnswerInput> sync) {
+    public AttemptResult submit(UUID userId, UUID attemptId, List<AnswerInput> sync, String device) {
         QuizAttempt attempt = lockOwned(userId, attemptId);
         Exam exam = requireExamConfig(attempt.getExamItemId());
         if (IN_PROGRESS.equals(attempt.getStatus())) {
             boolean overdue = isOverdue(attempt);
+            if (!overdue) requireDevice(attempt, device);
             if (!overdue && sync != null && !sync.isEmpty()) {
                 Map<UUID, SnapQuestion> byId = snapshotOf(attempt).byId();
                 Map<UUID, List<UUID>> sent = new LinkedHashMap<>();
@@ -354,6 +403,7 @@ public class ExamAttemptService {
             if (IN_PROGRESS.equals(a.getStatus()) && isOverdue(a)) finalizeLoaded(a);
         }
         Instant now = Instant.now();
+        Map<UUID, Long> used = rows.stream().collect(Collectors.groupingBy(QuizAttempt::getExamItemId, Collectors.counting()));
         return rows.stream()
                 .filter(a -> !IN_PROGRESS.equals(a.getStatus()))
                 .map(a -> {
@@ -370,7 +420,8 @@ public class ExamAttemptService {
                             visible ? a.getScorePct() : null, visible ? a.getPassed() : null,
                             visible ? a.getScorePoints() : null, a.getTotalPoints(),
                             a.getTimeSpentSeconds(), duration, pass,
-                            lectureName.get(lectureOf.get(a.getExamItemId())));
+                            lectureName.get(lectureOf.get(a.getExamItemId())),
+                            visible && (e == null || e.answersVisibleAfter(used.get(a.getExamItemId()))));
                 })
                 .toList();
     }
@@ -391,6 +442,9 @@ public class ExamAttemptService {
         }
         if (!exam.resultVisibleAt(Instant.now())) {
             throw new BusinessRuleException(HttpStatus.FORBIDDEN, "التصحيح غير متاح بعد");
+        }
+        if (!exam.answersVisibleAfter(attempts.countByUserIdAndExamItemId(userId, attempt.getExamItemId()))) {
+            throw new BusinessRuleException(HttpStatus.FORBIDDEN, "تظهر الإجابات الصحيحة بعد استخدام كل المحاولات");
         }
         requireNoRunningAttempt(userId, attempt);
         ExamSnapshot snap = snapshotOf(attempt);
@@ -454,7 +508,8 @@ public class ExamAttemptService {
                 visible ? a.getCorrectCount() : null, a.getTotalCount(),
                 visible ? a.getScorePoints() : null, a.getTotalPoints(),
                 a.getTimeSpentSeconds(), snapshotOf(a).duration_minutes(), answered, a.getExamItemId(), lectureId,
-                snapshotOf(a).pass_percentage());
+                snapshotOf(a).pass_percentage(),
+                visible && exam.answersVisibleAfter(attempts.countByUserIdAndExamItemId(a.getUserId(), a.getExamItemId())));
     }
 
     /* ───────────────────────── helpers ───────────────────────── */

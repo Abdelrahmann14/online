@@ -68,6 +68,15 @@ public class QuizAttempt {
     @Column(name = "auto_submitted", nullable = false)
     private boolean autoSubmitted;
 
+    /** The sign-in this attempt is open with, and when its page was last heard
+     *  from (V48). Set as the attempt starts; after that only by
+     *  QuizAttemptRepository.holdDevice, never by saving the entity. */
+    @Column(name = "device_key", updatable = false)
+    private String deviceKey;
+
+    @Column(name = "device_seen_at", updatable = false)
+    private Instant deviceSeenAt;
+
     /** The exam as it was when the attempt started (V34). Grading, the timer and
      *  review read this, never the live exam. Null only on rows a migration missed. */
     @JdbcTypeCode(SqlTypes.JSON)

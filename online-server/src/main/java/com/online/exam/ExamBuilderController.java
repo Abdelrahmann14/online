@@ -71,8 +71,9 @@ public class ExamBuilderController {
 
     @PutMapping(value = "/questions/{id}/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @PreAuthorize("hasAuthority('PERM_update:exam:questions')")
-    public QuestionDto setImage(@PathVariable UUID id, @RequestParam("file") MultipartFile file) {
-        return service.setImage(id, file);
+    public QuestionDto setImage(@PathVariable UUID id, @RequestParam("file") MultipartFile file,
+                                @RequestParam(required = false) Long version) {
+        return service.setImage(id, file, version);
     }
 
     @DeleteMapping("/questions/{id}/image")

@@ -11,6 +11,7 @@ import com.online.catalog.lecture.LectureRepository;
 import com.online.common.exception.BusinessRuleException;
 import org.springframework.http.HttpStatus;
 import com.online.common.exception.ResourceNotFoundException;
+import com.online.exam.entity.Question;
 import com.online.exam.repository.QuestionRepository;
 import org.springframework.jdbc.core.namedparam.MapSqlParameterSource;
 import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
@@ -60,7 +61,8 @@ public class ItemService {
     private Map<UUID, Long> questionCounts(List<UUID> itemIds) {
         Map<UUID, Long> out = new java.util.HashMap<>();
         if (itemIds.isEmpty()) return out;
-        jdbc.query("select exam_item_id, count(*) as n from question where exam_item_id in (:ids) group by exam_item_id",
+        jdbc.query("select exam_item_id, count(*) as n from question where exam_item_id in (:ids) "
+                        + "and (image_updated_at is not null or coalesce(text, '') ~ '\\S') group by exam_item_id",
                 new MapSqlParameterSource("ids", itemIds),
                 rs -> { out.put(rs.getObject("exam_item_id", UUID.class), rs.getLong("n")); });
         return out;
@@ -140,13 +142,21 @@ public class ItemService {
                 .orElseThrow(() -> new ResourceNotFoundException("العنصر غير موجود"));
         if (published == item.isPublished()) return get(itemId);
         if (published) {
-            requirePublishable(item.getType(), questions.countByExamItemId(itemId));
+            // The lock deleting and editing questions takes too: the last one
+            // cannot go while the exam is being published.
+            if ("exam".equals(item.getType())) lockOrder("exam-questions:" + itemId);
+            requirePublishable(item.getType(), askableQuestions(itemId));
             item.setPublishedAt(Instant.now());
         } else {
             item.setPublishedAt(null);
         }
         items.save(item);
         return get(itemId);
+    }
+
+    /** Questions students can be asked: one saved without text whose picture never arrived is not. */
+    private long askableQuestions(UUID examItemId) {
+        return questions.findByExamItemIdOrderBySortOrderAsc(examItemId).stream().filter(Question::isAskable).count();
     }
 
     /** An exam with no questions cannot be published. */
@@ -223,7 +233,7 @@ public class ItemService {
                 .orElseThrow(() -> new ResourceNotFoundException("العنصر غير موجود"));
         Video v = "video".equals(item.getType()) ? videos.findById(itemId).orElse(null) : null;
         Exam e = "exam".equals(item.getType()) ? exams.findById(itemId).orElse(null) : null;
-        return toDto(item, v, e, e == null ? 0 : questions.countByExamItemId(itemId));
+        return toDto(item, v, e, e == null ? 0 : askableQuestions(itemId));
     }
 
     private void applyVideo(Video v, VideoInput in) {
@@ -266,6 +276,13 @@ public class ItemService {
         if (in.max_attempts() != null && in.max_attempts() < 1) {
             errors.put("exam.max_attempts", "عدد المحاولات يجب أن يكون 1 على الأقل");
         }
+        // Omitted on update = keep the current one, as with result_mode.
+        String answersMode = in.answers_mode() == null || in.answers_mode().isBlank() ? e.getAnswersMode() : in.answers_mode();
+        if (!List.of("each_attempt", "last_attempt").contains(answersMode)) {
+            errors.put("exam.answers_mode", "موعد ظهور الإجابات الصحيحة غير صالح");
+        } else if ("last_attempt".equals(answersMode) && in.max_attempts() == null) {
+            errors.put("exam.answers_mode", "حدد عدد المحاولات أولًا لتظهر الإجابات الصحيحة بعد آخر محاولة");
+        }
         // A newly chosen result time must not be in the past (a minute of slack
         // for the round trip); keeping an exam's existing time is always fine.
         if (in.result_at() != null && !in.result_at().equals(e.getResultAt())
@@ -279,6 +296,7 @@ public class ItemService {
         e.setDurationMinutes(in.duration_minutes() == null ? 0 : in.duration_minutes());
         e.setPassPercentage(in.pass_percentage() == null ? 50 : in.pass_percentage());
         e.setMaxAttempts(in.max_attempts());
+        e.setAnswersMode(answersMode);
 
         // Result visibility: omitted on update = keep the current mode.
         boolean keepMode = in.result_mode() == null || in.result_mode().isBlank();
@@ -299,7 +317,7 @@ public class ItemService {
                 : new VideoDto(v.getTitle(), v.getDescription(), v.getExternalRef(), v.getDurationSeconds(), v.getMaxViews());
         ExamDto exam = e == null ? null
                 : new ExamDto(e.getName(), e.getDurationMinutes(), e.getPassPercentage(), e.getMaxAttempts(),
-                        e.getResultMode(), e.getResultAt());
+                        e.getResultMode(), e.getResultAt(), e.getAnswersMode());
         return new ItemDto(item.getId(), item.getType(), item.getSortOrder(), video, exam,
                 item.isPublished(), item.getPublishedAt(), questionCount);
     }

@@ -8,6 +8,8 @@ import com.online.exam.dto.ExamDtos.AttemptStart;
 import com.online.exam.dto.ExamDtos.ExamInfo;
 import com.online.exam.dto.ExamDtos.QuizResultRow;
 import com.online.exam.dto.ExamDtos.SubmitRequest;
+import jakarta.servlet.http.HttpServletRequest;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -21,6 +23,10 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.UUID;
 
@@ -37,15 +43,16 @@ public class ExamAttemptController {
     }
 
     @GetMapping("/exams/{examItemId}")
-    public ExamInfo info(@AuthenticationPrincipal String userId, @PathVariable UUID examItemId) {
-        return service.info(UUID.fromString(userId), examItemId);
+    public ExamInfo info(@AuthenticationPrincipal String userId, @PathVariable UUID examItemId,
+                         HttpServletRequest request) {
+        return service.info(UUID.fromString(userId), examItemId, device(request));
     }
 
     /** resume=true: only go on with the unfinished attempt, never begin a new one. */
     @PostMapping("/exams/{examItemId}/attempts")
     public AttemptStart start(@AuthenticationPrincipal String userId, @PathVariable UUID examItemId,
-                              @RequestParam(defaultValue = "false") boolean resume) {
-        return service.start(UUID.fromString(userId), examItemId, resume);
+                              @RequestParam(defaultValue = "false") boolean resume, HttpServletRequest request) {
+        return service.start(UUID.fromString(userId), examItemId, resume, device(request));
     }
 
     @GetMapping("/attempts/active")
@@ -57,14 +64,23 @@ public class ExamAttemptController {
     @PutMapping("/attempts/{attemptId}/answers/{questionId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void saveAnswer(@AuthenticationPrincipal String userId, @PathVariable UUID attemptId,
-                           @PathVariable UUID questionId, @RequestBody AnswerRequest req) {
-        service.saveAnswer(UUID.fromString(userId), attemptId, questionId, req == null ? null : req.choice_ids());
+                           @PathVariable UUID questionId, @RequestBody AnswerRequest req,
+                           HttpServletRequest request) {
+        service.saveAnswer(UUID.fromString(userId), attemptId, questionId, req == null ? null : req.choice_ids(),
+                device(request));
+    }
+
+    /** Sent by the open exam page every little while: the attempt stays with this device. */
+    @PostMapping("/attempts/{attemptId}/here")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void here(@AuthenticationPrincipal String userId, @PathVariable UUID attemptId, HttpServletRequest request) {
+        service.stillHere(UUID.fromString(userId), attemptId, device(request));
     }
 
     @PostMapping("/attempts/{attemptId}/submit")
     public AttemptResult submit(@AuthenticationPrincipal String userId, @PathVariable UUID attemptId,
-                                @RequestBody(required = false) SubmitRequest req) {
-        return service.submit(UUID.fromString(userId), attemptId, req == null ? null : req.answers());
+                                @RequestBody(required = false) SubmitRequest req, HttpServletRequest request) {
+        return service.submit(UUID.fromString(userId), attemptId, req == null ? null : req.answers(), device(request));
     }
 
     @GetMapping("/attempts/{attemptId}/review")
@@ -75,5 +91,20 @@ public class ExamAttemptController {
     @GetMapping("/quiz-results")
     public List<QuizResultRow> results(@AuthenticationPrincipal String userId) {
         return service.results(UUID.fromString(userId));
+    }
+
+    /**
+     * The device a request comes from = the sign-in it was sent with. The
+     * browser is not asked who it is: it could say anything. Only a hash is
+     * kept, never the token.
+     */
+    static String device(HttpServletRequest request) {
+        String token = request.getHeader(HttpHeaders.AUTHORIZATION);
+        try {
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
+                    .digest((token == null ? "" : token).getBytes(StandardCharsets.UTF_8)));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e); // every Java has SHA-256
+        }
     }
 }

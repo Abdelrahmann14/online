@@ -108,6 +108,7 @@ export function StandingChip({ standing }: { standing: ExamStanding }) {
 
 export function ReviewLink({ r, label = "راجع إجاباتك" }: { r: QuizResultRow; label?: string }) {
   if (!r.result_visible || r.status === "in_progress") return null;
+  if (r.answers_visible === false) return <span className="px-10 py-6 text-caption text-mid-gray">الإجابات الصحيحة بعد آخر محاولة</span>;
   return (
     <Link
       to={`/user/attempts/${r.attempt_id}/review`}
