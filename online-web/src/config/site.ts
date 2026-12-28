@@ -20,7 +20,7 @@ export type SiteConfig = {
   teacher: { name: string; title?: string; bio?: string; photoUrl?: string } | null;
   /** Image in the middle of the landing "المنصة دي لمين؟" hub (a file in public/). null = empty circle. */
   hubImage: string | null;
-  /** Teacher photo in the landing hero arch (about 11:10, a crop of the original banner /hero.jpg). */
+  /** Teacher photo in the landing hero arch (about 11:10, cut from the owner's banner of 2026-12-29). */
   heroImage: string;
   /** Teacher cut-out (transparent) standing at the bottom of the login/signup panel. */
   portraitImage: string;
@@ -37,6 +37,6 @@ export const site: SiteConfig = {
   // TODO: put the teacher's real links here.
   social: { youtube: null, facebook: null, whatsapp: null },
   hubImage: asset("logo-face.png"),
-  heroImage: asset("hero-teacher.jpg"),
+  heroImage: asset("hero-teacher.webp"),
   portraitImage: asset("teacher-portrait.webp"),
 };

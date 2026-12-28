@@ -111,8 +111,8 @@ export function Hero() {
             <img
               src={site.heroImage}
               alt={`مدرس ${site.subject}`}
-              width={1220}
-              height={1102}
+              width={896}
+              height={809}
               fetchPriority="high"
               className="block h-auto w-full"
             />
