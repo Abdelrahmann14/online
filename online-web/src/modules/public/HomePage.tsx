@@ -7,6 +7,8 @@ import { Latest } from "./landing/Latest";
 import { Stages } from "./landing/Stages";
 import { Teacher } from "./landing/Teacher";
 import { Team } from "./landing/Team";
+import { TopStudents } from "./landing/TopStudents";
+import { useTopStudents } from "./landing/topStudentsApi";
 import { appear, draw, gsap, MOTION_OK, penTimeline, ScrollTrigger, useGSAP, write } from "./motion";
 
 /* Every statement on this page maps to a real capability of the platform:
@@ -66,6 +68,7 @@ export function HomePage() {
       <Stages />
       <Latest />
       <Inside />
+      <TopStudents />
       <Teacher />
       <Team />
       <Calligraphy />
@@ -93,14 +96,15 @@ function Calligraphy() {
   );
 }
 
-/** Arriving by a section's link (/#inside): the page opens there. The lectures
- *  and the team come from the server, and what is above a section can change its
+/** Arriving by a section's link (/#inside): the page opens there. The lectures,
+ *  the top students and the team come from the server, and what is above a section can change its
  *  height with them, so it is done again when they are in, unless the visitor
  *  has moved by then. */
 function useArrival() {
   const overview = usePublicOverview();
   const team = useTeam();
-  const settled = !overview.isPending && !team.isPending;
+  const top = useTopStudents();
+  const settled = !overview.isPending && !team.isPending && !top.isPending;
   const moved = useRef(false);
   useEffect(() => {
     const onMove = () => {

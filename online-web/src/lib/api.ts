@@ -161,9 +161,10 @@ export const api = {
   put: <T>(path: string, body?: unknown) => request<T>(path, { method: "PUT", body }),
   patch: <T>(path: string, body?: unknown) => request<T>(path, { method: "PATCH", body }),
   del: <T>(path: string) => request<T>(path, { method: "DELETE" }),
-  /** Multipart upload of one file under the field name "file". */
-  upload: <T>(path: string, file: Blob, method = "PUT") => {
+  /** Multipart upload of one file under the field name "file", with any other `fields`. */
+  upload: <T>(path: string, file: Blob, method = "PUT", fields: Record<string, string> = {}) => {
     const fd = new FormData();
+    for (const [name, value] of Object.entries(fields)) fd.append(name, value);
     fd.append("file", file);
     return request<T>(path, { method, body: fd });
   },

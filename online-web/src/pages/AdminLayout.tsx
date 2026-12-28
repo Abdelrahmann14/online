@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   Tag,
   Ticket,
+  Trophy,
   UserPlus,
   Users,
   UsersRound,
@@ -57,6 +58,7 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
       { to: "/admin/courses", label: "الكورسات", icon: BookOpen, perm: "read:courses" },
       { to: "/admin/offers", label: "العروض", icon: Tag, perm: "read:offers" },
       { to: "/admin/vouchers", label: "الأكواد", icon: Ticket, perm: "read:vouchers" },
+      { to: "/admin/top-students", label: "الأوائل", icon: Trophy, perm: "update:top:students" },
       {
         to: "/admin/team",
         label: "فريق العمل",

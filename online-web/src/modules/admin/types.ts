@@ -248,6 +248,13 @@ export type SignupFieldAdmin = FormField & {
 /** One signup field on a member profile: definition + raw answer + readable text. */
 export type ExtraField = { field: FormField; value: AnswerValue | null; display: string | null };
 
+/* ── Top students ── */
+
+/** A photo and a name on the landing page; not an account. */
+export type TopStudentAdmin = { id: string; name: string; active: boolean; photo_version: number };
+/** `visible`: the switch over the whole part of the landing page. */
+export type TopStudentsAdmin = { visible: boolean; students: TopStudentAdmin[] };
+
 /* ── Team ── */
 
 /** Someone on the teacher's team. `photo_version` null = no photo yet, so the

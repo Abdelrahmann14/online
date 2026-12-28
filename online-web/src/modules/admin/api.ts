@@ -20,6 +20,8 @@ import type {
   SignupFieldAdmin,
   GradeAdmin,
   TeamMemberAdmin,
+  TopStudentAdmin,
+  TopStudentsAdmin,
 } from "./types";
 import type { Answers, FieldType } from "@/modules/auth/dynamicFields";
 
@@ -293,6 +295,18 @@ export const createGrade = (body: GradeBody) => api.post<Grade>("/grades", body)
 export const updateGrade = (id: string, body: GradeBody) => api.put<Grade>(`/grades/${id}`, body);
 export const deleteGrade = (id: string) => api.del<void>(`/grades/${id}`);
 export const reorderGrades = (ids: string[]) => api.put<GradeAdmin[]>("/grades/order", { ids });
+
+/* ── Top students (landing page) ── */
+
+export const listTopStudents = () => api.get<TopStudentsAdmin>("/top-students");
+export const showTopStudents = (visible: boolean) => api.put<TopStudentsAdmin>("/top-students/visible", { visible });
+export const createTopStudent = (name: string, photo: Blob) =>
+  api.upload<TopStudentAdmin>("/top-students", photo, "POST", { name });
+/** What is left out stays as it is. */
+export const updateTopStudent = (id: string, change: { name?: string; active?: boolean }) =>
+  api.put<TopStudentAdmin>(`/top-students/${id}`, change);
+export const uploadTopStudentPhoto = (id: string, photo: Blob) => api.upload<TopStudentAdmin>(`/top-students/${id}/photo`, photo);
+export const deleteTopStudent = (id: string) => api.del<void>(`/top-students/${id}`);
 
 /* ── Team (landing page) ── */
 

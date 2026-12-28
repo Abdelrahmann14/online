@@ -8,7 +8,8 @@ respectful Modern Standard Arabic, the register of a well-localized modern app
 Exceptions, all the owner's own choice (2026-12-24), on the landing page only: the
 hero slogan; the title and line of «المنصة دي لمين؟» (`Stages.tsx`); the title
 «آخر محاضرات نزلت» (`Latest.tsx`); the title «كل اللي هتحتاجه في مكان واحد» and the
-four steps beside the lecture demo (`Inside.tsx`). These are light Egyptian
+four steps beside the lecture demo (`Inside.tsx`); the title «الأوائل بتوعنا»
+(`TopStudents.tsx`, 2026-12-28). These are light Egyptian
 colloquial on purpose; do not "correct" them. A counted «كورس» takes no tanween:
 «20 كورس», never «كورسًا».
 

@@ -32,7 +32,7 @@ import {
   uploadTeamPhoto,
   type TeamBody,
 } from "./api";
-import { framedJpeg, framePicture, PhotoFramer, type Framed } from "./PhotoFramer";
+import { framedJpeg, framePicture, PhotoFramer, TEAM_PHOTO, type Framed } from "./PhotoFramer";
 import type { TeamMemberAdmin } from "./types";
 
 const KEY = ["team-admin"];
@@ -368,7 +368,7 @@ function MemberEditor({
               if (!f) return;
               if (f.size > 30 * 1024 * 1024) return void toast.error("حجم الصورة أكبر من 30 ميجابايت");
               try {
-                setPicked(await framePicture(f));
+                setPicked(await framePicture(f, TEAM_PHOTO));
                 setErrors((x) => ({ ...x, photo: "" }));
               } catch {
                 toast.error("تعذّر قراءة الصورة. استخدم صورة JPG أو PNG");

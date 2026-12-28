@@ -51,6 +51,7 @@ const VouchersPage = page(() => import("@/modules/admin/VouchersPage"), "Voucher
 const SignupFormPage = page(() => import("@/modules/admin/SignupFormPage"), "SignupFormPage");
 const RequestsPage = page(() => import("@/modules/admin/RequestsPage"), "RequestsPage");
 const WhatsAppPage = page(() => import("@/modules/admin/WhatsAppPage"), "WhatsAppPage");
+const TopStudentsPage = page(() => import("@/modules/admin/TopStudentsPage"), "TopStudentsPage");
 const TeamPage = page(() => import("@/modules/admin/TeamPage"), "TeamPage");
 const GradesPage = page(() => import("@/modules/admin/GradesPage"), "GradesPage");
 const CommentsPage = page(() => import("@/modules/admin/CommentsPage"), "CommentsPage");
@@ -200,6 +201,7 @@ function Pages() {
           <Route path="whatsapp" element={gate("update:whatsapp", <WhatsAppPage />)} />
           <Route path="signup-form" element={gate("read:signup:fields", <SignupFormPage />)} />
           <Route path="grades" element={gate(GRADES_PERMS, <GradesPage />)} />
+          <Route path="top-students" element={gate("update:top:students", <TopStudentsPage />)} />
           <Route path="team" element={gate(TEAM_PERMS, <TeamPage />)} />
           <Route path="courses" element={gate("read:courses", <CoursesPage />)} />
           <Route path="courses/:courseId/lectures" element={gate("read:courses", <CourseLecturesPage />)} />

@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { TEAM_ARCH } from "@/modules/public/landing/teamApi";
 
-/** Photo size stored for a team member (4:5, like the server's). */
-const WIDTH = 720;
-const HEIGHT = 900;
-const SHAPE = WIDTH / HEIGHT;
+/** What the photo is for: the size it is stored at (like the server's) and the outline it shows in. */
+export type PhotoShape = { width: number; height: number; radius: string };
+export const TEAM_PHOTO: PhotoShape = { width: 720, height: 900, radius: TEAM_ARCH };
+export const TOP_STUDENT_PHOTO: PhotoShape = { width: 512, height: 512, radius: "18px" };
 const MAX_ZOOM = 3;
 
 /** What stands behind a person cut out of their background, top to bottom. */
@@ -14,15 +14,16 @@ const BACKDROPS = {
 };
 type Backdrop = keyof typeof BACKDROPS;
 
-/** A picked picture and the part of it that shows in the arch. `x`, `y`: the
+/** A picked picture and the part of it that shows in its shape. `x`, `y`: the
  *  middle of that part, in pixels of the picture. `backdrop` is set only for a
  *  picture without a background. */
-export type Framed = { file: Blob; w: number; h: number; zoom: number; x: number; y: number; backdrop: Backdrop | null };
+export type Framed = { shape: PhotoShape; file: Blob; w: number; h: number; zoom: number; x: number; y: number; backdrop: Backdrop | null };
 
-/** The largest 4:5 part of the picture, over the zoom. */
+/** The largest part of the picture with the shape's proportions, over the zoom. */
 function part(f: Framed) {
-  const w = Math.min(f.w, f.h * SHAPE) / f.zoom;
-  return { w, h: w / SHAPE };
+  const ratio = f.shape.width / f.shape.height;
+  const w = Math.min(f.w, f.h * ratio) / f.zoom;
+  return { w, h: w / ratio };
 }
 
 function keepInside(f: Framed): Framed {
@@ -33,13 +34,13 @@ function keepInside(f: Framed): Framed {
 
 const css = (b: Backdrop) => `linear-gradient(${BACKDROPS[b].from}, ${BACKDROPS[b].to})`;
 
-export async function framePicture(file: Blob): Promise<Framed> {
+export async function framePicture(file: Blob, shape: PhotoShape): Promise<Framed> {
   const bitmap = await createImageBitmap(file);
   const { width: w, height: h } = bitmap;
   const cutOut = seeThrough(bitmap);
   bitmap.close();
   // Faces are usually above the middle of a picture; a cut-out person starts at the head.
-  return keepInside({ file, w, h, zoom: 1, x: w / 2, y: cutOut ? 0 : h * 0.4, backdrop: cutOut ? "gold" : null });
+  return keepInside({ shape, file, w, h, zoom: 1, x: w / 2, y: cutOut ? 0 : h * 0.4, backdrop: cutOut ? "gold" : null });
 }
 
 /** True for a picture without a background: a good part of it is empty. */
@@ -57,25 +58,26 @@ function seeThrough(bitmap: ImageBitmap): boolean {
 export async function framedJpeg(f: Framed): Promise<Blob> {
   const bitmap = await createImageBitmap(f.file);
   const { w, h } = part(f);
+  const { width, height } = f.shape;
   const canvas = document.createElement("canvas");
-  canvas.width = WIDTH;
-  canvas.height = HEIGHT;
+  canvas.width = width;
+  canvas.height = height;
   const ctx = canvas.getContext("2d")!;
   const { from, to } = f.backdrop ? BACKDROPS[f.backdrop] : { from: "#ffffff", to: "#ffffff" };
-  const paint = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+  const paint = ctx.createLinearGradient(0, 0, 0, height);
   paint.addColorStop(0, from);
   paint.addColorStop(1, to);
   ctx.fillStyle = paint;
-  ctx.fillRect(0, 0, WIDTH, HEIGHT);
+  ctx.fillRect(0, 0, width, height);
   ctx.imageSmoothingQuality = "high";
-  ctx.drawImage(bitmap, f.x - w / 2, f.y - h / 2, w, h, 0, 0, WIDTH, HEIGHT);
+  ctx.drawImage(bitmap, f.x - w / 2, f.y - h / 2, w, h, 0, 0, width, height);
   bitmap.close();
   return new Promise((resolve, reject) =>
     canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("تعذّر تجهيز الصورة"))), "image/jpeg", 0.92),
   );
 }
 
-/** The picture in the landing page's arch, exactly as it will show there: drag
+/** The picture in its shape, exactly as it will show on the landing page: drag
  *  it (or use the arrow keys) and zoom until the face sits well. */
 export function PhotoFramer({ value: f, onChange }: { value: Framed; onChange: (f: Framed) => void }) {
   const [url, setUrl] = useState<string>();
@@ -117,8 +119,12 @@ export function PhotoFramer({ value: f, onChange }: { value: Framed; onChange: (
         onPointerUp={onUp}
         onPointerCancel={onUp}
         onKeyDown={onKeyDown}
-        className="relative aspect-[4/5] w-full cursor-grab touch-none select-none overflow-hidden bg-fog focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 active:cursor-grabbing"
-        style={{ borderRadius: TEAM_ARCH, background: f.backdrop ? css(f.backdrop) : undefined }}
+        className="relative w-full cursor-grab touch-none select-none overflow-hidden bg-fog focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 active:cursor-grabbing"
+        style={{
+          aspectRatio: `${f.shape.width} / ${f.shape.height}`,
+          borderRadius: f.shape.radius,
+          background: f.backdrop ? css(f.backdrop) : undefined,
+        }}
       >
         <img
           src={url}

@@ -6,6 +6,7 @@ import { Footer } from "@/modules/public/landing/Footer";
 import { usePublicOverview } from "@/modules/public/landing/overview";
 import { WRAP } from "@/modules/public/landing/shared";
 import { useTeam } from "@/modules/public/landing/teamApi";
+import { useTopStudents } from "@/modules/public/landing/topStudentsApi";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LogIn } from "@/components/icons";
 
@@ -13,6 +14,7 @@ const LINKS = [
   { href: "#stages", label: "الصفوف" },
   { href: "#latest", label: "آخر المحاضرات" },
   { href: "#inside", label: "داخل المنصة" },
+  { href: "#top-students", label: "الأوائل" },
   { href: "#team", label: "فريق العمل" },
 ];
 
@@ -36,7 +38,12 @@ export function PublicLayout() {
   // «آخر المحاضرات» is left out of the page when there is nothing to show.
   const overview = usePublicOverview();
   const hasLatest = overview.isPending || !!overview.data?.grades.some((g) => g.latest.length > 0);
-  const hasTeam = !!useTeam().data?.length;
+  // Parts of the page that are not there have no link.
+  const missing = new Set([
+    !hasLatest && "#latest",
+    !useTopStudents().data?.length && "#top-students",
+    !useTeam().data?.length && "#team",
+  ]);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -56,7 +63,7 @@ export function PublicLayout() {
         <div className={`${WRAP} flex h-[64px] items-center justify-between gap-8 px-16 sm:gap-16 sm:px-24`}>
           <BrandMark to="/" />
           <nav className="hidden items-center md:flex lg:gap-4" aria-label="أقسام الصفحة">
-            {LINKS.filter((l) => (hasLatest || l.href !== "#latest") && (hasTeam || l.href !== "#team")).map((l) => (
+            {LINKS.filter((l) => !missing.has(l.href)).map((l) => (
               <a
                 key={l.href}
                 href={l.href}
