@@ -1,6 +1,7 @@
 package com.online.topstudent;
 
 import com.online.topstudent.TopStudentDtos.PublicStudent;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.CacheControl;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -14,8 +15,10 @@ import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 /** The top students as visitors see them (permitAll for GET /api/public/**). Photos are
- *  asked for with ?v=<photo_version>, so each version is cached for long. */
+ *  asked for with ?v=<photo_version>, so each version is cached for long. Not there at
+ *  all while the part is set aside. */
 @RestController
+@ConditionalOnProperty("app.top-students.enabled")
 @RequestMapping("/api/public/top-students")
 public class PublicTopStudentController {
 

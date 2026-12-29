@@ -5,6 +5,7 @@ import com.online.topstudent.TopStudentDtos.StudentAdmin;
 import com.online.topstudent.TopStudentDtos.StudentChange;
 import com.online.topstudent.TopStudentDtos.VisibleBody;
 import jakarta.validation.Valid;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.CacheControl;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -25,8 +26,9 @@ import org.springframework.web.multipart.MultipartFile;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-/** Dashboard management of the top students. */
+/** Dashboard management of the top students. Not there at all while the part is set aside. */
 @RestController
+@ConditionalOnProperty("app.top-students.enabled")
 @RequestMapping("/api/top-students")
 @PreAuthorize("hasAuthority('PERM_update:top:students')")
 public class TopStudentController {

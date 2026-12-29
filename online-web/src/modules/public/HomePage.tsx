@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { TOP_STUDENTS } from "@/config/features";
 import { usePublicOverview } from "./landing/overview";
 import { useTeam } from "./landing/teamApi";
 import { Hero } from "./landing/Hero";
@@ -68,7 +69,7 @@ export function HomePage() {
       <Stages />
       <Latest />
       <Inside />
-      <TopStudents />
+      {TOP_STUDENTS && <TopStudents />}
       <Teacher />
       <Team />
       <Calligraphy />
@@ -104,7 +105,7 @@ function useArrival() {
   const overview = usePublicOverview();
   const team = useTeam();
   const top = useTopStudents();
-  const settled = !overview.isPending && !team.isPending && !top.isPending;
+  const settled = !overview.isPending && !team.isPending && !(TOP_STUDENTS && top.isPending);
   const moved = useRef(false);
   useEffect(() => {
     const onMove = () => {

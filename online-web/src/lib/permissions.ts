@@ -1,6 +1,12 @@
 // Arabic wording for permission codes ("verb:resource"). The codes stay the
 // system's keys; people only ever see these labels.
 
+import { TOP_STUDENTS } from "@/config/features";
+
+/** Permissions of a part that is set aside. The screens leave them out, and saving
+ *  a role keeps them, so they are as they were when the part comes back. */
+export const isParked = (code: string) => !TOP_STUDENTS && code === "update:top:students";
+
 /** What each permission acts on, in the order the admin screens list them. */
 const RESOURCES: [string, string][] = [
   ["dashboard", "الإحصائيات"],
@@ -91,7 +97,8 @@ export function permissionLabel(code: string): string {
 
 /** Picker options, grouped in screen order, labelled in Arabic. */
 export function permissionOptions(perms: { id: string; code: string }[]): { value: string; label: string }[] {
-  return [...perms]
+  return perms
+    .filter((p) => !isParked(p.code))
     .sort((a, b) => {
       const ra = resourceOrder(splitPermission(a.code).resource);
       const rb = resourceOrder(splitPermission(b.code).resource);

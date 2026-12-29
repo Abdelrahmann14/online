@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { actionOrder, permissionActionLabel, resourceLabel, resourceOrder } from "@/lib/permissions";
+import { actionOrder, isParked, permissionActionLabel, resourceLabel, resourceOrder } from "@/lib/permissions";
 import { useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -154,7 +154,7 @@ function RolesTab({ createOpen, setCreateOpen }: { createOpen: boolean; setCreat
 
                 <p className="text-caption text-mid-gray">
                   عدد الصلاحيات:{" "}
-                  <span className="font-numeric font-bold text-charcoal">{formatNumber(role.permissions.length)}</span>
+                  <span className="font-numeric font-bold text-charcoal">{formatNumber(role.permissions.filter((p) => !isParked(p.code)).length)}</span>
                 </p>
 
                 {(canEditPerms || ((canDelete || canRename) && !system)) && (
@@ -358,6 +358,7 @@ type Grouped = { resource: string; items: (Permission & { action: string })[] };
 function groupPermissions(perms: Permission[]): Grouped[] {
   const map = new Map<string, (Permission & { action: string })[]>();
   for (const p of perms) {
+    if (isParked(p.code)) continue;
     const [action, ...rest] = p.code.split(":");
     const resource = rest.length ? rest.join(":") : action;
     if (!map.has(resource)) map.set(resource, []);

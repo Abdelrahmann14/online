@@ -158,6 +158,11 @@ app:
     site-name: ${SITE_NAME:منصة مستر تامر}
     site-url: ${SITE_URL:}
 
+  top-students:
+    # The photos of the top students (landing page and dashboard), finished and set
+    # aside on 2026-12-29. The web app has its own switch: src/config/features.ts.
+    enabled: ${TOP_STUDENTS_ENABLED:false}
+
   storage:
     # Dev: local filesystem. Swap to Supabase Storage in prod (same interface).
     local-dir: ${STORAGE_DIR:./storage}

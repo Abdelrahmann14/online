@@ -1,14 +1,17 @@
 import { useQuery } from "@tanstack/react-query";
+import { TOP_STUDENTS } from "@/config/features";
 import { API_BASE_URL, api } from "@/lib/api";
 
 /** One of the teacher's top students, as staff wrote them in the dashboard. */
 export type TopStudent = { id: string; name: string; photo_version: number };
 
-/** Nobody while staff keep the part hidden. */
+/** Nobody while staff keep the part hidden, and nothing is asked for while the
+ *  whole part is set aside (config/features.ts). */
 export function useTopStudents() {
   return useQuery({
     queryKey: ["public-top-students"],
     queryFn: () => api.get<TopStudent[]>("/public/top-students"),
+    enabled: TOP_STUDENTS,
     staleTime: 60_000,
     retry: 1,
   });
