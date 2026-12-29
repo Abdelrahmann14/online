@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { teamPhotoFile } from "@/config/teamPhotos";
-import { API_BASE_URL, api } from "@/lib/api";
+import { api, publicPicture } from "@/lib/api";
 import { asset } from "@/lib/asset";
 
 /** Someone on the teacher's team, as staff wrote them in the dashboard. */
@@ -22,5 +22,5 @@ export function useTeam() {
 
 export function teamPhotoUrl(id: string, version: number): string {
   const file = teamPhotoFile(id, version);
-  return file ? asset(file) : `${API_BASE_URL}/public/team/${id}/photo?v=${version}`;
+  return file ? asset(file) : publicPicture(`/public/team/${id}/photo`, version);
 }

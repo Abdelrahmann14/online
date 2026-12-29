@@ -30,7 +30,7 @@ export function CourseCard({
   const TypeIcon = c.type === "center" ? School : MonitorPlay;
   const typeLabel = c.type === "center" ? "سنتر" : "أونلاين";
   const action =
-    "inline-flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-pills px-12 text-[14px] font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50";
+    "inline-flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-pills px-12 text-[14px] font-bold max-sm:px-8 max-sm:text-[13px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50";
   return (
     <article
       className={`group relative grid h-full grid-cols-1 overflow-hidden rounded-[22px] border border-fog bg-pure-white shadow-card transition duration-200 hover:border-accent-line hover:shadow-pop ${
@@ -77,7 +77,7 @@ export function CourseCard({
       </div>
 
       <div className={`@container px-12 pb-12 pt-16 ${wide ? "sm:col-start-2 sm:px-20 sm:pb-16" : ""}`}>
-        <div className="flex flex-col gap-8 @[18rem]:flex-row">
+        <div className="flex flex-col gap-8 @[17.5rem]:flex-row">
           <Link
             to={`/user/courses/${c.id}`}
             className={`${action} bg-aubergine text-white shadow-subtle-2 after:absolute after:inset-0 after:rounded-[22px] after:content-[''] hover:bg-plum-shadow`}

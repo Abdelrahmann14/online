@@ -411,7 +411,7 @@ function TimeField({ label, value, onChange, error }: { label: string; value: nu
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-8">
       <p className="text-body-sm font-bold text-strong">{label}</p>
-      <div className="grid grid-cols-3 gap-8">
+      <div className="grid grid-cols-[1fr_1fr_1.45fr] gap-6 sm:gap-8">
         <Select label="ساعة" value={String(h % 12 || 12)} onChange={(v) => pick(Number(v), minute, h >= 12)} options={HOURS} />
         <Select
           label="دقيقة"

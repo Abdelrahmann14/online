@@ -391,7 +391,7 @@ function Face({
       title={person.name}
       tabIndex={on ? 0 : -1}
       onClick={onPick}
-      className="group relative size-[52px] rounded-pills bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 focus-visible:ring-offset-4 focus-visible:ring-offset-canvas sm:size-[60px]"
+      className="group relative size-[40px] rounded-pills bg-canvas focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 focus-visible:ring-offset-4 focus-visible:ring-offset-canvas min-[390px]:size-[46px] sm:size-[60px]"
     >
       <img
         src={teamPhotoUrl(person.id, person.photo_version)}
@@ -423,7 +423,7 @@ function StepButton({ label, ...rest }: { label: string } & React.ComponentProps
     <button
       type="button"
       aria-label={label}
-      className="flex size-[44px] shrink-0 items-center justify-center rounded-pills border border-fog bg-pure-white text-brand hover:border-accent-line hover:bg-purple-haze focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 disabled:cursor-default disabled:opacity-40"
+      className="flex size-[36px] shrink-0 items-center justify-center rounded-pills border border-fog bg-pure-white text-brand sm:size-[44px] hover:border-accent-line hover:bg-purple-haze focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 disabled:cursor-default disabled:opacity-40"
       {...rest}
     />
   );

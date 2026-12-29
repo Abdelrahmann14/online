@@ -188,8 +188,8 @@ export function ColumnChart({
   const yOf = (v: number) => top + plotH - (v / max) * plotH;
   const base = top + plotH;
 
-  // About one day label per 80px, counted back from the newest day.
-  const fit = Math.max(2, Math.floor(plotW / 80));
+  // About one day label per 96px (the one at the edge starts there), counted back from the newest day.
+  const fit = Math.max(2, Math.floor(plotW / 96));
   const every = n <= fit ? 1 : Math.ceil(n / fit);
   const labelIdx = Array.from({ length: n }, (_, i) => i).filter((i) => (n - 1 - i) % every === 0);
 

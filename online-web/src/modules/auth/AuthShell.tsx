@@ -6,8 +6,8 @@ import { Eye, EyeOff } from "@/components/icons";
 import { site } from "@/config/site";
 
 /**
- * Shared frame for login + signup: the teacher's portrait panel (desktop only)
- * beside the form column. Keeps both pages visually one product.
+ * Shared frame for login + signup: the teacher's portrait beside the form, or in
+ * a strip above it on phones. Keeps both pages visually one product.
  */
 export function AuthShell({
   children,
@@ -23,14 +23,18 @@ export function AuthShell({
         <TeacherPortrait />
       </aside>
 
-      <main className="flex min-w-0 flex-col px-16 py-24 sm:px-24">
-        <div className="flex items-center justify-between gap-8">
+      <main className="relative flex min-w-0 flex-col px-16 py-24 sm:px-24">
+        {/* Phones and tablets: the same teacher in a strip on top of the form. */}
+        <div className="wave-bottom relative isolate -mx-16 -mt-24 h-[18.25rem] shrink-0 overflow-hidden bg-ink sm:-mx-24 lg:hidden">
+          <TeacherPortrait className="bottom-[4px] w-[16.5rem]" />
+        </div>
+        <div className="flex items-center justify-between gap-8 max-lg:absolute max-lg:inset-x-16 max-lg:top-16 sm:max-lg:inset-x-24">
           <BackLink to="/" label="الصفحة الرئيسية" />
-          <ThemeToggle className="flex size-[36px] items-center justify-center rounded-buttons text-mid-gray transition hover:bg-purple-haze hover:text-brand" />
+          <ThemeToggle className="flex size-[36px] items-center justify-center rounded-buttons text-mid-gray transition max-lg:text-lavender-mist/80 hover:bg-purple-haze hover:text-brand" />
         </div>
         <div className="flex flex-1 items-center justify-center py-24">
           <div className={`auth-form w-full ${wide ? "max-w-[34rem] lg:max-w-[42rem]" : "max-w-[30rem]"} animate-fade-in-up`}>
-            <div className="mb-16 flex justify-center">
+            <div className="mb-16 flex justify-center max-lg:hidden">
               <BrandMark tone="light" size="xl" to="/" />
             </div>
             {children}
@@ -45,12 +49,12 @@ export function AuthShell({
  *  medallion of Arabic manuscripts, with the alphabet turning slowly around his
  *  head and big quiet letters on the wall behind. Everything is placed relative
  *  to the photo, centred on the face, so it stays behind it at every size. */
-function TeacherPortrait() {
+function TeacherPortrait({ className = "bottom-0 w-[min(112%,97vh)]" }: { className?: string }) {
   return (
     // 97vh of width = about 72% of the panel's height, so the head never gets cut.
     <div
       aria-hidden
-      className="pointer-events-none absolute bottom-0 left-1/2 -z-10 aspect-[1402/1152] w-[min(112%,97vh)] -translate-x-1/2 select-none"
+      className={`pointer-events-none absolute left-1/2 -z-10 aspect-[1402/1152] -translate-x-1/2 select-none ${className}`}
     >
       <div className="absolute left-[53.5%] top-[23%] aspect-square w-[132%] -translate-x-1/2 -translate-y-1/2">
         <span className="shamsa-glow absolute inset-0" />
@@ -61,7 +65,6 @@ function TeacherPortrait() {
         <span className="shamsa-layer shamsa-lines absolute inset-0" />
         <span className="shamsa-layer shamsa-alphabet absolute inset-0" />
       </div>
-      {/* Lazy: phones never show the panel, so they never download it. */}
       <img src={site.portraitImage} alt="" loading="lazy" className="relative size-full" />
     </div>
   );

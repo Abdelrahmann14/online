@@ -53,7 +53,7 @@ function Places({ centers }: { centers: Center[] }) {
           </PenMark>
         </span>
       </h2>
-      <ul className="mt-40 flex flex-wrap justify-center gap-x-24 gap-y-48">
+      <ul className="mt-40 flex flex-wrap justify-center gap-x-24 gap-y-40 sm:gap-y-48">
         {centers.map((c) => (
           <li key={c.id} data-center className={cardWidth(centers.length)}>
             <Place center={c} />
@@ -77,7 +77,7 @@ function Place({ center: c }: { center: Center }) {
     >
       <span className="relative block">
         <span
-          className="block aspect-[4/3] overflow-hidden rounded-[24px] bg-fog"
+          className="block aspect-[16/10] overflow-hidden rounded-[24px] bg-fog sm:aspect-[4/3]"
           style={{ maskImage: NOTCH, WebkitMaskImage: NOTCH }}
         >
           {c.photo_version != null ? (

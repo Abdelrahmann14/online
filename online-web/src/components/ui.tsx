@@ -858,9 +858,10 @@ export function Table<T>({
   /** First load: the screen-centre logo loader. */
   loading?: boolean;
 }) {
+  const box = useFit(rows, columns.length);
   if (loading && rows.length === 0) return <Loader />;
   return (
-    <div className="scroll-x rounded-cards border border-fog bg-pure-white shadow-subtle-2">
+    <div ref={box} className="fit-table scroll-x rounded-cards border border-fog bg-pure-white shadow-subtle-2">
       <table className="w-full border-collapse text-body-sm">
         <thead>
           <tr className="bg-table-head text-start">
@@ -890,8 +891,8 @@ export function Table<T>({
               className={`border-b border-fog last:border-0 ${onRowClick ? "cursor-pointer transition-colors hover:bg-purple-haze focus-visible:-outline-offset-2" : ""}`}
             >
               {columns.map((c, i) => (
-                <td key={i} className={`px-16 py-12 text-strong ${c.className ?? ""}`}>
-                  {c.cell(row)}
+                <td key={i} data-label={c.header} className={`px-16 py-12 text-strong ${c.className ?? ""}`}>
+                  <div>{c.cell(row)}</div>
                 </td>
               ))}
             </tr>
@@ -900,6 +901,41 @@ export function Table<T>({
       </table>
     </div>
   );
+}
+
+/** Keeps a table whole wherever it stands (.fit-table in index.css). Too wide for
+ *  its place, its cells close up; still too wide, each row becomes a card with its
+ *  values under each other. Nothing is left past the edge, where no scrollbar
+ *  would tell that it is there. */
+function useFit(rows: unknown, columns: number) {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    let width = -1;
+    const fit = () => {
+      if (el.clientWidth === width) return;
+      width = el.clientWidth;
+      for (const way of ["roomy", "tight", "cards"]) {
+        el.dataset.fit = way;
+        if (el.scrollWidth <= el.clientWidth + 1) break;
+      }
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(el);
+    // A font that arrives late changes the widths too.
+    const again = () => {
+      width = -1;
+      fit();
+    };
+    document.fonts?.addEventListener("loadingdone", again);
+    return () => {
+      ro.disconnect();
+      document.fonts?.removeEventListener("loadingdone", again);
+    };
+  }, [rows, columns]);
+  return box;
 }
 
 /** Page window: ±1 around current, first/last always shown, gaps as "…". */
@@ -1078,8 +1114,9 @@ export function Tabs({
   return (
     // The base line is an inset shadow, not a border the tabs overlap with
     // -mb-px: that 1px overflow made the scroll container show a tiny
-    // vertical scrollbar. Still swipeable sideways on narrow screens.
-    <div role="tablist" onKeyDown={onKeyDown} className="no-scrollbar flex gap-4 overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-fog)]">
+    // vertical scrollbar. Phones: they share the width, on two lines if need be,
+    // so none of them is out of sight.
+    <div role="tablist" onKeyDown={onKeyDown} className="no-scrollbar flex overflow-x-auto overflow-y-hidden shadow-[inset_0_-1px_0_var(--color-fog)] sm:gap-4">
       {tabs.map((t) => (
         <button
           key={t.id}
@@ -1088,7 +1125,7 @@ export function Tabs({
           aria-selected={active === t.id}
           tabIndex={active === t.id ? 0 : -1}
           onClick={() => onChange(t.id)}
-          className={`shrink-0 whitespace-nowrap border-b-2 px-16 py-10 text-body-sm transition ${
+          className={`border-b-2 px-16 py-10 text-body-sm transition max-sm:min-w-0 max-sm:flex-auto max-sm:px-6 sm:shrink-0 sm:whitespace-nowrap ${
             active === t.id
               ? "border-aubergine font-bold text-brand"
               : "border-transparent text-mid-gray hover:text-charcoal"

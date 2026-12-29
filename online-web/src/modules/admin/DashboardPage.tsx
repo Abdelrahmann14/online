@@ -505,9 +505,9 @@ function KpiTile({
           <Icon className="size-[16px]" />
         </span>
       </span>
-      <span className="flex items-end justify-between gap-8">
+      <span className="flex flex-wrap items-end justify-between gap-8">
         <span className={`font-numeric font-bold leading-none text-strong ${size}`}>{value}</span>
-        <span className="hidden sm:block">
+        <span>
           {/* What the number leaves of the tile: a laptop's is under 200px. */}
           {value.length <= 7 && <Sparkline values={kpi.series} width={value.length > 4 ? 64 : 96} />}
         </span>

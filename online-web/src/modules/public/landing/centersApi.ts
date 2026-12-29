@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { API_BASE_URL, api } from "@/lib/api";
+import { api, publicPicture } from "@/lib/api";
 
 /** One group's weekly time in a center: the same hours on one day or more
  *  (see lib/schedule for the days and minutes). */
@@ -35,4 +35,4 @@ export function useCenters() {
   });
 }
 
-export const centerPhotoUrl = (id: string, version: number) => `${API_BASE_URL}/public/centers/${id}/photo?v=${version}`;
+export const centerPhotoUrl = (id: string, version: number) => publicPicture(`/public/centers/${id}/photo`, version);

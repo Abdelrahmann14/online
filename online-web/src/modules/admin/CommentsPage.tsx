@@ -83,7 +83,7 @@ export function CommentsPage() {
             />
           </div>
           <div className="px-12 pt-12">
-            <SearchInput value={search} onChange={setSearch} placeholder="ابحث باسم الطالب أو الهاتف أو الفيديو" label="بحث في الأسئلة" />
+            <SearchInput value={search} onChange={setSearch} placeholder="اسم أو هاتف أو فيديو" label="بحث في الأسئلة" />
           </div>
           <TabPanel tabs={FILTER_TABS} active={filter} className="flex min-h-0 flex-col">
             {threadsQ.isLoading ? (

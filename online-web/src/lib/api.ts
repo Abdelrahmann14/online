@@ -3,6 +3,7 @@
 // Arabic `detail`. A genuine 401 triggers a session drop via the onUnauthorized
 // hook (wired by AuthProvider) so a stale token cannot wedge the app.
 
+import { asset } from "./asset";
 import { getToken, setToken } from "./session";
 
 /**
@@ -34,6 +35,23 @@ function localApiWanted(): boolean {
 const BASE_URL = LOCAL_API ? "http://localhost:8001/api" : import.meta.env.VITE_API_URL || "/api";
 /** The API root every request uses; also for plain <img src> URLs. */
 export const API_BASE_URL = BASE_URL;
+
+/**
+ * What the landing page shows from the server, saved as files next to the site
+ * (public/snapshot, made by `npm run snapshot`): the published copy has no
+ * server, and without them a visitor on a phone gets half a page.
+ */
+const snapshotOf = (path: string, type: "json" | "jpg") => asset(`snapshot${path}.${type}`);
+
+/** Address of a picture anyone may see, e.g. "/public/courses/{id}/image". */
+export const publicPicture = (path: string, version: number) =>
+  NO_API ? snapshotOf(path, "jpg") : `${BASE_URL}${path}?v=${version}`;
+
+async function fromSnapshot<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const res = await fetch(snapshotOf(path, "json"), { signal }).catch(() => null);
+  if (!res?.ok || !res.headers.get("content-type")?.includes("json")) throw new ApiError(0, NO_API_MESSAGE);
+  return (await res.json()) as T;
+}
 
 export class ApiError extends Error {
   status: number;
@@ -67,7 +85,10 @@ type Options = {
 };
 
 async function request<T>(path: string, opts: Options = {}): Promise<T> {
-  if (NO_API) throw new ApiError(0, NO_API_MESSAGE);
+  if (NO_API) {
+    if (!opts.method && opts.body === undefined && /^\/public\/[a-z-]+$/.test(path)) return fromSnapshot<T>(path, opts.signal);
+    throw new ApiError(0, NO_API_MESSAGE);
+  }
   const headers: Record<string, string> = { Accept: "application/json" };
   const token = opts.anonymous ? null : getToken();
   if (token) headers.Authorization = `Bearer ${token}`;

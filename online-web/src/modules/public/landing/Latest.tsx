@@ -73,7 +73,7 @@ export function Latest() {
                   aria-controls={`${uid}-panel`}
                   tabIndex={on ? 0 : -1}
                   onClick={() => setPicked(g.label)}
-                  className={`min-h-[52px] rounded-buttons border px-8 text-caption font-bold leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 sm:px-16 sm:text-body-sm lg:flex-1 ${
+                  className={`min-h-[52px] rounded-buttons border px-4 text-caption font-bold leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 sm:px-16 sm:text-body-sm lg:flex-1 ${
                     on
                       ? "border-aubergine bg-aubergine text-white shadow-subtle-2"
                       : "border-fog bg-pure-white text-strong hover:border-accent-line hover:bg-purple-haze hover:text-brand"

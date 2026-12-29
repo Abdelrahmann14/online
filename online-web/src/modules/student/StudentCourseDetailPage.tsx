@@ -191,7 +191,7 @@ function CourseAside({ course, lectureCount }: { course: CatalogCourseDetail; le
           </span>
         </div>
         <h1 className="text-[26px] font-extrabold leading-tight text-strong sm:text-[30px]">{course.name}</h1>
-        {course.description && <p className="whitespace-pre-line text-body leading-relaxed text-charcoal">{course.description}</p>}
+        {course.description && <p className="whitespace-pre-line text-body leading-relaxed text-charcoal [overflow-wrap:anywhere]">{course.description}</p>}
       </div>
 
       <div className="shrink-0 p-20 pt-0">

@@ -1,4 +1,4 @@
-import { api, API_BASE_URL, ApiError } from "@/lib/api";
+import { api, API_BASE_URL, ApiError, publicPicture } from "@/lib/api";
 
 /** The server's own "no": closed to this person, or gone. What was on screen
  *  goes too, unlike when a refresh merely failed on a weak line. */
@@ -89,7 +89,7 @@ export type LectureDoor = {
 export const myCourses = () => api.get<CatalogCourse[]>("/catalog/my-courses");
 /** Public cover URL; null when the course has no image. */
 export const courseImageUrl = (id: string, version: number | null) =>
-  version == null ? null : `${API_BASE_URL}/public/courses/${id}/image?v=${version}`;
+  version == null ? null : publicPicture(`/public/courses/${id}/image`, version);
 export const catalogCourse = (id: string) => api.get<CatalogCourseDetail>(`/catalog/courses/${id}`);
 export const catalogLecture = (id: string) => api.get<CatalogLectureContent>(`/catalog/lectures/${id}`);
 export const lectureDoor = (id: string) => api.get<LectureDoor>(`/catalog/lectures/${id}/door`);

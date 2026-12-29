@@ -11,6 +11,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "preview": "vite preview",
+    "snapshot": "node scripts/snapshot.mjs",
     "tokens": "npm -w @online/design-tokens run generate"
   },
   "dependencies": {

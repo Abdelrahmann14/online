@@ -1,4 +1,4 @@
-import { useEffect, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { useAuth } from "@/auth/AuthContext";
 import { BrandMark } from "@/components/Brand";
@@ -9,7 +9,7 @@ import { WRAP } from "@/modules/public/landing/shared";
 import { useTeam } from "@/modules/public/landing/teamApi";
 import { useTopStudents } from "@/modules/public/landing/topStudentsApi";
 import { ThemeToggle } from "@/components/ThemeToggle";
-import { LogIn } from "@/components/icons";
+import { LogIn, Menu, X } from "@/components/icons";
 
 const LINKS = [
   { href: "#stages", label: "الصفوف" },
@@ -50,7 +50,22 @@ export function PublicLayout() {
     !centers.length && "#centers",
     !useTeam().data?.length && "#team",
   ]);
+  const links = LINKS.filter((l) => !missing.has(l.href));
   const [scrolled, setScrolled] = useState(false);
+  // Phones: the same section links, behind a button.
+  const [menu, setMenu] = useState(false);
+  const header = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (!menu) return;
+    const onDown = (e: PointerEvent) => !header.current?.contains(e.target as Node) && setMenu(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setMenu(false);
+    document.addEventListener("pointerdown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [menu]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 8);
@@ -62,14 +77,27 @@ export function PublicLayout() {
   return (
     <div data-landing className="min-h-screen bg-canvas">
       <header
+        ref={header}
         className={`sticky top-0 z-40 bg-ink transition-shadow duration-300 ${
           scrolled ? "shadow-[0_8px_28px_-10px_rgba(29,28,29,0.6)]" : ""
         }`}
       >
-        <div className={`${WRAP} flex h-[64px] items-center justify-between gap-8 px-16 sm:gap-16 sm:px-24`}>
-          <BrandMark to="/" />
+        <div className={`${WRAP} flex h-[64px] items-center justify-between gap-8 px-16 max-[374px]:gap-4 max-[374px]:px-8 sm:gap-16 sm:px-24`}>
+          <div className="flex items-center gap-4">
+            <button
+              type="button"
+              onClick={() => setMenu((o) => !o)}
+              aria-expanded={menu}
+              aria-controls="sections-menu"
+              aria-label={menu ? "إغلاق القائمة" : "أقسام الصفحة"}
+              className="-ms-8 flex size-[40px] shrink-0 items-center justify-center rounded-buttons text-on-ink transition hover:bg-nav-hover hover:text-nav-hover-fg max-[374px]:ms-0 md:hidden"
+            >
+              {menu ? <X className="size-[22px]" /> : <Menu className="size-[22px]" />}
+            </button>
+            <BrandMark to="/" />
+          </div>
           <nav className="hidden items-center md:flex lg:gap-4" aria-label="أقسام الصفحة">
-            {LINKS.filter((l) => !missing.has(l.href)).map((l) => (
+            {links.map((l) => (
               <a
                 key={l.href}
                 href={l.href}
@@ -108,6 +136,27 @@ export function PublicLayout() {
             )}
           </div>
         </div>
+        {menu && (
+          <nav
+            id="sections-menu"
+            aria-label="أقسام الصفحة"
+            className="absolute inset-x-0 top-full border-t border-ink-line bg-ink px-16 pb-12 shadow-[0_16px_28px_-10px_rgba(29,28,29,0.6)] animate-fade-in md:hidden"
+          >
+            {links.map((l) => (
+              <a
+                key={l.href}
+                href={l.href}
+                onClick={(e) => {
+                  setMenu(false);
+                  glide(e);
+                }}
+                className="flex min-h-[52px] items-center border-b border-ink-line text-body font-bold text-on-ink last:border-0 hover:text-gold"
+              >
+                {l.label}
+              </a>
+            ))}
+          </nav>
+        )}
       </header>
 
       <Outlet />

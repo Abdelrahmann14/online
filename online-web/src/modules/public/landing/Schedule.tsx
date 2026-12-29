@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Clock, MapPin } from "@/components/icons";
 import { cairoNow, DAY_MINUTES, DAYS, formatMinute } from "@/lib/schedule";
 import { appear, draw, gsap, MOTION_OK, PenMark, penTimeline, useGSAP, Words, write } from "../motion";
@@ -7,7 +7,8 @@ import { WRAP } from "./shared";
 
 /* The teacher's week as a timetable: a column a day from Saturday, today's name
    circled with the gold pen, and the next lesson to come in gold, both in the
-   line over the table and in its place in it. Phones show one day at a time. */
+   line over the table and in its place in it. On phones the same table lies on
+   its side, a row a day, so the whole week is there without a tap. */
 
 type Lesson = CenterTime & { center: Center };
 /** A lesson on one of its days. */
@@ -103,7 +104,7 @@ function Week({ lessons }: { lessons: Lesson[] }) {
               type="button"
               aria-pressed={grade === g}
               onClick={() => setGrade(g)}
-              className={`min-h-[44px] rounded-buttons border px-8 text-caption font-bold sm:px-16 sm:text-body-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 ${
+              className={`min-h-[44px] rounded-buttons border px-4 text-caption font-bold sm:px-16 sm:text-body-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 ${
                 grade === g
                   ? "border-aubergine bg-aubergine text-white"
                   : "border-fog bg-pure-white text-strong hover:border-accent-line hover:bg-purple-haze hover:text-brand"
@@ -117,7 +118,6 @@ function Week({ lessons }: { lessons: Lesson[] }) {
 
       <div data-table className="mt-24">
         <Table week={week} today={now.day} next={next} />
-        <OneDay week={week} today={now.day} next={next} />
       </div>
     </section>
   );
@@ -145,16 +145,22 @@ function NextLine({ slot, now }: { slot: Slot; now: { day: number; minute: numbe
   );
 }
 
-/** Laptops up: the whole week. */
+/** The whole week: a column a day on laptops, a row a day below that. */
 function Table({ week, today, next }: { week: Slot[][]; today: number; next: Slot }) {
   return (
-    <div className="hidden overflow-hidden rounded-[24px] border border-fog bg-pure-white lg:grid lg:grid-cols-7">
+    <div className="overflow-hidden rounded-[24px] border border-fog bg-pure-white lg:grid lg:grid-cols-7">
       {week.map((slots, day) => (
-        <section key={day} aria-label={DAYS[day]} className={`flex flex-col ${day ? "border-s border-fog" : ""}`}>
-          <h3 className="flex h-[72px] items-center justify-center bg-aubergine text-body font-extrabold text-white xl:text-[18px]">
+        <section
+          key={day}
+          aria-label={DAYS[day]}
+          className={`grid grid-cols-[5.25rem_minmax(0,1fr)] sm:grid-cols-[8rem_minmax(0,1fr)] lg:flex lg:flex-col ${
+            day ? "border-fog max-lg:border-t lg:border-s" : ""
+          }`}
+        >
+          <h3 className="flex items-center justify-center bg-aubergine text-body-sm font-extrabold text-white sm:text-body lg:h-[72px] xl:text-[18px]">
             {day === today ? (
               <PenMark kind="circle">
-                <span className="inline-block px-8 py-4">{DAYS[day]}</span>
+                <span className="inline-block px-4 py-4 lg:px-8">{DAYS[day]}</span>
                 <span className="sr-only"> (النهارده)</span>
               </PenMark>
             ) : (
@@ -162,7 +168,9 @@ function Table({ week, today, next }: { week: Slot[][]; today: number; next: Slo
             )}
           </h3>
           {slots.length ? (
-            <ul className={`flex min-h-[15rem] flex-1 flex-col gap-8 p-8 ${day === today ? "bg-gold/10" : ""}`}>
+            <ul
+              className={`grid content-start gap-8 p-8 sm:max-lg:grid-cols-2 lg:min-h-[15rem] lg:flex-1 ${day === today ? "bg-gold/10" : ""}`}
+            >
               {slots.map((s) => (
                 <Lesson key={slotKey(s)} slot={s} next={slotKey(s) === slotKey(next)} />
               ))}
@@ -179,24 +187,26 @@ function Table({ week, today, next }: { week: Slot[][]; today: number; next: Slo
 /** A day without lessons: crossed out lightly, like a holiday on a calendar. */
 function Free() {
   return (
-    <div className="min-h-[15rem] flex-1 bg-[repeating-linear-gradient(-45deg,transparent_0_10px,var(--color-fog)_10px_11px)] opacity-60">
-      <span className="sr-only">لا توجد مواعيد</span>
+    <div className="relative flex min-h-[60px] items-center justify-center lg:min-h-[15rem] lg:flex-1">
+      <span aria-hidden className="absolute inset-0 bg-[repeating-linear-gradient(-45deg,transparent_0_10px,var(--color-fog)_10px_11px)] opacity-60" />
+      <span className="relative rounded-tags bg-pure-white px-8 text-caption font-semibold text-mid-gray">مفيش مواعيد</span>
     </div>
   );
 }
 
-function Lesson({ slot: { lesson: l }, next, wide = false }: { slot: Slot; next: boolean; wide?: boolean }) {
+/** Beside each other on phones, under each other in the narrow columns of the week. */
+function Lesson({ slot: { lesson: l }, next }: { slot: Slot; next: boolean }) {
   return (
     <li
-      className={`rounded-[14px] px-12 py-12 ${wide ? "flex items-center gap-16 px-16" : ""} ${
+      className={`rounded-[14px] px-12 py-10 max-lg:flex max-lg:items-center max-lg:gap-12 lg:py-12 ${
         next ? "bg-gold text-ink" : "bg-[color-mix(in_srgb,var(--color-aubergine)_16%,var(--color-pure-white))] text-strong"
       }`}
     >
-      <p className={`shrink-0 font-extrabold leading-tight ${wide ? "w-[5.75rem]" : ""}`}>
-        <span className="block whitespace-nowrap text-[21px]">{formatMinute(l.start)}</span>
+      <p className="shrink-0 font-extrabold leading-tight max-lg:w-[5.25rem]">
+        <span className="block whitespace-nowrap text-[19px] lg:text-[21px]">{formatMinute(l.start)}</span>
         <span className="mt-4 block whitespace-nowrap text-caption font-semibold opacity-80">حتى {formatMinute(l.end)}</span>
       </p>
-      <div className={`min-w-0 [overflow-wrap:anywhere] ${wide ? "flex-1" : "mt-12"}`}>
+      <div className="min-w-0 [overflow-wrap:anywhere] max-lg:flex-1 lg:mt-12">
         <p className="text-body-sm font-bold leading-snug">{shortGrade(l.grade)}</p>
         {l.note && <p className="mt-4 text-caption font-semibold opacity-80">{l.note}</p>}
         <a
@@ -204,76 +214,12 @@ function Lesson({ slot: { lesson: l }, next, wide = false }: { slot: Slot; next:
           target="_blank"
           rel="noopener noreferrer"
           aria-label={`مكان ${l.center.name} على خرائط جوجل`}
-          className="mt-6 inline-flex items-start gap-4 rounded-tags py-4 text-caption font-semibold leading-snug underline decoration-current/40 underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current"
+          className="mt-4 inline-flex items-start gap-4 rounded-tags py-4 text-caption font-semibold leading-snug underline decoration-current/40 underline-offset-4 hover:decoration-current focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-current lg:mt-6"
         >
           <MapPin className="mt-[1px] size-[14px] shrink-0" aria-hidden />
           {l.center.name}
         </a>
       </div>
     </li>
-  );
-}
-
-/** Phones and tablets: the days in a row, and the lessons of one of them. Opens
- *  on the day of the next lesson. */
-function OneDay({ week, today, next }: { week: Slot[][]; today: number; next: Slot }) {
-  const [picked, setPicked] = useState<number | null>(null);
-  const day = picked != null && week[picked].length ? picked : next.day;
-  const list = useRef<HTMLDivElement>(null);
-
-  // RTL: the left arrow goes to the next day that has lessons.
-  const onKeyDown = (e: KeyboardEvent) => {
-    const by = e.key === "ArrowLeft" ? 1 : e.key === "ArrowRight" ? -1 : 0;
-    if (!by) return;
-    e.preventDefault();
-    let to = day;
-    do to = (to + by + 7) % 7;
-    while (!week[to].length);
-    setPicked(to);
-    list.current?.querySelectorAll("button")[to]?.focus();
-  };
-
-  return (
-    <div className="lg:hidden">
-      <div ref={list} role="tablist" aria-label="أيام الأسبوع" onKeyDown={onKeyDown} className="grid grid-cols-7 gap-4 sm:gap-8">
-        {week.map((slots, d) => (
-          <button
-            key={d}
-            type="button"
-            role="tab"
-            id={`schedule-day-${d}`}
-            aria-controls="schedule-day"
-            aria-selected={d === day}
-            aria-label={`${DAYS[d]}${d === today ? " (النهارده)" : ""}`}
-            tabIndex={d === day ? 0 : -1}
-            disabled={!slots.length}
-            onClick={() => setPicked(d)}
-            className={`flex min-h-[56px] flex-col items-center justify-center gap-6 rounded-[14px] border text-[12px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 sm:text-body-sm ${
-              d === day
-                ? "border-aubergine bg-aubergine text-white"
-                : slots.length
-                  ? `bg-pure-white text-strong ${d === today ? "border-gold" : "border-fog"}`
-                  : `text-mid-gray ${d === today ? "border-gold" : "border-transparent"}`
-            }`}
-          >
-            {DAYS[d].replace(/^ال/, "")}
-            <span
-              aria-hidden
-              className={`size-[6px] rounded-full ${slots.length ? (d === next.day ? "bg-gold" : d === day ? "bg-white" : "bg-brand") : ""}`}
-            />
-          </button>
-        ))}
-      </div>
-      <ul
-        id="schedule-day"
-        role="tabpanel"
-        aria-labelledby={`schedule-day-${day}`}
-        className="mt-12 flex flex-col gap-8"
-      >
-        {week[day].map((s) => (
-          <Lesson key={slotKey(s)} slot={s} next={slotKey(s) === slotKey(next)} wide />
-        ))}
-      </ul>
-    </div>
   );
 }

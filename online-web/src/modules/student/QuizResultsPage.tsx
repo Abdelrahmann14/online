@@ -72,9 +72,9 @@ function Progression({ attempts }: { attempts: QuizResultRow[] }) {
   const seen = attempts.filter((r) => r.result_visible && r.score_pct != null).slice(0, 5).reverse();
   if (seen.length < 2) return null;
   return (
-    <div className="hidden shrink-0 flex-col items-end gap-6 sm:flex">
+    <div className="flex shrink-0 flex-col gap-6 max-sm:w-full sm:items-end">
       <span className="text-caption text-mid-gray">درجاتك من أول محاولة</span>
-      <ol className="flex items-center gap-6">
+      <ol className="flex flex-wrap items-center gap-6">
         {seen.map((r, i) => (
           <li key={r.attempt_id} className="flex items-center gap-6">
             {i > 0 && <ChevronLeft className="size-[14px] text-steel" aria-hidden />}
@@ -181,7 +181,7 @@ export function ExamResultCard({ g }: { g: ExamGroup }) {
   const many = g.attempts.length > 1;
   return (
     <li className="flex flex-col rounded-cards border border-fog bg-pure-white shadow-card">
-      <div className="flex items-center gap-16 p-16 sm:gap-20 sm:p-20">
+      <div className="flex flex-wrap items-center gap-16 p-16 sm:flex-nowrap sm:gap-20 sm:p-20">
         <ScoreRing pct={g.best?.score_pct ?? null} standing={g.standing} />
         <div className="flex min-w-0 flex-1 flex-col gap-4">
           <div className="flex flex-wrap items-center gap-x-10 gap-y-4">
@@ -205,7 +205,7 @@ export function ExamResultCard({ g }: { g: ExamGroup }) {
             )}
             {g.pass_percentage != null && (
               <span className="text-caption text-mid-gray">
-                · نسبة النجاح <bdi dir="ltr" className="font-numeric">{g.pass_percentage}%</bdi>
+                <span className="hidden sm:inline">· </span>نسبة النجاح <bdi dir="ltr" className="font-numeric">{g.pass_percentage}%</bdi>
               </span>
             )}
           </p>

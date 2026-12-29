@@ -740,7 +740,7 @@ function FieldEditor({
           </div>
 
           {isBounded && (
-            <div className="grid grid-cols-2 gap-16">
+            <div className="grid gap-16 sm:grid-cols-2">
               <Field
                 id="sf-min"
                 label={`${boundLabels.min} (اختياري)`}
