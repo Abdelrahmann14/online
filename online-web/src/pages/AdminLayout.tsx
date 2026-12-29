@@ -6,10 +6,12 @@ import { useAuth } from "@/auth/AuthContext";
 import { Loader } from "@/components/ui";
 import {
   BookOpen,
+  CalendarDays,
   FormInput,
   GraduationCap,
   BarChart3,
   LogOut,
+  MapPin,
   Menu,
   MessageCircle,
   MessagesSquare,
@@ -60,6 +62,8 @@ const GROUPS: { title: string; items: NavItem[] }[] = [
       { to: "/admin/offers", label: "العروض", icon: Tag, perm: "read:offers" },
       { to: "/admin/vouchers", label: "الأكواد", icon: Ticket, perm: "read:vouchers" },
       ...(TOP_STUDENTS ? [{ to: "/admin/top-students", label: "الأوائل", icon: Trophy, perm: "update:top:students" }] : []),
+      { to: "/admin/schedule", label: "جدول المواعيد", icon: CalendarDays, perm: "update:schedule" },
+      { to: "/admin/centers", label: "السناتر", icon: MapPin, perm: "update:centers" },
       {
         to: "/admin/team",
         label: "فريق العمل",

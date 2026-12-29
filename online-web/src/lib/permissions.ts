@@ -31,6 +31,8 @@ const RESOURCES: [string, string][] = [
   ["signup:fields", "نموذج التسجيل"],
   ["whatsapp", "الواتساب"],
   ["top:students", "الأوائل"],
+  ["schedule", "جدول المواعيد"],
+  ["centers", "السناتر"],
   ["team", "فريق العمل"],
   ["comments", "أسئلة الطلاب على الفيديوهات"],
 ];
@@ -69,6 +71,8 @@ const FULL: Record<string, string> = {
   "void:vouchers": "إبطال الأكواد",
   "reorder:lecture:items": "ترتيب الفيديوهات والاختبارات",
   "update:top:students": "إدارة الأوائل في الصفحة الرئيسية",
+  "update:schedule": "إدارة جدول المواعيد في الصفحة الرئيسية",
+  "update:centers": "إدارة السناتر في الصفحة الرئيسية",
   "create:team": "إضافة أشخاص لفريق العمل",
   "update:team": "تعديل بيانات فريق العمل وترتيبه",
   "delete:team": "حذف أشخاص من فريق العمل",

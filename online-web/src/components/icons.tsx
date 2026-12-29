@@ -110,6 +110,8 @@ export {
   ZoomIn,
   ZoomOut,
   ExternalLink,
+  MapPin,
+  CalendarDays,
   ImageOff,
   // "File" would shadow the DOM File type wherever it is imported.
   File as FileBlank,

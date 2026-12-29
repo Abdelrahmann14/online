@@ -9,8 +9,9 @@ Exceptions, all the owner's own choice (2026-12-24), on the landing page only: t
 hero slogan; the title and line of «المنصة دي لمين؟» (`Stages.tsx`); the title
 «آخر محاضرات نزلت» (`Latest.tsx`); the title «كل اللي هتحتاجه في مكان واحد» and the
 four steps beside the lecture demo (`Inside.tsx`); the title «الأوائل بتوعنا»
-(`TopStudents.tsx`, 2026-12-28). These are light Egyptian
-colloquial on purpose; do not "correct" them. A counted «كورس» takes no tanween:
+(`TopStudents.tsx`, 2026-12-28); the titles «مواعيد المستر» and «تلاقي المستر فين؟»
+and the line «أقرب ميعاد ...» (`Schedule.tsx`, `Centers.tsx`, 2026-12-29). These are
+light Egyptian colloquial on purpose; do not "correct" them. A counted «كورس» takes no tanween:
 «20 كورس», never «كورسًا».
 
 ## 1. Colloquial to standard

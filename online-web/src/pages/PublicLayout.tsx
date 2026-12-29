@@ -2,6 +2,7 @@ import { useEffect, useState, type MouseEvent } from "react";
 import { Link, Outlet } from "react-router-dom";
 import { useAuth } from "@/auth/AuthContext";
 import { BrandMark } from "@/components/Brand";
+import { useCenters } from "@/modules/public/landing/centersApi";
 import { Footer } from "@/modules/public/landing/Footer";
 import { usePublicOverview } from "@/modules/public/landing/overview";
 import { WRAP } from "@/modules/public/landing/shared";
@@ -15,6 +16,8 @@ const LINKS = [
   { href: "#latest", label: "آخر المحاضرات" },
   { href: "#inside", label: "داخل المنصة" },
   { href: "#top-students", label: "الأوائل" },
+  { href: "#schedule", label: "المواعيد" },
+  { href: "#centers", label: "السناتر" },
   { href: "#team", label: "فريق العمل" },
 ];
 
@@ -38,10 +41,13 @@ export function PublicLayout() {
   // «آخر المحاضرات» is left out of the page when there is nothing to show.
   const overview = usePublicOverview();
   const hasLatest = overview.isPending || !!overview.data?.grades.some((g) => g.latest.length > 0);
+  const centers = useCenters().data ?? [];
   // Parts of the page that are not there have no link.
   const missing = new Set([
     !hasLatest && "#latest",
     !useTopStudents().data?.length && "#top-students",
+    !centers.some((c) => c.times.length > 0) && "#schedule",
+    !centers.length && "#centers",
     !useTeam().data?.length && "#team",
   ]);
   const [scrolled, setScrolled] = useState(false);
@@ -68,7 +74,7 @@ export function PublicLayout() {
                 key={l.href}
                 href={l.href}
                 onClick={glide}
-                className="whitespace-nowrap rounded-pills px-8 py-10 text-body-sm font-semibold text-on-ink transition hover:bg-nav-hover hover:text-nav-hover-fg lg:px-16"
+                className="whitespace-nowrap rounded-pills px-8 py-10 text-body-sm font-semibold text-on-ink transition hover:bg-nav-hover hover:text-nav-hover-fg max-[860px]:px-4 max-[860px]:text-[13px] lg:px-16"
               >
                 {l.label}
               </a>

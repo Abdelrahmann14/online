@@ -19,6 +19,7 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /** Super-admin management of grades/stages. Applies platform-wide. */
 @Service
@@ -88,8 +89,8 @@ public class GradeService {
     }
 
     /**
-     * Refused while courses or offers belong to the grade (their content would
-     * be orphaned), or while grade codes / grade code batches name it (a grade
+     * Refused while courses, offers or times of the schedule belong to the grade
+     * (they would be orphaned), or while grade codes / grade code batches name it (a grade
      * code without its grade is invalid). Students and lecture/offer codes
      * pointing at it are detached (grade set empty).
      */
@@ -98,10 +99,11 @@ public class GradeService {
         Grade g = load(id);
         long courses = count("select count(*) from course where grade_id = ?1", id);
         long offers = count("select count(*) from offer where grade_id = ?1", id);
-        if (courses > 0 || offers > 0) {
-            throw new BusinessRuleException("لا يمكن حذف «" + g.getLabelAr() + "» لأنه مرتبط ب"
-                    + (courses > 0 ? "كورسات (" + courses + ")" : "") + (courses > 0 && offers > 0 ? " و" : "")
-                    + (offers > 0 ? "عروض (" + offers + ")" : "")
+        long times = count("select count(*) from center_time where grade_id = ?1", id);
+        if (courses > 0 || offers > 0 || times > 0) {
+            String uses = Stream.of(courses > 0 ? "بكورسات (" + courses + ")" : "", offers > 0 ? "بعروض (" + offers + ")" : "",
+                    times > 0 ? "بمواعيد في الجدول (" + times + ")" : "").filter(u -> !u.isEmpty()).collect(Collectors.joining(" و"));
+            throw new BusinessRuleException("لا يمكن حذف «" + g.getLabelAr() + "» لأنه مرتبط " + uses
                     + ". انقلها إلى صف آخر أو أخفِ الصف بدلًا من حذفه");
         }
         long gradeCodes = count("select count(*) from voucher where target_type = 'grade' and grade_id = ?1", id)

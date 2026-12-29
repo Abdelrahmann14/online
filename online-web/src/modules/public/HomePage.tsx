@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { TOP_STUDENTS } from "@/config/features";
+import { useCenters } from "./landing/centersApi";
 import { usePublicOverview } from "./landing/overview";
 import { useTeam } from "./landing/teamApi";
+import { Centers } from "./landing/Centers";
 import { Hero } from "./landing/Hero";
 import { Inside } from "./landing/Inside";
 import { Latest } from "./landing/Latest";
+import { Schedule } from "./landing/Schedule";
 import { Stages } from "./landing/Stages";
 import { Teacher } from "./landing/Teacher";
 import { Team } from "./landing/Team";
@@ -71,6 +74,8 @@ export function HomePage() {
       <Inside />
       {TOP_STUDENTS && <TopStudents />}
       <Teacher />
+      <Schedule />
+      <Centers />
       <Team />
       <Calligraphy />
     </div>
@@ -98,14 +103,15 @@ function Calligraphy() {
 }
 
 /** Arriving by a section's link (/#inside): the page opens there. The lectures,
- *  the top students and the team come from the server, and what is above a section can change its
+ *  the top students, the centers and the team come from the server, and what is above a section can change its
  *  height with them, so it is done again when they are in, unless the visitor
  *  has moved by then. */
 function useArrival() {
   const overview = usePublicOverview();
   const team = useTeam();
+  const centers = useCenters();
   const top = useTopStudents();
-  const settled = !overview.isPending && !team.isPending && !(TOP_STUDENTS && top.isPending);
+  const settled = !overview.isPending && !team.isPending && !centers.isPending && !(TOP_STUDENTS && top.isPending);
   const moved = useRef(false);
   useEffect(() => {
     const onMove = () => {

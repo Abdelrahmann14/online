@@ -4,6 +4,7 @@ import { TEAM_ARCH } from "@/modules/public/landing/teamApi";
 /** What the photo is for: the size it is stored at (like the server's) and the outline it shows in. */
 export type PhotoShape = { width: number; height: number; radius: string };
 export const TEAM_PHOTO: PhotoShape = { width: 720, height: 900, radius: TEAM_ARCH };
+export const CENTER_PHOTO: PhotoShape = { width: 1200, height: 900, radius: "16px" };
 export const TOP_STUDENT_PHOTO: PhotoShape = { width: 512, height: 512, radius: "18px" };
 const MAX_ZOOM = 3;
 

@@ -53,6 +53,8 @@ const SignupFormPage = page(() => import("@/modules/admin/SignupFormPage"), "Sig
 const RequestsPage = page(() => import("@/modules/admin/RequestsPage"), "RequestsPage");
 const WhatsAppPage = page(() => import("@/modules/admin/WhatsAppPage"), "WhatsAppPage");
 const TopStudentsPage = TOP_STUDENTS ? page(() => import("@/modules/admin/TopStudentsPage"), "TopStudentsPage") : null;
+const SchedulePage = page(() => import("@/modules/admin/SchedulePage"), "SchedulePage");
+const CentersPage = page(() => import("@/modules/admin/CentersPage"), "CentersPage");
 const TeamPage = page(() => import("@/modules/admin/TeamPage"), "TeamPage");
 const GradesPage = page(() => import("@/modules/admin/GradesPage"), "GradesPage");
 const CommentsPage = page(() => import("@/modules/admin/CommentsPage"), "CommentsPage");
@@ -203,6 +205,8 @@ function Pages() {
           <Route path="signup-form" element={gate("read:signup:fields", <SignupFormPage />)} />
           <Route path="grades" element={gate(GRADES_PERMS, <GradesPage />)} />
           {TopStudentsPage && <Route path="top-students" element={gate("update:top:students", <TopStudentsPage />)} />}
+          <Route path="schedule" element={gate("update:schedule", <SchedulePage />)} />
+          <Route path="centers" element={gate("update:centers", <CentersPage />)} />
           <Route path="team" element={gate(TEAM_PERMS, <TeamPage />)} />
           <Route path="courses" element={gate("read:courses", <CoursesPage />)} />
           <Route path="courses/:courseId/lectures" element={gate("read:courses", <CourseLecturesPage />)} />
