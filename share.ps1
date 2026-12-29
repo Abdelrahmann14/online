@@ -3,7 +3,8 @@
 #
 # Start the API first, then run this. Stop it with Ctrl+C: the site then goes
 # back to its display-only version. (Closing the window ends the tunnel too, but
-# leaves the site looking for it until this is run again.) Needs cloudflared.exe
+# leaves the site looking for it until this is run again: visitors then see the
+# landing page from its saved files, and nobody can sign in.) Needs cloudflared.exe
 # (path below) and the GitHub CLI signed in to the repository's account.
 $ErrorActionPreference = 'Stop'
 $repo = 'Abdelrahmann14/online'

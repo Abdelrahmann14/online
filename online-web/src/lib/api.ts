@@ -38,18 +38,22 @@ export const API_BASE_URL = BASE_URL;
 
 /**
  * What the landing page shows from the server, saved as files next to the site
- * (public/snapshot, made by `npm run snapshot`): the published copy has no
- * server, and without them a visitor on a phone gets half a page.
+ * (public/snapshot, made by `npm run snapshot`). They stand in for it where there
+ * is none, and when it cannot be reached (a closed tunnel, say): without them a
+ * visitor on a phone gets half a page.
  */
+let fromFiles = NO_API;
+const IN_SNAPSHOT = /^\/public\/[a-z-]+$/;
 const snapshotOf = (path: string, type: "json" | "jpg") => asset(`snapshot${path}.${type}`);
 
 /** Address of a picture anyone may see, e.g. "/public/courses/{id}/image". */
 export const publicPicture = (path: string, version: number) =>
-  NO_API ? snapshotOf(path, "jpg") : `${BASE_URL}${path}?v=${version}`;
+  fromFiles ? snapshotOf(path, "jpg") : `${BASE_URL}${path}?v=${version}`;
 
-async function fromSnapshot<T>(path: string, signal?: AbortSignal): Promise<T> {
+async function fromSnapshot<T>(path: string, message: string, signal?: AbortSignal): Promise<T> {
   const res = await fetch(snapshotOf(path, "json"), { signal }).catch(() => null);
-  if (!res?.ok || !res.headers.get("content-type")?.includes("json")) throw new ApiError(0, NO_API_MESSAGE);
+  if (!res?.ok || !res.headers.get("content-type")?.includes("json")) throw new ApiError(0, message);
+  fromFiles = true; // its pictures too
   return (await res.json()) as T;
 }
 
@@ -85,8 +89,9 @@ type Options = {
 };
 
 async function request<T>(path: string, opts: Options = {}): Promise<T> {
+  const saved = !opts.method && opts.body === undefined && IN_SNAPSHOT.test(path);
   if (NO_API) {
-    if (!opts.method && opts.body === undefined && /^\/public\/[a-z-]+$/.test(path)) return fromSnapshot<T>(path, opts.signal);
+    if (saved) return fromSnapshot<T>(path, NO_API_MESSAGE, opts.signal);
     throw new ApiError(0, NO_API_MESSAGE);
   }
   const headers: Record<string, string> = { Accept: "application/json" };
@@ -109,8 +114,10 @@ async function request<T>(path: string, opts: Options = {}): Promise<T> {
       body,
       signal: opts.signal,
     });
+    if (saved) fromFiles = false;
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
+    if (saved) return fromSnapshot<T>(path, NETWORK_MESSAGE, opts.signal);
     throw new ApiError(0, NETWORK_MESSAGE);
   }
 
