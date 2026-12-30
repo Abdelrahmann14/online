@@ -67,6 +67,8 @@ Regenerate theme after editing tokens: `npm run tokens`.
 Every push to `main` that touches `online-web/` publishes the web app to GitHub
 Pages (`.github/workflows/pages.yml`). The API does not run there, so sign-in
 and live courses are off until it is hosted and the `API_URL` variable is set.
+The landing page there shows saved copies of the newest lectures, the schedule,
+the centers and the team: run `npm run snapshot` with the API up before every push.
 On the computer that runs the API, open the site once with `?local=1` to use it
 (`CORS_ALLOWED_ORIGINS` in `.env` must list the Pages origin and `http://localhost:5174`); `?local=0` undoes it.
 To use it from any phone or laptop instead, run `share.cmd` while the API is running:
