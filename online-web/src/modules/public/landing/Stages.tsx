@@ -9,7 +9,8 @@ import { WRAP } from "./shared";
 
 /* "Who is this for?" hub: the teacher's mark in the middle, one card per real
    stage (from the super admin's grades) on either side, joined by
-   hand-drawn arrows. Cards alternate brand / gold so neighbours read apart. */
+   hand-drawn arrows. Cards alternate brand / gold so neighbours read apart, and
+   stand out from the page: dark on the light one, light on the dark one. */
 
 type Tone = "brand" | "gold";
 const TONE: Record<
@@ -202,7 +203,7 @@ function StageCard({
   const head = words.length > 1 ? words.slice(0, -1).join(" ") + " " : "";
   return (
     <div data-stage-card data-side={side}>
-        <article className="group rounded-[24px] border border-fog bg-pure-white p-24 shadow-card transition duration-300 hover:-translate-y-[3px] hover:border-accent-line">
+        <article className="counter-theme group rounded-[24px] border border-fog bg-pure-white p-24 shadow-card transition duration-300 hover:-translate-y-[3px] hover:border-accent-line">
           <div className="flex items-center gap-16">
             <span
               className={`flex size-[56px] shrink-0 items-center justify-center rounded-cards transition duration-300 group-hover:scale-105 ${t.icon}`}

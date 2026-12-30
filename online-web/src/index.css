@@ -142,6 +142,30 @@
   --color-gold-soft: #3b3120;
   --color-gold-fg: #ecb22e;
 }
+/* Cards that take the other side's colours (owner, 2026-12-31): dark on the light
+   page, light on the dark one. */
+.counter-theme {
+  --color-pure-white: var(--color-ink);
+  --color-strong: #ffffff;
+  --color-mid-gray: #d3c0d6;
+  --color-fog: var(--color-ink-line);
+  --color-brand: #dcb4f2;
+  --color-purple-haze: var(--color-ink-line);
+  --color-accent-line: #7d4a80;
+  --color-gold-soft: #5e3a35;
+  --color-gold-fg: #ecb22e;
+}
+:root[data-theme="dark"] .counter-theme {
+  --color-pure-white: #ffffff;
+  --color-strong: #3b0d3c;
+  --color-mid-gray: #5c5b5c;
+  --color-fog: #e6e6e6;
+  --color-brand: #611f69;
+  --color-purple-haze: #e6cbf8;
+  --color-accent-line: #c98bea;
+  --color-gold-soft: #fbe9b8;
+  --color-gold-fg: #855b00;
+}
 /* Tailwind inlines shadow values, so dark shadows can't come from variables.
    Floating panels get a hairline instead, to separate from same-tone surfaces. */
 :root[data-theme="dark"] .shadow-pop {

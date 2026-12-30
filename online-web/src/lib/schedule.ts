@@ -12,6 +12,9 @@ export function formatMinute(minute: number): string {
   return `${h % 12 || 12}:${String(minute % 60).padStart(2, "0")} ${h < 12 ? "ص" : "م"}`;
 }
 
+/** 16 → "4 م". */
+export const formatHour = (hour: number) => formatMinute(hour * 60).replace(":00", "");
+
 export const formatDays = (days: number[]) => days.map((d) => DAYS[d]).join("، ");
 
 const clock = new Intl.DateTimeFormat("en-US", {
