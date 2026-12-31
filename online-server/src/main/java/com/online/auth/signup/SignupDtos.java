@@ -95,8 +95,8 @@ public final class SignupDtos {
         }
     }
 
-    /** pending | returned | approved | gone. */
-    public record RequestState(String state) {}
+    /** pending | returned | approved | gone. {@code reason}: what to correct, when returned. */
+    public record RequestState(String state, String reason) {}
 
     /** A request staff sent back, as its owner wrote it, to correct and send again.
      *  {@code reason}: what staff asked for. {@code answers}: {field_key: value}. */

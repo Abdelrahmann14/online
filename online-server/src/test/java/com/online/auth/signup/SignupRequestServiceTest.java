@@ -58,6 +58,19 @@ class SignupRequestServiceTest {
     }
 
     @Test
+    void aRequestSentBackIsToldWithWhatToCorrect() {
+        UUID student = UUID.randomUUID(), staff = UUID.randomUUID();
+        when(jdbc.queryForList(contains("status = 'rejected'"), any(SqlParameterSource.class))).thenReturn(List.of(
+                Map.of("first_name", "أحمد", "email", "ahmed25@gmail.com", "phone", "01012345678")));
+        service.reject(student, " اكتب اسمك  الرباعي ", staff, false); // no number linked
+        verifyNoInteractions(outbox);
+        service.reject(student, " اكتب اسمك  الرباعي ", staff, true);
+        ArgumentCaptor<String> text = ArgumentCaptor.forClass(String.class);
+        verify(outbox).add(eq(student), eq("01012345678"), eq("returned"), text.capture());
+        assertThat(text.getValue()).contains("المطلوب: اكتب اسمك الرباعي\n", "ahmed25@gmail.com");
+    }
+
+    @Test
     void aNewSignupReplacesARejectedAccountOnly() {
         when(jdbc.queryForList(contains("status = 'rejected'"), any(SqlParameterSource.class), eq(String.class)))
                 .thenReturn(List.of("اكتب اسمك الرباعي"));
@@ -71,6 +84,6 @@ class SignupRequestServiceTest {
                 .thenReturn(List.of("اكتب اسمك الرباعي."));
         assertThat(service.closed(UUID.randomUUID(), "rejected").getErrors().get("returned"))
                 .contains("اكتب اسمك الرباعي. صحّح");
-        assertThat(service.closed(UUID.randomUUID(), "pending").getErrors().get("waiting")).contains("قيد المراجعة");
+        assertThat(service.closed(UUID.randomUUID(), "pending").getErrors().get("waiting")).contains("لم تتم الموافقة");
     }
 }

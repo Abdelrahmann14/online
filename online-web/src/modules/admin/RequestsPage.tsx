@@ -277,7 +277,7 @@ function RequestCard({
             {tab === "approved" ? "وافق" : "أعاده"} {r.decided_by ?? "أحد أعضاء الفريق"} ·{" "}
             <span className="font-numeric">{formatStamp(r.decided_at)}</span>
           </span>
-          {tab === "approved" && <MessageState request={r} />}
+          <MessageState request={r} about={tab === "approved" ? "الموافقة" : "التعديل"} />
           {r.reason && <span className="basis-full text-body-sm text-charcoal">المطلوب تعديله: {r.reason}</span>}
         </div>
       )}
@@ -301,8 +301,8 @@ function RequestCard({
 }
 
 /** Whether the student was told on WhatsApp. */
-function MessageState({ request: r }: { request: SignupRequestRow }) {
-  if (r.message_status === "sent") return <Badge tone="success">تم إرسال رسالة الموافقة</Badge>;
+function MessageState({ request: r, about }: { request: SignupRequestRow; about: string }) {
+  if (r.message_status === "sent") return <Badge tone="success">تم إرسال رسالة {about}</Badge>;
   if (r.message_status === "queued") {
     return (
       <Badge tone="warning">
@@ -313,7 +313,7 @@ function MessageState({ request: r }: { request: SignupRequestRow }) {
   if (r.message_status === "failed") {
     return (
       <Badge tone="danger">
-        {r.message_error === "not_on_whatsapp" ? "لم تصل الرسالة: الرقم ليس عليه واتساب" : "تعذّر إرسال رسالة الموافقة"}
+        {r.message_error === "not_on_whatsapp" ? "لم تصل الرسالة: الرقم ليس عليه واتساب" : `تعذّر إرسال رسالة ${about}`}
       </Badge>
     );
   }
@@ -371,7 +371,8 @@ function RejectModal({
           className="field-box resize-y"
         />
         <p className="text-caption text-mid-gray">
-          يرى الطالب هذه الرسالة عند محاولة تسجيل الدخول، ثم يعدّل بياناته ويرسل الطلب من جديد، ويعود إلى قائمة الانتظار.
+          تُرسل هذه الرسالة إلى الطالب على واتساب إذا كان رقم المنصة مربوطًا، ويراها أيضًا عند تسجيل الدخول. يعدّل بياناته ويرسل الطلب من
+          جديد، فيعود إلى قائمة الانتظار.
         </p>
       </div>
     </Modal>

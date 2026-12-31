@@ -64,16 +64,19 @@ public class SignupRequestController {
     @PostMapping("/approve")
     @PreAuthorize("hasAuthority('PERM_approve:signup:requests')")
     public Map<String, Integer> approve(@Valid @RequestBody Approve req, @AuthenticationPrincipal String staff) {
-        // Asked here, not in the service: no transaction may wait for the bridge.
-        boolean tell = LINKED.contains(whatsapp.status().state());
-        return Map.of("approved", service.approve(req.ids(), req.from(), UUID.fromString(staff), tell));
+        return Map.of("approved", service.approve(req.ids(), req.from(), UUID.fromString(staff), linked()));
     }
 
     @PostMapping("/{id}/reject")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @PreAuthorize("hasAuthority('PERM_approve:signup:requests')")
     public void reject(@PathVariable UUID id, @Valid @RequestBody Reject req, @AuthenticationPrincipal String staff) {
-        service.reject(id, req.reason(), UUID.fromString(staff));
+        service.reject(id, req.reason(), UUID.fromString(staff), linked());
+    }
+
+    /** Asked here, not in the service: no transaction may wait for the bridge. */
+    private boolean linked() {
+        return LINKED.contains(whatsapp.status().state());
     }
 
     @GetMapping("/settings")

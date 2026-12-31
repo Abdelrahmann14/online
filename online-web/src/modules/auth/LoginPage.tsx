@@ -5,8 +5,14 @@ import { Button, Field, FieldError } from "@/components/ui";
 import { UserPlus } from "@/components/icons";
 import { ApiError, errorMessage } from "@/lib/api";
 import { AuthShell, PasswordInput } from "./AuthShell";
-import { requestDone, RequestNotice, useMyRequest } from "./myRequest";
+import { requestDone, RequestNotice, useMyRequest, type RequestState } from "./myRequest";
 import { EditReturnedRequest } from "./SignupPageReturned";
+
+/** Students sign up with the part before "@gmail.com" only, and may type the same here. */
+function fullEmail(typed: string): string {
+  const t = typed.trim();
+  return t && !t.includes("@") ? `${t}@gmail.com` : t;
+}
 
 export function LoginPage() {
   const { login } = useAuth();
@@ -17,29 +23,27 @@ export function LoginPage() {
   const [email, setEmail] = useState(mine?.email ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
-  // Staff sent this account's signup request back to be corrected.
-  const [returned, setReturned] = useState(false);
-  // The right password, for a request staff have not looked at yet.
-  const [waiting, setWaiting] = useState(false);
+  // The right password, but the account is still a signup request: waiting for staff, or sent back
+  // by them to be corrected. The server's words for it.
+  const [refused, setRefused] = useState<{ state: RequestState; why: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
-    setReturned(false);
-    setWaiting(false);
+    setRefused(null);
     setSubmitting(true);
+    const address = fullEmail(email);
+    setEmail(address);
     try {
       // LoginRoute re-renders with the user and sends them to the home page.
-      await login(email.trim(), password);
-      requestDone(email);
+      await login(address, password);
+      requestDone(address);
     } catch (err) {
-      if (err instanceof ApiError && err.errors.waiting) {
-        setWaiting(true);
-        return;
-      }
-      setReturned(err instanceof ApiError && "returned" in err.errors);
-      setError(errorMessage(err, "تعذّر تسجيل الدخول. حاول مرة أخرى"));
+      const { waiting, returned } = err instanceof ApiError ? err.errors : {};
+      if (waiting) setRefused({ state: "pending", why: waiting });
+      else if (returned) setRefused({ state: "returned", why: returned });
+      else setError(errorMessage(err, "تعذّر تسجيل الدخول. حاول مرة أخرى"));
     } finally {
       setSubmitting(false);
     }
@@ -49,7 +53,7 @@ export function LoginPage() {
     <AuthShell>
       <h1 className="mb-32 text-center text-subheading font-bold text-strong">تسجيل الدخول</h1>
       <form onSubmit={onSubmit} className="flex flex-col gap-16" noValidate>
-        {mine && !waiting && !returned && <RequestNotice state={mine.state} />}
+        {mine && !refused && <RequestNotice state={mine.state} />}
         <Field
           label="البريد الإلكتروني"
           name="email"
@@ -59,6 +63,7 @@ export function LoginPage() {
           dir="ltr"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
+          onBlur={() => setEmail(fullEmail(email))}
           required
         />
         <PasswordInput
@@ -68,9 +73,9 @@ export function LoginPage() {
           value={password}
           onChange={setPassword}
         />
-        {waiting && <RequestNotice state="pending" refused />}
+        {refused && <RequestNotice state={refused.state} refused={refused.why} />}
         {error && <FieldError message={error} />}
-        {returned && <EditReturnedRequest email={email} password={password} />}
+        {refused?.state === "returned" && <EditReturnedRequest email={email} password={password} />}
         <Button type="submit" loading={submitting} disabled={!email.trim() || !password} className="mt-4 w-full">
           دخول
         </Button>

@@ -17,6 +17,8 @@ export type MyRequest = {
   whatsapp: boolean;
   /** As last seen: shown until the server answers, and while it can't be reached. */
   state: RequestState;
+  /** What staff asked to correct, when returned. */
+  reason?: string | null;
 };
 export type RequestState = "pending" | "returned" | "approved";
 
@@ -69,7 +71,7 @@ export function useMyRequest(): MyRequest | null {
   const r = useSyncExternalStore(subscribe, () => mine);
   const { data } = useQuery({
     queryKey: ["my-signup-request", r?.id],
-    queryFn: () => api.get<{ state: RequestState | "gone" }>(`/auth/signup/requests/${r!.id}`),
+    queryFn: () => api.get<{ state: RequestState | "gone"; reason: string | null }>(`/auth/signup/requests/${r!.id}`),
     enabled: !!r,
     staleTime: 15_000,
     // The answer may come while they are looking at it.
@@ -77,8 +79,8 @@ export function useMyRequest(): MyRequest | null {
     refetchOnWindowFocus: true,
   });
   useEffect(() => {
-    if (!r || !data || data.state === r.state) return;
-    rememberRequest(data.state === "gone" ? null : { ...r, state: data.state });
+    if (!r || !data || (data.state === r.state && data.reason === (r.reason ?? null))) return;
+    rememberRequest(data.state === "gone" ? null : { ...r, state: data.state, reason: data.reason });
   }, [r, data]);
   return r;
 }
@@ -94,7 +96,7 @@ const LOOK: Record<RequestState, { icon: typeof Clock; tint: string; title: stri
     icon: AlertCircle,
     tint: "bg-danger-soft text-danger-fg",
     title: "طلبك يحتاج إلى تعديل",
-    signIn: "سجّل الدخول بالبريد وكلمة المرور اللذين اخترتهما لتعرف المطلوب وتعدّله.",
+    signIn: "سجّل الدخول بالبريد وكلمة المرور اللذين اخترتهما، ثم عدّل بياناتك وأرسل الطلب من جديد.",
   },
   approved: {
     icon: CircleCheck,
@@ -104,8 +106,8 @@ const LOOK: Record<RequestState, { icon: typeof Clock; tint: string; title: stri
   },
 };
 
-/** On the sign-in page: where the request stands. `refused` = they tried to get in, with the right password. */
-export function RequestNotice({ state, refused = false }: { state: RequestState; refused?: boolean }) {
+/** On the sign-in page: where the request stands. `refused` = why they were not let in, with the right password. */
+export function RequestNotice({ state, refused }: { state: RequestState; refused?: string }) {
   const { icon: Icon, tint, title, signIn } = LOOK[state];
   return (
     <div role="status" className="flex animate-fade-in items-start gap-12 rounded-buttons border border-fog bg-pure-white p-16">
@@ -113,10 +115,8 @@ export function RequestNotice({ state, refused = false }: { state: RequestState;
         <Icon className="size-[18px]" aria-hidden />
       </span>
       <div className="flex min-w-0 flex-col gap-4 text-body-sm">
-        <b className="text-strong">{refused ? "طلبك ما زال قيد المراجعة" : title}</b>
-        <p className="text-charcoal">
-          {refused ? "بياناتك صحيحة، لكن لا يمكنك الدخول قبل موافقة فريق المنصة على طلبك." : signIn}
-        </p>
+        <b className="text-strong">{refused && state === "pending" ? "طلبك ما زال قيد المراجعة" : title}</b>
+        <p className="break-words text-charcoal">{refused ?? signIn}</p>
       </div>
     </div>
   );
@@ -141,6 +141,12 @@ export function RequestCard({ request: r, onAnother }: { request: MyRequest; onA
             : signIn}
         </p>
       </div>
+      {r.state === "returned" && r.reason && (
+        <div className="flex flex-col gap-4 rounded-buttons bg-gold-soft px-16 py-12 text-body-sm">
+          <b className="text-gold-fg">المطلوب تعديله</b>
+          <p className="whitespace-pre-line break-words text-strong">{r.reason}</p>
+        </div>
+      )}
       <dl className="grid gap-12 rounded-buttons bg-canvas p-16 text-body-sm">
         {[
           ["الاسم", r.name],
@@ -158,7 +164,7 @@ export function RequestCard({ request: r, onAnother }: { request: MyRequest; onA
           {waiting ? "الصفحة الرئيسية" : r.state === "returned" ? "تسجيل الدخول لتعديل الطلب" : "تسجيل الدخول"}
         </Link>
         <button type="button" onClick={onAnother} className="min-h-[40px] text-body-sm font-semibold text-brand hover:underline">
-          إنشاء حساب لطالب آخر
+          {r.state === "returned" ? "نسيت كلمة المرور؟ ابدأ طلبًا جديدًا" : "إنشاء حساب لطالب آخر"}
         </button>
       </div>
     </section>

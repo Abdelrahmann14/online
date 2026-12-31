@@ -29,7 +29,7 @@ public final class SignupRequestDtos {
             String decided_by,
             /* What the student was asked to correct; on a waiting request, last time. */
             String reason,
-            /* The approval message: queued | sent | failed; null = none. */
+            /* The message about the decision: queued | sent | failed; null = none. */
             String message_status,
             /* not_connected | resting | busy | not_on_whatsapp | refused | failed; null = fine. */
             String message_error

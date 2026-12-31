@@ -1,6 +1,7 @@
 package com.online.auth.signup;
 
 import com.online.auth.security.PermissionService;
+import com.online.auth.signup.SignupDtos.RequestState;
 import com.online.auth.signup.SignupRequestDtos.RequestRow;
 import com.online.common.exception.BusinessRuleException;
 import com.online.common.exception.FieldValidationException;
@@ -27,11 +28,11 @@ import java.util.UUID;
 /**
  * New accounts waiting for staff. The account exists from the moment the
  * student finishes the form, with status "pending", which no sign-in accepts;
- * approving it makes it an ordinary active account and tells the student on
- * WhatsApp.
+ * approving it makes it an ordinary active account. Either answer is told to
+ * the student on WhatsApp.
  *
  * <p>Rejecting is never final (owner, 2026-12-28): it sends the request back
- * with what must be corrected. The student reads it when signing in, opens the
+ * with what must be corrected. The student reads it there or when signing in, opens the
  * same form filled in, and sends it again for another look.
  */
 @Service
@@ -108,7 +109,7 @@ public class SignupRequestService {
                 left join grade g on g.id = u.grade_id
                 left join app_user d on d.id = r.decided_by
                 left join lateral (select status, error from whatsapp_message
-                                    where user_id = u.id and kind = 'approved' order by created_at desc limit 1) m on true"""
+                                    where user_id = u.id and kind = case r.decision when 'rejected' then 'returned' else 'approved' end order by created_at desc limit 1) m on true"""
                 + where + " order by " + (pending ? "r.created_at, u.id" : "r.decided_at desc, u.id")
                 + " limit :limit offset :offset", p,
                 (rs, i) -> new RequestRow(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("email"),
@@ -162,16 +163,24 @@ public class SignupRequestService {
     void dropOldNews() {
         jdbc.update("""
                 update whatsapp_message set status = 'failed', error = 'not_connected'
-                 where status = 'queued' and kind = 'approved' and created_at < now() - interval '1 day'""", Map.of());
+                 where status = 'queued' and kind in ('approved', 'returned') and created_at < now() - interval '1 day'""", Map.of());
     }
 
+    /** {@code tell}: as in {@link #approve}. */
     @Transactional
-    public void reject(UUID id, String reason, UUID staff) {
-        int n = jdbc.update("""
+    public void reject(UUID id, String reason, UUID staff, boolean tell) {
+        List<Map<String, Object>> done = jdbc.queryForList("""
                 update app_user set status = 'rejected', updated_at = now(), version = version + 1
-                 where id = :id and status = 'pending'""", new MapSqlParameterSource("id", id));
-        if (n == 0) throw new BusinessRuleException("تمت مراجعة هذا الطلب من قبل. حدّث الصفحة");
-        decide(id, "rejected", SignupDtos.clean(reason), staff);
+                 where id = :id and status = 'pending'
+                returning first_name, email, phone""", new MapSqlParameterSource("id", id));
+        if (done.isEmpty()) throw new BusinessRuleException("تمت مراجعة هذا الطلب من قبل. حدّث الصفحة");
+        String asked = SignupDtos.clean(reason);
+        decide(id, "rejected", asked, staff);
+        Map<String, Object> u = done.get(0);
+        if (tell && u.get("phone") != null) {
+            outbox.add(id, (String) u.get("phone"), "returned",
+                    returnedText((String) u.get("first_name"), (String) u.get("email"), asked));
+        }
     }
 
     /**
@@ -183,24 +192,27 @@ public class SignupRequestService {
     public FieldValidationException closed(UUID userId, String status) {
         if ("pending".equals(status)) {
             return new FieldValidationException(HttpStatus.FORBIDDEN, "waiting",
-                    "طلبك ما زال قيد المراجعة. يمكنك تسجيل الدخول بعد موافقة فريق المنصة عليه");
+                    "بياناتك صحيحة، لكن لم تتم الموافقة على طلبك بعد. يمكنك الدخول بعد موافقة فريق المنصة عليه");
         }
         String reason = reason(userId);
-        return new FieldValidationException(HttpStatus.FORBIDDEN, "returned", "أعاد فريق المنصة طلبك لتعديله"
-                + (reason == null ? "" : ": " + reason.replaceAll("[.\\s]+$", "")) + ". صحّح بياناتك وأرسل الطلب من جديد");
+        return new FieldValidationException(HttpStatus.FORBIDDEN, "returned", "لا يمكنك الدخول قبل تعديل طلبك"
+                + (reason == null ? "" : ". المطلوب: " + reason.replaceAll("[.\\s]+$", "")) + ". صحّح بياناتك وأرسل الطلب من جديد");
     }
 
     /**
      * Where a request stands, for the browser that sent it: pending | returned |
-     * approved, or gone (deleted, or replaced by the corrected one). Nothing else
-     * is said: whoever asks only has the request's random id.
+     * approved, or gone (deleted, or replaced by the corrected one), and what
+     * to correct. Nothing else is said: whoever asks only has the request's random id.
      */
     @Transactional(readOnly = true)
-    public String state(UUID id) {
-        return jdbc.queryForList("""
-                select case u.status when 'pending' then 'pending' when 'rejected' then 'returned' else 'approved' end
+    public RequestState state(UUID id) {
+        return jdbc.query("""
+                select case u.status when 'pending' then 'pending' when 'rejected' then 'returned' else 'approved' end as state,
+                       case u.status when 'rejected' then r.reason end as reason
                   from signup_request r join app_user u on u.id = r.user_id where u.id = :id""",
-                new MapSqlParameterSource("id", id), String.class).stream().findFirst().orElse("gone");
+                new MapSqlParameterSource("id", id),
+                (rs, i) -> new RequestState(rs.getString("state"), rs.getString("reason")))
+                .stream().findFirst().orElse(new RequestState("gone", null));
     }
 
     /**
@@ -228,6 +240,13 @@ public class SignupRequestService {
     String approvedText(String firstName, String email) {
         return "مرحبًا " + firstName + "، تمت الموافقة على طلبك في " + props.siteName() + ".\n\n"
                 + "يمكنك الآن تسجيل الدخول بالبريد " + email + " وكلمة المرور التي اخترتها."
+                + (props.siteUrl().isBlank() ? "" : "\n" + props.siteUrl());
+    }
+
+    String returnedText(String firstName, String email, String asked) {
+        return "مرحبًا " + firstName + "، راجع فريق " + props.siteName() + " طلبك، ويحتاج إلى تعديل قبل الموافقة عليه.\n\n"
+                + "المطلوب: " + asked + "\n\n"
+                + "سجّل الدخول بالبريد " + email + " وكلمة المرور التي اخترتها، ثم عدّل بياناتك وأرسل الطلب من جديد."
                 + (props.siteUrl().isBlank() ? "" : "\n" + props.siteUrl());
     }
 

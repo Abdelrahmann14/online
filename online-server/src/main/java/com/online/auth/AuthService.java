@@ -54,6 +54,14 @@ public class AuthService {
                 ? null : user.getPasswordHash();
         boolean matches = passwordEncoder.matches(password, hash == null ? dummyHash : hash);
         if (hash == null || !matches) {
+            if (user != null && "pending".equals(user.getStatus())) {
+                throw new RequestSignInException("كلمة المرور غير صحيحة. وطلبك بهذا البريد ما زال قيد المراجعة، "
+                        + "فلا يمكنك الدخول قبل الموافقة عليه");
+            }
+            if (user != null && "rejected".equals(user.getStatus())) {
+                throw new RequestSignInException("كلمة المرور غير صحيحة. وطلبك بهذا البريد يحتاج إلى تعديل قبل الموافقة عليه. "
+                        + "إذا نسيت كلمة المرور، فأنشئ الحساب من جديد بالبريد نفسه");
+            }
             throw new BadCredentialsException("invalid");
         }
         if ("pending".equals(user.getStatus()) || "rejected".equals(user.getStatus())) {

@@ -83,7 +83,7 @@ public class SignupController {
     /** Where a sent request stands, by the id only the browser that sent it was given. */
     @GetMapping("/requests/{id}")
     public RequestState request(@PathVariable UUID id) {
-        return new RequestState(requests.state(id));
+        return requests.state(id);
     }
 
     /**
