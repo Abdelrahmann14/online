@@ -1,7 +1,7 @@
 // Teacher-configurable signup inputs: types, one renderer used by BOTH the
 // public signup form and the admin live preview, and client validation that
 // mirrors SignupFormService on the server.
-import { useEffect, useRef, useState, type InputHTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type InputHTMLAttributes, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Checkbox, Field, FieldError, FloatField, Select, usePopoverStyle } from "@/components/ui";
 import {
@@ -97,6 +97,8 @@ export function acceptPhone(prev: string, raw: string): string {
   return v;
 }
 
+export type DigitMark = "ok" | "bad";
+
 /**
  * A number of fixed length as digit boxes. One real (invisible) input sits on
  * top, so typing, backspace, paste and autofill all behave natively; the boxes
@@ -115,6 +117,7 @@ export function DigitBoxes({
   readOnly = false,
   disabled = false,
   autoFocus = false,
+  mark,
 }: {
   id: string;
   label: ReactNode;
@@ -129,12 +132,15 @@ export function DigitBoxes({
   readOnly?: boolean;
   disabled?: boolean;
   autoFocus?: boolean;
+  /** The whole number was looked up: accepted (green) or not (red). */
+  mark?: DigitMark;
 }) {
+  const invalid = !!error || mark === "bad";
   const [focused, setFocused] = useState(false);
   const active = Math.min(value.length, length - 1);
   return (
     <div className="flex flex-col gap-6">
-      <FloatField label={label} htmlFor={id} filled invalid={!!error}>
+      <FloatField label={label} htmlFor={id} filled invalid={invalid}>
         <div
           dir="ltr"
           className={`relative grid gap-4 transition-opacity sm:gap-6 ${length === 11 ? "grid-cols-11" : "grid-cols-6"} ${disabled ? "opacity-50" : ""}`}
@@ -145,6 +151,8 @@ export function DigitBoxes({
               aria-hidden
               data-open={focused && i === active ? "true" : undefined}
               data-invalid={error ? "true" : undefined}
+              data-mark={error ? undefined : mark}
+              style={{ "--i": i } as CSSProperties}
               className={`field-box flex items-center justify-center !px-0 !py-0 font-numeric font-bold ${
                 length === 11 ? "h-[46px] text-body" : "h-[56px] text-subheading"
               }`}
@@ -170,7 +178,7 @@ export function DigitBoxes({
               setFocused(false);
               onBlur?.();
             }}
-            aria-invalid={error ? true : undefined}
+            aria-invalid={invalid ? true : undefined}
             className="absolute inset-0 size-full cursor-text text-body opacity-0 disabled:cursor-not-allowed"
           />
         </div>
@@ -193,6 +201,7 @@ export function PhoneBoxes({
   error?: string;
   autoComplete?: string;
   autoFocus?: boolean;
+  mark?: DigitMark;
 }) {
   return <DigitBoxes {...rest} length={11} onChange={(raw) => onChange(acceptPhone(rest.value, raw))} />;
 }
@@ -256,12 +265,15 @@ export function DynamicField({
   onChange,
   onBlur,
   error,
+  mark,
 }: {
   field: FormField;
   value: AnswerValue | undefined;
   onChange: (v: AnswerValue) => void;
   onBlur?: () => void;
   error?: string;
+  /** A phone field whose number was looked up. */
+  mark?: DigitMark;
 }) {
   const id = fieldDomId(f.key);
   const label = f.required ? f.label : `${f.label} (اختياري)`;
@@ -385,7 +397,7 @@ export function DynamicField({
   if (f.type === "phone") {
     return (
       <div className="flex flex-col gap-6">
-        <PhoneBoxes id={id} label={label} value={str} onChange={onChange} onBlur={onBlur} error={error} />
+        <PhoneBoxes id={id} label={label} value={str} onChange={onChange} onBlur={onBlur} error={error} mark={mark} />
         {help}
       </div>
     );

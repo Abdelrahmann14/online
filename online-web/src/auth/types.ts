@@ -47,5 +47,5 @@ export type CodeSent = { id: string; phone: string; seconds: number; sends_left:
 /** "code" = type the code just sent, "review" = the account waits for staff, "done" = signed in. */
 export type SignupResult =
   | { step: "code"; code: CodeSent; session: null }
-  | { step: "review"; code: null; session: null }
+  | { step: "review"; code: null; session: null; request_id: string }
   | { step: "done"; code: null; session: LoginResponse };

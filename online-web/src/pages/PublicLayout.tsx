@@ -8,6 +8,7 @@ import { usePublicOverview } from "@/modules/public/landing/overview";
 import { WRAP } from "@/modules/public/landing/shared";
 import { useTeam } from "@/modules/public/landing/teamApi";
 import { useTopStudents } from "@/modules/public/landing/topStudentsApi";
+import { useMyRequest } from "@/modules/auth/myRequest";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { LogIn, Menu, X } from "@/components/icons";
 
@@ -38,6 +39,8 @@ export function PublicLayout() {
   // A saved session still being checked, or that could not be: not a visitor, so
   // no «إنشاء حساب» that turns into «حسابي» a moment later.
   const signedIn = !!user || loading || !!restoreError;
+  // Their signup request waits for an answer: they are taken to it, not to a new form.
+  const request = useMyRequest();
   // «آخر المحاضرات» is left out of the page when there is nothing to show.
   const overview = usePublicOverview();
   const hasLatest = overview.isPending || !!overview.data?.grades.some((g) => g.latest.length > 0);
@@ -130,7 +133,7 @@ export function PublicLayout() {
                   to="/signup"
                   className="inline-flex items-center gap-8 whitespace-nowrap rounded-buttons bg-gold px-12 py-10 text-body-sm font-semibold text-ink max-[374px]:px-8 max-[374px]:text-eyebrow transition hover:bg-gold-deep hover:text-white sm:px-16"
                 >
-                  إنشاء حساب
+                  {request ? "حالة طلبك" : "إنشاء حساب"}
                 </Link>
               </>
             )}

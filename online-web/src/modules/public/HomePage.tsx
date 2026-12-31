@@ -140,7 +140,7 @@ function useReadingProgress() {
       const max = document.documentElement.scrollHeight - window.innerHeight;
       const at = max > 0 ? window.scrollY / max : 0;
       // The last few pixels count as the end (fractions, zoom).
-      bar.current!.style.transform = `scaleX(${at > 0.995 ? 1 : Math.max(0, at)})`;
+      if (bar.current) bar.current.style.transform = `scaleX(${at > 0.995 ? 1 : Math.max(0, at)})`;
     };
     paint();
     const ro = new ResizeObserver(paint);

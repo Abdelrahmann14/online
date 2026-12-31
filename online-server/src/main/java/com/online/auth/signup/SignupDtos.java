@@ -85,14 +85,18 @@ public final class SignupDtos {
 
     /**
      * How far a signup got. {@code step}: "code" = type the code just sent
-     * ({@code code} is set), "review" = the account waits for staff,
+     * ({@code code} is set), "review" = the account waits for staff
+     * ({@code request_id}: to ask later where it stands),
      * "done" = signed in ({@code session}, same shape as a login).
      */
-    public record SignupResult(String step, CodeSent code, LoginResponse session) {
+    public record SignupResult(String step, CodeSent code, LoginResponse session, UUID request_id) {
         static SignupResult code(CodeSent sent) {
-            return new SignupResult("code", sent, null);
+            return new SignupResult("code", sent, null, null);
         }
     }
+
+    /** pending | returned | approved | gone. */
+    public record RequestState(String state) {}
 
     /** A request staff sent back, as its owner wrote it, to correct and send again.
      *  {@code reason}: what staff asked for. {@code answers}: {field_key: value}. */

@@ -116,6 +116,7 @@ class SignupServiceTest {
         assertThat(r.step()).isEqualTo("review");
         assertThat(r.session()).isNull();
         AppUser u = saved();
+        assertThat(r.request_id()).isEqualTo(u.getId());
         assertThat(u.getStatus()).isEqualTo("pending");
         assertThat(u.getPhoneVerifiedAt()).isNull();
         verify(requests).open(u.getId(), null);
@@ -185,6 +186,17 @@ class SignupServiceTest {
         order.verify(users).saveAndFlush(any());
         // Staff see beside the corrected request what they had asked for.
         order.verify(requests).open(any(), eq("اكتب اسمك الرباعي"));
+    }
+
+    /** Same student, another email, while the first request waits (owner, 2026-12-31). */
+    @Test
+    void theSameNameAndNumberDoNotAskTwice() {
+        when(settings.get()).thenReturn(new Rules(true, true));
+        when(requests.alreadyWaiting("أحمد محمد علي", PHONE)).thenReturn(true);
+        assertThatThrownBy(() -> service.register(form())).isInstanceOf(FieldValidationException.class)
+                .hasMessageContaining("قيد المراجعة");
+        verifyNoInteractions(codes);
+        verify(users, never()).saveAndFlush(any());
     }
 
     @Test

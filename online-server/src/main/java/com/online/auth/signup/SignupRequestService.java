@@ -175,18 +175,48 @@ public class SignupRequestService {
     }
 
     /**
-     * Why the account can't sign in, in words for its owner. A request sent
-     * back is refused from here, under "returned": that name tells the sign-in
-     * page to offer the form again.
+     * Why the account can't sign in, in words for its owner. The name it goes
+     * under tells the sign-in page what to show: "waiting", or "returned" = offer
+     * the form again.
      */
     @Transactional(readOnly = true)
-    public String whyClosed(UUID userId, String status) {
+    public FieldValidationException closed(UUID userId, String status) {
         if ("pending".equals(status)) {
-            return "طلبك قيد المراجعة من فريق المنصة. يمكنك تسجيل الدخول بعد الموافقة عليه";
+            return new FieldValidationException(HttpStatus.FORBIDDEN, "waiting",
+                    "طلبك ما زال قيد المراجعة. يمكنك تسجيل الدخول بعد موافقة فريق المنصة عليه");
         }
         String reason = reason(userId);
-        throw new FieldValidationException(HttpStatus.FORBIDDEN, "returned", "أعاد فريق المنصة طلبك لتعديله"
+        return new FieldValidationException(HttpStatus.FORBIDDEN, "returned", "أعاد فريق المنصة طلبك لتعديله"
                 + (reason == null ? "" : ": " + reason.replaceAll("[.\\s]+$", "")) + ". صحّح بياناتك وأرسل الطلب من جديد");
+    }
+
+    /**
+     * Where a request stands, for the browser that sent it: pending | returned |
+     * approved, or gone (deleted, or replaced by the corrected one). Nothing else
+     * is said: whoever asks only has the request's random id.
+     */
+    @Transactional(readOnly = true)
+    public String state(UUID id) {
+        return jdbc.queryForList("""
+                select case u.status when 'pending' then 'pending' when 'rejected' then 'returned' else 'approved' end
+                  from signup_request r join app_user u on u.id = r.user_id where u.id = :id""",
+                new MapSqlParameterSource("id", id), String.class).stream().findFirst().orElse("gone");
+    }
+
+    /**
+     * Whether this student already has a request waiting, under another email. The
+     * number alone does not say so: brothers and sisters share one. So the name
+     * counts too, however it is spelled (أ/ا, ة/ه, ى/ي) and with or without its last part.
+     */
+    boolean alreadyWaiting(String name, String phone) {
+        return Boolean.TRUE.equals(jdbc.queryForObject("""
+                select exists (
+                  select 1 from app_user u, lateral (
+                    select translate(u.first_name || ' ' || u.second_name, 'أإآةى', 'اااهي') as has,
+                           translate(:name, 'أإآةى', 'اااهي') as asks) n
+                   where u.status = 'pending' and u.phone = :phone
+                     and (n.has = n.asks or n.has like n.asks || ' %' or n.asks like n.has || ' %'))""",
+                new MapSqlParameterSource("name", name).addValue("phone", phone), Boolean.class));
     }
 
     /** What staff asked to correct, or null. */

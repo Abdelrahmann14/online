@@ -5,28 +5,39 @@ import { Button, Field, FieldError } from "@/components/ui";
 import { UserPlus } from "@/components/icons";
 import { ApiError, errorMessage } from "@/lib/api";
 import { AuthShell, PasswordInput } from "./AuthShell";
+import { requestDone, RequestNotice, useMyRequest } from "./myRequest";
 import { EditReturnedRequest } from "./SignupPageReturned";
 
 export function LoginPage() {
   const { login } = useAuth();
   // The course picked on the landing page, if any: signup opens it too.
   const { state } = useLocation();
-  const [email, setEmail] = useState("");
+  // The request sent from this browser, if any: said before they try, with its email filled in.
+  const mine = useMyRequest();
+  const [email, setEmail] = useState(mine?.email ?? "");
   const [password, setPassword] = useState("");
   const [error, setError] = useState<string | null>(null);
   // Staff sent this account's signup request back to be corrected.
   const [returned, setReturned] = useState(false);
+  // The right password, for a request staff have not looked at yet.
+  const [waiting, setWaiting] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
     setError(null);
     setReturned(false);
+    setWaiting(false);
     setSubmitting(true);
     try {
       // LoginRoute re-renders with the user and sends them to the home page.
       await login(email.trim(), password);
+      requestDone(email);
     } catch (err) {
+      if (err instanceof ApiError && err.errors.waiting) {
+        setWaiting(true);
+        return;
+      }
       setReturned(err instanceof ApiError && "returned" in err.errors);
       setError(errorMessage(err, "تعذّر تسجيل الدخول. حاول مرة أخرى"));
     } finally {
@@ -38,6 +49,7 @@ export function LoginPage() {
     <AuthShell>
       <h1 className="mb-32 text-center text-subheading font-bold text-strong">تسجيل الدخول</h1>
       <form onSubmit={onSubmit} className="flex flex-col gap-16" noValidate>
+        {mine && !waiting && !returned && <RequestNotice state={mine.state} />}
         <Field
           label="البريد الإلكتروني"
           name="email"
@@ -56,6 +68,7 @@ export function LoginPage() {
           value={password}
           onChange={setPassword}
         />
+        {waiting && <RequestNotice state="pending" refused />}
         {error && <FieldError message={error} />}
         {returned && <EditReturnedRequest email={email} password={password} />}
         <Button type="submit" loading={submitting} disabled={!email.trim() || !password} className="mt-4 w-full">

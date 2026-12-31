@@ -108,7 +108,7 @@ public class SignupService {
             throw new BusinessRuleException(HttpStatus.BAD_REQUEST, "تعذّر إنشاء الحساب. حاول مرة أخرى");
         }
         // Everything about the form is settled before WhatsApp is involved.
-        Checked checked = tx.execute(s -> check(req.email(), req.grade_id(), req.answers()));
+        Checked checked = tx.execute(s -> check(req.email(), req.first_name() + " " + req.second_name(), req.phone(), req.grade_id(), req.answers()));
         // Only answers to fields on the form are kept: anything else sent along goes no further.
         NewStudent student = new NewStudent(req.first_name(), req.second_name(), req.email(),
                 passwordEncoder.encode(req.password()), req.phone(), req.grade_id(), req.gender(),
@@ -168,7 +168,7 @@ public class SignupService {
         }
     }
 
-    private Checked check(String email, UUID gradeId, Map<String, Object> rawAnswers) {
+    private Checked check(String email, String name, String phone, UUID gradeId, Map<String, Object> rawAnswers) {
         Grade grade = grades.findById(gradeId).filter(Grade::isActive).orElse(null);
         // Grade + every teacher-configured field are checked together so the
         // student gets all problems in one answer.
@@ -182,6 +182,10 @@ public class SignupService {
                     ? "لديك طلب تسجيل بهذا البريد قيد المراجعة"
                     : "هذا البريد مسجّل من قبل. سجّل الدخول به أو استخدم بريداً آخر");
         });
+        if (requests.alreadyWaiting(name, phone)) {
+            throw new FieldValidationException(HttpStatus.CONFLICT, "phone",
+                    "لديك طلب بهذا الاسم وهذا الرقم قيد المراجعة. انتظر الرد عليه");
+        }
         Role role = roles.findByName("STUDENT")
                 .orElseThrow(() -> new IllegalStateException("STUDENT role missing"));
         return new Checked(role, grade, answers);
@@ -189,7 +193,7 @@ public class SignupService {
 
     /** In a transaction. The form is checked again: it may have waited half an hour for its code. */
     private SignupResult create(NewStudent s, Instant phoneVerifiedAt) {
-        Checked checked = check(s.email(), s.grade_id(), s.answers());
+        Checked checked = check(s.email(), s.first_name() + " " + s.second_name(), s.phone(), s.grade_id(), s.answers());
         // A request sent back for correction makes room for the corrected one, same email.
         String asked = requests.dropRejected(s.email());
         boolean review = settings.get().review_requests();
@@ -211,9 +215,9 @@ public class SignupService {
         form.store(saved, checked.answers());
         if (review) {
             requests.open(saved.getId(), asked);
-            return new SignupResult("review", null, null);
+            return new SignupResult("review", null, null, saved.getId());
         }
-        return new SignupResult("done", null, authService.issueSession(saved));
+        return new SignupResult("done", null, authService.issueSession(saved), null);
     }
 
     private String write(NewStudent s) {

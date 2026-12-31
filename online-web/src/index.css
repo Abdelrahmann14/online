@@ -31,6 +31,11 @@
   /* Light purple fill with dark text (text-ink) on it, in both themes: avatars,
      the second group wherever two groups are told apart by colour. */
   --color-soft-fill: #e6cbf8;
+  /* Green = accepted, and nothing else (owner, 2026-12-31): a number found on
+     WhatsApp, a request approved. Edge, text, and the tint behind them. */
+  --color-ok: #1c8a4b;
+  --color-ok-fg: #146c39;
+  --color-ok-soft: #d6f3e0;
   /* Hover borders on choice tiles and cards. */
   --color-accent-line: #eac8fe;
   /* Text sitting on the fixed ink surfaces (sidebar, top bars, hero). */
@@ -102,6 +107,9 @@
   --color-mid-gray: #b3adb5;
   --color-steel: #a49da7;
   --color-soft-fill: #dcb4f2;
+  --color-ok: #35b96c;
+  --color-ok-fg: #6fe09b;
+  --color-ok-soft: #1c3627;
   --color-aubergine: #8a3ea3; /* primary buttons, checked controls, selected borders */
   --color-plum-shadow: #9d52b6; /* primary hover */
   --color-nav-active: #8a3ea3; /* active nav item = button purple (one purple in dark) */
@@ -417,6 +425,20 @@ html:has([data-modal]) body {
   from { opacity: 0; }
   to { opacity: 1; }
 }
+@keyframes digit-ok {
+  from { border-color: var(--color-field-line); background-color: var(--color-field-bg); color: var(--color-strong); }
+  45% { transform: translateY(-3px) scale(1.04); }
+}
+@keyframes digit-bad {
+  20%, 60% { transform: translateX(-4px); }
+  40%, 80% { transform: translateX(4px); }
+}
+/* The mark under the number, once the green has run along the boxes. */
+@keyframes mark-pop {
+  from { opacity: 0; transform: scale(0.3); }
+  60% { opacity: 1; transform: scale(1.18); }
+}
+.animate-mark-pop { animation: mark-pop 0.36s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
 @keyframes fade-in-up {
   from { opacity: 0; transform: translateY(10px); }
   to { opacity: 1; transform: translateY(0); }
@@ -583,6 +605,24 @@ html:has([data-modal]) body {
   .field-box[data-invalid="true"][data-open="true"] {
     border-color: var(--color-danger);
     box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-danger) 30%, transparent);
+  }
+  /* A whole number's answer, on its digit boxes: green runs along them, or they
+     turn red and shake once. */
+  .field-box[data-mark="ok"],
+  .field-box[data-mark="ok"][data-open="true"] {
+    border-color: var(--color-ok);
+    background-color: color-mix(in srgb, var(--color-ok) 14%, var(--color-field-bg));
+    color: var(--color-ok-fg);
+    box-shadow: none;
+    animation: digit-ok 0.44s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--i) * 32ms) backwards;
+  }
+  .field-box[data-mark="bad"],
+  .field-box[data-mark="bad"][data-open="true"] {
+    border-color: var(--color-danger);
+    background-color: color-mix(in srgb, var(--color-danger) 12%, var(--color-field-bg));
+    color: var(--color-danger-fg);
+    box-shadow: none;
+    animation: digit-bad 0.4s ease-in-out;
   }
   /* Search keeps a plain focus border: no ring (user: no purple frame in search). */
   .field-box.field-search:focus-within {

@@ -1,7 +1,6 @@
 package com.online.auth.signup;
 
 import com.online.auth.security.PermissionService;
-import com.online.common.exception.FieldValidationException;
 import com.online.signupform.SignupFormService;
 import com.online.whatsapp.WhatsAppOutbox;
 import com.online.whatsapp.WhatsAppProperties;
@@ -15,7 +14,6 @@ import java.util.Map;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
@@ -71,10 +69,8 @@ class SignupRequestServiceTest {
     void aRequestSentBackSaysWhatToCorrect() {
         when(jdbc.queryForList(anyString(), any(SqlParameterSource.class), eq(String.class)))
                 .thenReturn(List.of("اكتب اسمك الرباعي."));
-        assertThatThrownBy(() -> service.whyClosed(UUID.randomUUID(), "rejected"))
-                .isInstanceOf(FieldValidationException.class)
-                .satisfies(e -> assertThat(((FieldValidationException) e).getErrors().get("returned"))
-                        .contains("اكتب اسمك الرباعي. صحّح"));
-        assertThat(service.whyClosed(UUID.randomUUID(), "pending")).contains("قيد المراجعة");
+        assertThat(service.closed(UUID.randomUUID(), "rejected").getErrors().get("returned"))
+                .contains("اكتب اسمك الرباعي. صحّح");
+        assertThat(service.closed(UUID.randomUUID(), "pending").getErrors().get("waiting")).contains("قيد المراجعة");
     }
 }

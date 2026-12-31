@@ -59,8 +59,7 @@ public class AuthService {
         if ("pending".equals(user.getStatus()) || "rejected".equals(user.getStatus())) {
             // The password was right, so this is the owner: say where the request
             // stands, or below that the account is suspended (owner, 2026-12-28).
-            throw new BusinessRuleException(HttpStatus.FORBIDDEN,
-                    signupRequests.whyClosed(user.getId(), user.getStatus()));
+            throw signupRequests.closed(user.getId(), user.getStatus());
         }
         if (!"active".equals(user.getStatus())) {
             throw new BusinessRuleException(HttpStatus.FORBIDDEN, "تم إيقاف حسابك. تواصل مع فريق المنصة لمعرفة السبب");

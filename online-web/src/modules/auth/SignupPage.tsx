@@ -6,11 +6,12 @@ import { useAuth } from "@/auth/AuthContext";
 import { useAdminHome } from "@/pages/AdminLayout";
 import type { CodeSent, SignupBody, SignupGrade, SignupOptions, SignupResult } from "@/auth/types";
 import { BackLink, Button, ErrorState, Field, FieldError, FloatField, Loader } from "@/components/ui";
-import { Check, ChevronLeft, CircleCheck, Loader2, Lock, LogIn } from "@/components/icons";
+import { Check, ChevronLeft, CircleCheck, CircleX, Loader2, Lock, LogIn } from "@/components/icons";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { groupByStage } from "@/lib/grades";
 import { AuthShell, PasswordInput } from "./AuthShell";
 import { CodeStep } from "./CodeStep";
+import { rememberRequest, RequestCard, useMyRequest } from "./myRequest";
 import { arrivedRequest, forgetArrived, type ReturnedRequest } from "./SignupPageReturned";
 import {
   acceptPhone,
@@ -23,6 +24,7 @@ import {
   validateField,
   type AnswerValue,
   type Answers,
+  type DigitMark,
   type FormField,
 } from "./dynamicFields";
 
@@ -205,8 +207,9 @@ function useOnWhatsApp(number: unknown, enabled: boolean) {
     // As long as the server trusts a "no": the student may install WhatsApp and come back.
     staleTime: (query) => (query.state.data == null ? 0 : 10 * 60_000),
   });
-  return { asking: q.isFetching, on: q.data };
+  return { asking: q.isFetching, mark: ({ true: "ok", false: "bad" } as const)[String(q.data)] as DigitMark | undefined };
 }
+/** Also the server's words when the form is sent: shown the same way. */
 const NOT_ON_WHATSAPP = "هذا الرقم غير مسجّل على واتساب. اكتب رقمًا عليه واتساب";
 const PARENT_PHONE = "parent_phone";
 
@@ -240,11 +243,12 @@ export function SignupPage() {
   const navigate = useNavigate();
   const location = useLocation();
   // `open`: the course picked on the landing page, if any: it opens after signup.
-  // `inReview`: the account waits for staff. Kept with the page's place in the
-  // history, so a refresh does not land on an empty form.
   // `returned`: staff sent the request back; what they asked to correct (may be empty).
-  const state = location.state as { open?: string; inReview?: "whatsapp" | "site"; returned?: string } | null;
-  const { open, inReview, returned } = state ?? {};
+  const state = location.state as { open?: string; returned?: string } | null;
+  const { open, returned } = state ?? {};
+  // A request already sent from here is shown in the form's place, unless this is for somebody else.
+  const mine = useMyRequest();
+  const [another, setAnother] = useState(false);
 
   const optionsQ = useQuery({
     queryKey: ["signup-options"],
@@ -321,8 +325,12 @@ export function SignupPage() {
   }, [step]);
 
   const verify = !!optionsQ.data?.verify_whatsapp;
-  const phoneWa = useOnWhatsApp(form.phone, verify && step === 2);
-  const parentWa = useOnWhatsApp(answers[PARENT_PHONE], verify && step === 2 && fields.some((f) => f.key === PARENT_PHONE));
+  const askedPhone = useOnWhatsApp(form.phone, verify && step === 2);
+  const askedParent = useOnWhatsApp(answers[PARENT_PHONE], verify && step === 2 && fields.some((f) => f.key === PARENT_PHONE));
+  const seen = (k: string, asked: typeof askedPhone) =>
+    serverErrors[k] === NOT_ON_WHATSAPP ? { asking: false, mark: "bad" as const } : asked;
+  const phoneWa = seen("phone", askedPhone);
+  const parentWa = seen(PARENT_PHONE, askedParent);
 
   const clientErrors = useMemo(() => validate(form, answers, fields), [form, answers, fields]);
   const step2Keys = useMemo(() => [...STEP2_CORE, ...fields.map((f) => f.key)], [fields]);
@@ -350,8 +358,8 @@ export function SignupPage() {
   }
   /** Server message first; client message once the field was left or the step submitted. */
   function errorFor(k: string): string | undefined {
-    if (serverErrors[k]) return serverErrors[k];
-    if ((k === "phone" && phoneWa.on === false) || (k === PARENT_PHONE && parentWa.on === false)) return NOT_ON_WHATSAPP;
+    // Said by the number's own mark (WhatsAppMark).
+    if (serverErrors[k] && serverErrors[k] !== NOT_ON_WHATSAPP) return serverErrors[k];
     if (touched[k] || tried[stepOf(k)]) return clientErrors[k];
     return undefined;
   }
@@ -387,8 +395,23 @@ export function SignupPage() {
     saveCodeId(null);
     clearDraft();
     if (res.step === "review") {
-      // Numbers are being checked = the platform's WhatsApp works, so the approval is announced there.
-      navigate(location.pathname, { replace: true, state: { open, inReview: verify ? "whatsapp" : "site" } });
+      rememberRequest({
+        id: res.request_id,
+        name: form.full_name.trim(),
+        email: form.email + GMAIL,
+        at: new Date().toISOString(),
+        // Numbers are being checked = the platform's WhatsApp works, so the approval is announced there.
+        whatsapp: verify,
+        state: "pending",
+      });
+      setForm(EMPTY);
+      setAnswers({});
+      setCode(null);
+      setTried({ 1: false, 2: false });
+      setTouched({});
+      setStep(1);
+      setAnother(false);
+      navigate(location.pathname, { replace: true, state: { open } });
       return;
     }
     creating.current = true;
@@ -499,10 +522,10 @@ export function SignupPage() {
   const closed = optionsQ.data && !optionsQ.data.enabled;
   const steps = verify || step === 3 ? [...STEPS, CODE_STEP] : STEPS;
 
-  if (inReview) {
+  if (mine && !another && returned == null && !resuming && step !== 3) {
     return (
-      <AuthShell wide>
-        <InReview byWhatsApp={inReview === "whatsapp"} />
+      <AuthShell>
+        <RequestCard request={mine} onAnother={() => setAnother(true)} />
       </AuthShell>
     );
   }
@@ -734,6 +757,7 @@ export function SignupPage() {
                   onChange={(v) => set("phone", v)}
                   onBlur={() => touch("phone")}
                   error={errorFor("phone")}
+                  mark={phoneWa.mark}
                 />
                 {!errorFor("phone") && <WhatsAppMark {...phoneWa} />}
                 {verify && !errorFor("phone") && (
@@ -753,6 +777,7 @@ export function SignupPage() {
                         onChange={(v) => setAnswer(f.key, v)}
                         onBlur={() => touch(f.key)}
                         error={errorFor(f.key)}
+                        mark={f.key === PARENT_PHONE ? parentWa.mark : undefined}
                       />
                       {f.key === PARENT_PHONE && !errorFor(f.key) && <WhatsAppMark {...parentWa} />}
                     </div>
@@ -778,19 +803,25 @@ export function SignupPage() {
 
 /* ───────────────────────────── pieces ───────────────────────────── */
 
-/** Under a number: being looked up, or found on WhatsApp. "Not found" is the field's error. */
-function WhatsAppMark({ asking, on }: ReturnType<typeof useOnWhatsApp>) {
+/** Under a number: being looked up, found on WhatsApp, or not there. */
+function WhatsAppMark({ asking, mark }: { asking: boolean; mark?: DigitMark }) {
+  const Icon = mark === "ok" ? CircleCheck : CircleX;
   return (
-    <p role="status" className={`flex items-center gap-6 text-caption empty:hidden ${asking ? "text-mid-gray" : "font-semibold text-success-fg"}`}>
+    <p
+      role="status"
+      className={`flex items-center gap-8 empty:hidden ${
+        mark ? `text-body-sm font-semibold ${mark === "ok" ? "text-ok-fg" : "text-danger-fg"}` : "text-caption text-mid-gray"
+      }`}
+    >
       {asking ? (
         <>
           <Loader2 className="size-[16px] shrink-0 animate-spin" aria-hidden />
           نتأكد من وجود واتساب على الرقم
         </>
-      ) : on ? (
+      ) : mark ? (
         <>
-          <CircleCheck className="size-[16px] shrink-0" aria-hidden />
-          الرقم عليه واتساب
+          <Icon className={`size-[20px] shrink-0 animate-mark-pop ${mark === "ok" ? "[animation-delay:0.3s]" : ""}`} aria-hidden />
+          {mark === "ok" ? "الرقم عليه واتساب" : NOT_ON_WHATSAPP}
         </>
       ) : null}
     </p>
@@ -910,31 +941,6 @@ function Honeypot({ value, onChange }: { value: string; onChange: (v: string) =>
         Website
         <input tabIndex={-1} autoComplete="off" name="website" value={value} onChange={(e) => onChange(e.target.value)} />
       </label>
-    </div>
-  );
-}
-
-/** The form is in; staff look at it before the account opens. */
-function InReview({ byWhatsApp }: { byWhatsApp: boolean }) {
-  return (
-    <div className="flex animate-fade-in-up flex-col items-start gap-16 rounded-cards border border-fog bg-pure-white p-24 shadow-card">
-      <span className="flex size-[44px] items-center justify-center rounded-pills bg-success-soft text-success-fg">
-        <Check className="size-5" />
-      </span>
-      <div className="flex flex-col gap-6">
-        <h1 className="text-body font-bold text-strong">وصلنا طلبك</h1>
-        <p className="text-body-sm text-mid-gray">
-          يراجع فريق المنصة بياناتك الآن. {byWhatsApp && "ستصلك رسالة على واتساب عند الموافقة. "}
-          بعد الموافقة يمكنك تسجيل الدخول بالبريد وكلمة المرور اللذين اخترتهما.{" "}
-          {!byWhatsApp && "لمعرفة حالة طلبك في أي وقت، حاول تسجيل الدخول."}
-        </p>
-      </div>
-      <Link
-        to="/"
-        className="inline-flex items-center gap-8 rounded-buttons bg-aubergine px-20 py-10 text-body-sm font-semibold text-white hover:bg-plum-shadow"
-      >
-        الصفحة الرئيسية
-      </Link>
     </div>
   );
 }

@@ -5,6 +5,7 @@ import com.online.auth.dto.LoginRequest;
 import com.online.auth.signup.SignupDtos.CodeBody;
 import com.online.auth.signup.SignupDtos.NumberAnswer;
 import com.online.auth.signup.SignupDtos.NumberBody;
+import com.online.auth.signup.SignupDtos.RequestState;
 import com.online.auth.signup.SignupDtos.ReturnedForm;
 import com.online.auth.signup.SignupDtos.SignupOptions;
 import com.online.auth.signup.SignupDtos.SignupRequest;
@@ -36,10 +37,13 @@ import java.util.UUID;
 public class SignupController {
 
     private final SignupService service;
+    private final SignupRequestService requests;
     private final SignupRateLimiter rateLimiter;
     private final LoginRateLimiter signIns;
 
-    public SignupController(SignupService service, SignupRateLimiter rateLimiter, LoginRateLimiter signIns) {
+    public SignupController(SignupService service, SignupRequestService requests, SignupRateLimiter rateLimiter,
+                            LoginRateLimiter signIns) {
+        this.requests = requests;
         this.signIns = signIns;
         this.service = service;
         this.rateLimiter = rateLimiter;
@@ -74,6 +78,12 @@ public class SignupController {
         } finally {
             if (!created) rateLimiter.releaseCreated(ip);
         }
+    }
+
+    /** Where a sent request stands, by the id only the browser that sent it was given. */
+    @GetMapping("/requests/{id}")
+    public RequestState request(@PathVariable UUID id) {
+        return new RequestState(requests.state(id));
     }
 
     /**
