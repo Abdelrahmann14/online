@@ -2,6 +2,7 @@
 .env
 .env.*
 !.env.example
+/حسابات-الدخول.md
 
 # Database dumps and old copies (they hold students' data and old .env files)
 backups/
