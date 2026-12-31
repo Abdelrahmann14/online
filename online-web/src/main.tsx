@@ -18,16 +18,19 @@ createRoot(document.getElementById("root")!).render(
             style: {
               fontFamily: "var(--font-sans)",
               fontSize: "14px",
-              color: "#fff",
+              color: "var(--color-toast-fg)",
               background: "var(--color-toast)",
-              border: "none",
+              border: "1px solid var(--color-toast-line)",
               padding: "10px 14px",
               fontWeight: 600,
               borderRadius: "var(--radius-buttons)",
               boxShadow: "var(--shadow-pop)",
             },
-            success: { iconTheme: { primary: "var(--color-leaf)", secondary: "var(--color-toast)" } },
-            error: { style: { background: "#8f1238" }, iconTheme: { primary: "#fff", secondary: "#8f1238" } },
+            success: { iconTheme: { primary: "var(--color-toast-mark)", secondary: "var(--color-toast)" } },
+            error: {
+              style: { color: "var(--color-toast-danger-fg)", background: "var(--color-toast-danger)", borderColor: "var(--color-toast-danger-line)" },
+              iconTheme: { primary: "var(--color-toast-danger-fg)", secondary: "var(--color-toast-danger)" },
+            },
           }}
         />
       </AuthProvider>

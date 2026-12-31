@@ -43,8 +43,14 @@
   --color-warning-fg: #905400;
   /* Money figures (prices, totals): the one place gold survives in the app. */
   --color-money: #855b00;
-  /* Toasts are always a dark chip. */
-  --color-toast: #261b28;
+  /* Light in both themes: it drops over the header, which is always dark. */
+  --color-toast: #ffffff;
+  --color-toast-fg: #3b0d3c;
+  --color-toast-line: #d8d2de;
+  --color-toast-mark: #803294;
+  --color-toast-danger: #fcd8e2;
+  --color-toast-danger-fg: #8f1238;
+  --color-toast-danger-line: #f0a9bd;
   /* Nav items on the ink bars (sidebar / top bars). */
   --color-nav-active: #ffffff;
   --color-nav-active-fg: #611f69;
@@ -106,7 +112,6 @@
   --color-danger-soft: #3d1e25;
   --color-danger-fg: #f26d91;
   --color-warning-fg: #e8912d;
-  --color-toast: #332c35;
 
   /* User rule for dark: purple only on the chrome (top bar, sidebar) and on
      action buttons; text and everything else white/neutral; no yellow except
