@@ -234,7 +234,7 @@ export function VouchersPage() {
           {result && (
             <Card className="flex flex-col gap-12 !border-gold/40 !bg-gold-soft !p-16 !shadow-none">
               <div className="flex flex-wrap items-center justify-between gap-8">
-                <span className="text-caption font-bold text-gold-fg">
+                <span className="text-caption font-semibold text-gold-fg">
                   تم توليد <span className="font-numeric">{formatNumber(result.amount)}</span> كود · {gradeName(gradeId)}
                 </span>
                 <div className="flex flex-wrap gap-8">
@@ -538,7 +538,7 @@ export const AUDIT_COLUMNS: Column<VoucherAudit>[] = [
   {
     header: "الكود",
     cell: (v) => (
-      <bdi dir="ltr" className="font-numeric font-bold tracking-[0.08em] text-strong">
+      <bdi dir="ltr" className="font-numeric font-semibold tracking-[0.08em] text-strong">
         {v.code}
       </bdi>
     ),

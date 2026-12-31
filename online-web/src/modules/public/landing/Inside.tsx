@@ -23,9 +23,9 @@ export function Inside() {
       <div className="grid items-center gap-x-[5rem] gap-y-24 lg:grid-cols-[1fr_1.1fr]">
         <div data-feature>
           <div data-heading>
-            <h2 className="text-balance text-[2rem] font-extrabold leading-[1.35] text-strong sm:text-heading sm:leading-[1.3]">
+            <h2 className="text-balance text-heading-sm font-extrabold leading-[1.35] text-strong sm:text-heading">
               <Words text="كل اللي هتحتاجه" />{" "}
-              <PenMark kind="highlight">
+              <PenMark kind="underline">
                 <Words text="في مكان واحد" className="text-brand" />
               </PenMark>
             </h2>
@@ -61,7 +61,7 @@ function Steps({ current }: { current: number }) {
             {i + 1}
           </span>
           <div className="min-w-0">
-            <p className="text-[1.15rem] font-extrabold leading-snug text-strong">{st.title}</p>
+            <p className="text-title font-extrabold leading-snug text-strong">{st.title}</p>
             <p className="mt-4 text-body leading-[1.75] text-charcoal">{st.text}</p>
           </div>
         </li>

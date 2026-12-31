@@ -29,7 +29,7 @@ export function BrandMark({
   ) : (
     <span className="flex items-center gap-10">
       <span
-        className={`flex ${box} shrink-0 items-center justify-center rounded-cards bg-gold font-extrabold text-ink`}
+        className={`flex ${box} shrink-0 items-center justify-center rounded-cards bg-gold font-semibold text-ink`}
         aria-hidden
       >
         {site.initial}

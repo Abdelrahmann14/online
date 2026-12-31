@@ -28,7 +28,7 @@ import { FilePreview, MaterialTypeIcon } from "@/components/FilePreview";
 import { KIND_LABEL, fileKind } from "@/lib/fileKind";
 
 const FOCUS = "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40";
-const PRIMARY = `inline-flex items-center justify-center gap-8 rounded-buttons bg-aubergine px-16 py-10 text-body-sm font-bold text-white shadow-subtle-2 transition hover:bg-plum-shadow disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS}`;
+const PRIMARY = `inline-flex items-center justify-center gap-8 rounded-buttons bg-aubergine px-16 py-10 text-body-sm font-semibold text-white shadow-subtle-2 transition hover:bg-plum-shadow disabled:cursor-not-allowed disabled:opacity-60 ${FOCUS}`;
 const PANEL = "rounded-cards border border-fog bg-pure-white shadow-card";
 
 type Active = { itemId: string; title: string; grant: PlayGrant };
@@ -228,12 +228,12 @@ function LectureView({ id }: { id: string }) {
                 />
                 <div className="flex flex-wrap items-center justify-between gap-12 px-4">
                   <div className="min-w-0">
-                    <h2 className="text-[20px] font-bold leading-snug text-strong sm:text-[22px]">{active.title}</h2>
+                    <h2 className="text-title font-bold leading-snug text-strong sm:text-subheading">{active.title}</h2>
                     <p className="text-body-sm text-charcoal">
                       {active.grant.max_views != null ? (
                         <>
                           المشاهدات:{" "}
-                          <bdi dir="ltr" className="font-numeric font-bold text-strong">
+                          <bdi dir="ltr" className="font-numeric font-semibold text-strong">
                             {active.grant.views_used} / {active.grant.max_views}
                           </bdi>
                         </>
@@ -243,7 +243,7 @@ function LectureView({ id }: { id: string }) {
                     </p>
                   </div>
                   {(completed.has(active.itemId) || c?.items.find((x) => x.id === active.itemId)?.completed) && (
-                    <span className="inline-flex items-center gap-6 rounded-pills bg-success-soft px-12 py-6 text-caption font-bold text-success-fg">
+                    <span className="inline-flex items-center gap-6 rounded-pills bg-success-soft px-12 py-6 text-caption font-semibold text-success-fg">
                       <Check className="size-[14px]" aria-hidden />
                       أكملت هذا الفيديو
                     </span>
@@ -260,7 +260,7 @@ function LectureView({ id }: { id: string }) {
           )}
           {!active && c && questionsFor && askedVideo && (
             <div className="flex flex-col gap-4">
-              {questionsTitle && <h2 className="px-4 text-[20px] font-bold text-strong">{questionsTitle}</h2>}
+              {questionsTitle && <h2 className="px-4 text-title font-bold text-strong">{questionsTitle}</h2>}
               <VideoStudyPanel
                 key={`q-${questionsFor.itemId}-${questionsFor.at}`}
                 lectureId={id}
@@ -361,7 +361,7 @@ function ClosedLecture({ id }: { id: string }) {
                 </Link>
               )}
               {door.available ? (
-                <Link to={`/user/courses/${door.course_id}?lecture=${id}`} className="text-body-sm font-bold text-brand hover:underline">
+                <Link to={`/user/courses/${door.course_id}?lecture=${id}`} className="text-body-sm font-semibold text-brand hover:underline">
                   صفحة الكورس
                 </Link>
               ) : (
@@ -376,7 +376,7 @@ function ClosedLecture({ id }: { id: string }) {
 }
 
 const ToCourses = () => (
-  <Link to="/user" className="text-body-sm font-bold text-brand hover:underline">
+  <Link to="/user" className="text-body-sm font-semibold text-brand hover:underline">
     العودة إلى الكورسات
   </Link>
 );
@@ -426,7 +426,7 @@ function PlayerPlaceholder() {
           <Paperclip className="size-[16px]" />
         </span>
       </div>
-      <h2 className="relative text-[20px] font-bold text-strong">اختر فيديو من محتوى المحاضرة</h2>
+      <h2 className="relative text-title font-bold text-strong">اختر فيديو من محتوى المحاضرة</h2>
       <p className="relative max-w-[28rem] text-body-sm text-mid-gray">
         ستجد تحت الفيديو ملاحظاتك ومكانًا لسؤال المدرس.
       </p>
@@ -452,7 +452,7 @@ const TIMES: [string, string, string, string] = ["مرة واحدة", "مرتا�
 function PanelTitle({ children, meta }: { children: ReactNode; meta?: ReactNode }) {
   return (
     <div className="mb-10 flex items-baseline justify-between gap-8 border-b border-carbon/15 px-4 pb-10">
-      <h2 className="text-[18px] font-bold text-strong">{children}</h2>
+      <h2 className="text-title font-bold text-strong">{children}</h2>
       {meta != null && <span className="text-caption font-semibold text-charcoal">{meta}</span>}
     </div>
   );
@@ -496,7 +496,7 @@ function ContentPanel({
       ) : items.length === 0 ? (
         <div className="flex flex-col items-center gap-6 px-12 py-24 text-center">
           <PlayCircle className="size-[22px] text-mid-gray" aria-hidden />
-          <p className="text-body-sm font-bold text-strong">لا يوجد محتوى في هذه المحاضرة بعد</p>
+          <p className="text-body-sm font-semibold text-strong">لا يوجد محتوى في هذه المحاضرة بعد</p>
         </div>
       ) : (
         <ul className="flex flex-col gap-4">
@@ -527,7 +527,7 @@ function StatRow({ label, children }: { label: string; children: ReactNode }) {
   return (
     <div className="flex items-center gap-4">
       <dt className="text-charcoal">{label}</dt>
-      <dd className="font-bold text-strong">{children}</dd>
+      <dd className="font-semibold text-strong">{children}</dd>
     </div>
   );
 }
@@ -646,7 +646,7 @@ function ItemRow({
             {playing && (
               <>
                 <span aria-hidden>·</span>
-                <span className="font-bold text-strong">قيد التشغيل</span>
+                <span className="font-semibold text-strong">قيد التشغيل</span>
               </>
             )}
             {blocked && (
@@ -668,7 +668,7 @@ function ItemRow({
           <p className="text-body-sm text-charcoal">
             {waitingFor ? (
               <>
-                يفتح كل ما بعد <span className="font-bold text-strong">«{waitingFor}»</span> بعد أن تؤدي هذا الامتحان.
+                يفتح كل ما بعد <span className="font-semibold text-strong">«{waitingFor}»</span> بعد أن تؤدي هذا الامتحان.
               </>
             ) : (
               "يفتح كل ما بعد الامتحان السابق بعد أن تؤديه."
@@ -704,7 +704,7 @@ function ItemRow({
             ) : examQ.isError ? (
               <p className="flex flex-wrap items-center gap-8 text-caption text-danger-fg">
                 تعذّر تحميل بيانات الامتحان
-                <button type="button" onClick={() => examQ.refetch()} className={`font-bold text-brand hover:underline ${FOCUS}`}>
+                <button type="button" onClick={() => examQ.refetch()} className={`font-semibold text-brand hover:underline ${FOCUS}`}>
                   إعادة المحاولة
                 </button>
               </p>

@@ -40,7 +40,7 @@ function Heading() {
     { scope: ref },
   );
   return (
-    <h2 ref={ref} className="px-16 text-center text-subheading font-extrabold text-strong sm:text-heading">
+    <h2 ref={ref} className="px-16 text-center text-heading-sm font-extrabold text-strong sm:text-heading">
       <Words text="الأوائل" />{" "}
       <PenMark kind="circle">
         <Words text="بتوعنا" className="text-brand" />
@@ -222,7 +222,7 @@ function Row({ students }: { students: TopStudent[] }) {
               decoding="async"
               className="block aspect-square w-full object-cover"
             />
-            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-12 pb-12 pt-32 text-center text-body-sm font-bold text-white [overflow-wrap:anywhere]">
+            <span className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 to-transparent px-12 pb-12 pt-32 text-center text-body-sm font-semibold text-white [overflow-wrap:anywhere]">
               {s.name}
             </span>
           </li>

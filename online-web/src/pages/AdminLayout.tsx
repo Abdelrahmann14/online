@@ -96,8 +96,8 @@ export function useAdminHome(): string {
 }
 
 const itemCls = (isActive: boolean) =>
-  `group flex items-center gap-[13px] rounded-[13px] px-[13px] py-[11px] text-[15.5px] transition ${
-    isActive ? "bg-nav-active font-bold text-nav-active-fg" : "text-lavender-mist/80 hover:bg-nav-hover hover:text-nav-hover-fg"
+  `group flex items-center gap-[13px] rounded-[13px] px-[13px] py-[11px] text-body transition ${
+    isActive ? "bg-nav-active font-semibold text-nav-active-fg" : "text-lavender-mist/80 hover:bg-nav-hover hover:text-nav-hover-fg"
   }`;
 
 /** New student questions on videos (the sidebar badge), checked every 30s
@@ -291,7 +291,7 @@ function SidebarContent({ badges, onNavigate }: { badges: Badges; onNavigate?: (
             if (!items.length) return null;
             return (
               <div key={group.title} className="flex flex-col gap-4">
-                <span className="px-10 text-eyebrow font-bold tracking-wide text-lavender-mist/60">{group.title}</span>
+                <span className="px-10 text-eyebrow font-semibold text-lavender-mist/75">{group.title}</span>
                 {items.map(({ to, label, icon: Icon }) => (
                   <NavLink key={to} to={to} onClick={onNavigate} className={({ isActive }) => itemCls(isActive)}>
                     {({ isActive }) => (
@@ -303,7 +303,7 @@ function SidebarContent({ badges, onNavigate }: { badges: Badges; onNavigate?: (
                         {!!badges[to]?.count && (
                           <span
                             aria-label={`${badges[to].count} ${badges[to].what}`}
-                            className="ms-auto flex h-[20px] min-w-[20px] items-center justify-center rounded-pills bg-white px-6 font-numeric text-[11px] font-bold text-aubergine ring-2 ring-aubergine/30"
+                            className="ms-auto flex h-[20px] min-w-[20px] items-center justify-center rounded-pills bg-white px-6 font-numeric text-eyebrow font-semibold text-aubergine ring-2 ring-aubergine/30"
                           >
                             {badges[to].count > 99 ? "99+" : badges[to].count}
                           </span>
@@ -321,7 +321,7 @@ function SidebarContent({ badges, onNavigate }: { badges: Badges; onNavigate?: (
           {hasPermission("read:comments") && <PushOffer tone="dark" className="mb-8" />}
           <InstallAppButton
             label
-            className="group flex items-center gap-[13px] rounded-[13px] px-[13px] py-[11px] text-start text-[15.5px] text-lavender-mist/80 transition hover:bg-nav-hover hover:text-nav-hover-fg [&>svg]:size-[22px] [&>svg]:text-lavender-mist/70"
+            className="group flex items-center gap-[13px] rounded-[13px] px-[13px] py-[11px] text-start text-body text-lavender-mist/80 transition hover:bg-nav-hover hover:text-nav-hover-fg [&>svg]:size-[22px] [&>svg]:text-lavender-mist/70"
           />
           {/* Every staff member is a student too: a way into the student area. */}
           <NavLink to="/user" className={itemCls(false)}>
@@ -331,7 +331,7 @@ function SidebarContent({ badges, onNavigate }: { badges: Badges; onNavigate?: (
           <button
             type="button"
             onClick={signOut.ask}
-            className="group flex items-center gap-[13px] rounded-[13px] px-[13px] py-[11px] text-start text-[15.5px] text-lavender-mist/80 transition hover:bg-danger-soft hover:text-danger-fg"
+            className="group flex items-center gap-[13px] rounded-[13px] px-[13px] py-[11px] text-start text-body text-lavender-mist/80 transition hover:bg-danger-soft hover:text-danger-fg"
           >
             <LogOut className="size-[22px] text-lavender-mist/70 group-hover:text-danger-fg" />
             تسجيل الخروج

@@ -57,7 +57,7 @@ export function CourseTypeTabs({
         >
           <span
             aria-hidden
-            className="folder-tab-active absolute bottom-0 top-8 w-[calc(50%-8px)] rounded-t-[14px] bg-white"
+            className="folder-tab-active absolute bottom-0 top-8 w-[calc(50%-8px)] rounded-t-[14px] bg-nav-active"
             style={{ insetInlineStart: 8, transform: `translateX(${index === 0 ? "0%" : "-100%"})` }}
           />
           {TABS.map((t) => {
@@ -74,14 +74,14 @@ export function CourseTypeTabs({
                 tabIndex={on ? 0 : -1}
                 onClick={() => pick(t.id)}
                 className={`relative z-10 flex items-center justify-center gap-8 rounded-t-[14px] px-12 py-12 text-body font-bold transition-colors duration-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-white/60 ${
-                  on ? "text-[#1d1c1d]" : "text-on-ink/75 hover:text-white"
+                  on ? "text-nav-active-fg" : "text-on-ink/75 hover:text-white"
                 }`}
               >
                 <Icon className="size-[18px]" aria-hidden />
                 {t.label}
                 <span
                   className={`rounded-pills px-8 py-[1px] font-numeric text-caption transition-colors duration-300 ${
-                    on ? "bg-[#1d1c1d]/10 text-[#1d1c1d]" : "bg-white/10 text-on-ink/80"
+                    on ? "bg-nav-active-fg/12 text-nav-active-fg" : "bg-white/10 text-on-ink/80"
                   }`}
                 >
                   {formatNumber(counts[t.id])}
@@ -91,8 +91,8 @@ export function CourseTypeTabs({
           })}
         </div>
       </div>
-      {/* White strip under the tabs so the active piece has somewhere to land. */}
-      <div aria-hidden className="mx-auto h-[3px] w-full max-w-[560px] bg-white" />
+      {/* A strip in the active tab's colour under the tabs so the active piece has somewhere to land. */}
+      <div aria-hidden className="mx-auto h-[3px] w-full max-w-[560px] bg-nav-active" />
 
       <div
         id="type-panel"

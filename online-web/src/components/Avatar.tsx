@@ -34,7 +34,7 @@ export function Avatar({
     <span
       aria-hidden
       style={{ ...box, fontSize: Math.max(12, Math.round(size * 0.42)) }}
-      className={`flex shrink-0 items-center justify-center rounded-pills bg-gold font-bold text-ink ${className}`}
+      className={`flex shrink-0 items-center justify-center rounded-pills bg-soft-fill font-semibold text-ink ${className}`}
     >
       {initial}
     </span>

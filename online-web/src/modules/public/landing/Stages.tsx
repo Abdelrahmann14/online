@@ -9,33 +9,16 @@ import { WRAP } from "./shared";
 
 /* "Who is this for?" hub: the teacher's mark in the middle, one card per real
    stage (from the super admin's grades) on either side, joined by
-   hand-drawn arrows. Cards alternate brand / gold so neighbours read apart, and
-   stand out from the page: dark on the light one, light on the dark one. */
+   hand-drawn arrows. Both wear the same purple (gold is the
+   pen's, and whatever is on now), and stand out from the page: dark on the light one, light on the dark one. */
 
-type Tone = "brand" | "gold";
-const TONE: Record<
-  Tone,
-  { icon: string; accent: string; dot: string; Icon: typeof BookOpen }
-> = {
-  brand: {
-    icon: "bg-purple-haze text-brand ring-1 ring-accent-line",
-    accent: "text-brand",
-    dot: "bg-brand",
-    Icon: BookOpen,
-  },
-  gold: {
-    icon: "bg-gold-soft text-gold-fg ring-1 ring-gold/40",
-    accent: "text-gold-fg",
-    dot: "bg-gold",
-    Icon: GraduationCap,
-  },
-};
+const ICONS = [BookOpen, GraduationCap];
 
 export function Stages() {
   const groups = useStages().filter((g) => g.items.length > 0);
   const cards = groups.map((g, i) => ({
     ...g,
-    tone: (i % 2 === 0 ? "brand" : "gold") as Tone,
+    Icon: ICONS[i % ICONS.length],
     index: i,
   }));
   // RTL: the first grid column is on the right, so even cards sit right of the hub.
@@ -74,7 +57,7 @@ export function Stages() {
   return (
     <section id="stages" ref={ref} className={`scroll-mt-[40px] ${WRAP} px-16 pt-[6rem] sm:px-24`}>
       <div data-heading className="text-center">
-        <h2 className="text-subheading font-extrabold text-strong sm:text-heading">
+        <h2 className="text-heading-sm font-extrabold text-strong sm:text-heading">
           <Words text="المنصة دي" />{" "}
           <span className="ms-[0.75em] inline-block">
             <PenMark kind="circle">
@@ -84,7 +67,7 @@ export function Stages() {
         </h2>
         <p
           data-sub
-          className="mx-auto mt-24 max-w-md text-balance text-body-sm text-mid-gray"
+          className="mx-auto mt-24 max-w-[34rem] text-balance text-body text-charcoal"
         >
           اختار الصف بعد ما تسجل الدخول، وهتلاقي كل الكورسات والمحاضرات بتاعتك.
         </p>
@@ -136,7 +119,7 @@ function CardColumn({
   cards,
   side,
 }: {
-  cards: (StageGroup<StageRow> & { tone: Tone; index: number })[];
+  cards: (StageGroup<StageRow> & { Icon: typeof BookOpen; index: number })[];
   side: "left" | "right";
 }) {
   return (
@@ -190,15 +173,14 @@ function FlowArrow({ toward }: { toward: "left" | "right" }) {
 function StageCard({
   stage,
   items,
-  tone,
+  Icon,
   side,
 }: {
   stage: string | null;
   items: StageRow[];
-  tone: Tone;
+  Icon: typeof BookOpen;
   side?: "left" | "right";
 }) {
-  const t = TONE[tone];
   const words = (stage ?? "الصفوف الدراسية").trim().split(/\s+/);
   const head = words.length > 1 ? words.slice(0, -1).join(" ") + " " : "";
   return (
@@ -206,20 +188,20 @@ function StageCard({
         <article className="counter-theme group rounded-[24px] border border-fog bg-pure-white p-24 shadow-card transition duration-300 hover:-translate-y-[3px] hover:border-accent-line">
           <div className="flex items-center gap-16">
             <span
-              className={`flex size-[56px] shrink-0 items-center justify-center rounded-cards transition duration-300 group-hover:scale-105 ${t.icon}`}
+              className="flex size-[56px] shrink-0 items-center justify-center rounded-cards bg-purple-haze text-brand ring-1 ring-accent-line transition duration-300 group-hover:scale-105"
             >
-              <t.Icon className="size-[28px]" />
+              <Icon className="size-[28px]" />
             </span>
-            <h3 className="text-[1.35rem] font-extrabold leading-snug text-strong">
+            <h3 className="text-subheading font-extrabold leading-snug text-strong">
               {head}
-              <span className={t.accent}>{words[words.length - 1]}</span>
+              <span className="text-brand">{words[words.length - 1]}</span>
             </h3>
           </div>
           <ul className="mt-16">
             {items.map((g, i) => (
               <li key={g.label} className="relative flex min-h-[52px] items-center gap-12 text-body font-semibold text-strong">
                 {i > 0 && <span aria-hidden data-rule className="absolute inset-x-0 top-0 h-px origin-right bg-fog" />}
-                <span aria-hidden className={`size-[8px] shrink-0 rounded-pills ${t.dot}`} />
+                <span aria-hidden className="size-[8px] shrink-0 rounded-pills bg-brand" />
                 <span className="flex-1">{g.label}</span>
                 {g.courses.length > 0 && (
                   <span className="text-caption font-normal text-mid-gray">

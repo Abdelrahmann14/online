@@ -139,16 +139,16 @@ export function RedeemPage() {
           <p className="text-body-sm text-charcoal">
             {done.unspent ? (
               <>
-                محاضرة <span className="font-bold text-strong">«{done.lectureName}»</span> مفتوحة في حسابك دون الحاجة إلى الكود. احتفظ به
+                محاضرة <span className="font-semibold text-strong">«{done.lectureName}»</span> مفتوحة في حسابك دون الحاجة إلى الكود. احتفظ به
                 لمحاضرة أخرى.
               </>
             ) : done.offerName ? (
               <>
-                تم فتح عرض <span className="font-bold text-strong">«{done.offerName}»</span>. أضيف إلى حسابك: {formatLectures(done.count)}.
+                تم فتح عرض <span className="font-semibold text-strong">«{done.offerName}»</span>. أضيف إلى حسابك: {formatLectures(done.count)}.
               </>
             ) : done.lectureName ? (
               <>
-                تمت إضافة محاضرة <span className="font-bold text-strong">«{done.lectureName}»</span> إلى حسابك.
+                تمت إضافة محاضرة <span className="font-semibold text-strong">«{done.lectureName}»</span> إلى حسابك.
               </>
             ) : (
               <>أضيف إلى حسابك: {formatLectures(done.count)}.</>
@@ -157,7 +157,7 @@ export function RedeemPage() {
           <div className="mt-8 flex flex-wrap justify-center gap-8">
             <Link
               to={done.lectureId ? `/user/lectures/${done.lectureId}` : "/user/my-lectures"}
-              className="inline-flex items-center gap-8 rounded-buttons bg-aubergine px-20 py-10 text-body-sm font-bold text-white shadow-subtle-2 hover:bg-plum-shadow"
+              className="inline-flex items-center gap-8 rounded-buttons bg-aubergine px-20 py-10 text-body-sm font-semibold text-white shadow-subtle-2 hover:bg-plum-shadow"
             >
               {done.lectureId ? "افتح المحاضرة" : "افتح محاضراتي"}
             </Link>
@@ -192,14 +192,14 @@ export function RedeemPage() {
                     <Check className="size-[16px]" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate text-body-sm font-bold text-strong">
+                    <p className="truncate text-body-sm font-semibold text-strong">
                       الكود صالح{checked.result.grade_name ? ` · ${checked.result.grade_name}` : ""}
                     </p>
                     <bdi dir="ltr" className="font-numeric text-caption tracking-[0.15em] text-charcoal">
                       {checked.code}
                     </bdi>
                   </div>
-                  <button type="button" onClick={reset} className="shrink-0 rounded-buttons px-8 py-4 text-caption font-bold text-brand hover:bg-purple-haze">
+                  <button type="button" onClick={reset} className="shrink-0 rounded-buttons px-8 py-4 text-caption font-semibold text-brand hover:bg-purple-haze">
                     غيّر الكود
                   </button>
                 </Card>
@@ -218,7 +218,7 @@ export function RedeemPage() {
                     <section key={g.id} className="rounded-cards border border-fog bg-pure-white p-16 shadow-card">
                       <div className="mb-12 flex items-center gap-8">
                         <BookOpen className="size-[16px] shrink-0 text-brand" aria-hidden />
-                        <p className="min-w-0 flex-1 truncate text-body-sm font-bold text-strong">{g.course}</p>
+                        <p className="min-w-0 flex-1 truncate text-body-sm font-semibold text-strong">{g.course}</p>
                         <span className="shrink-0 text-caption text-mid-gray">{formatLectures(g.items.length)}</span>
                       </div>
                       <div className="grid grid-cols-1 gap-8 sm:grid-cols-2">
@@ -243,8 +243,8 @@ export function RedeemPage() {
                               >
                                 {on && <Check className="size-[14px]" />}
                               </span>
-                              <span className="min-w-0 flex-1 text-body-sm font-bold text-strong">{l.name}</span>
-                              <span className="shrink-0 font-numeric text-body-sm font-bold text-money">{formatMoney(l.price)}</span>
+                              <span className="min-w-0 flex-1 text-body-sm font-semibold text-strong">{l.name}</span>
+                              <span className="shrink-0 font-numeric text-body-sm font-semibold text-money">{formatMoney(l.price)}</span>
                             </button>
                           );
                         })}
@@ -256,7 +256,7 @@ export function RedeemPage() {
                   <p className="min-w-0 truncate text-body-sm text-charcoal">
                     {chosen ? (
                       <>
-                        ستفتح <span className="font-bold text-strong">«{chosen.name}»</span>
+                        ستفتح <span className="font-semibold text-strong">«{chosen.name}»</span>
                       </>
                     ) : (
                       "اختر محاضرة من القائمة أعلاه"
@@ -276,14 +276,14 @@ export function RedeemPage() {
                     <Check className="size-[20px]" />
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="text-body-sm font-bold text-strong">
+                    <p className="text-body-sm font-semibold text-strong">
                       الكود صالح{checked.result.grade_name ? ` · ${checked.result.grade_name}` : ""}
                     </p>
                     <bdi dir="ltr" className="font-numeric text-caption tracking-[0.15em] text-charcoal">
                       {checked.code}
                     </bdi>
                   </div>
-                  <button type="button" onClick={reset} className="shrink-0 rounded-buttons px-8 py-4 text-caption font-bold text-brand hover:bg-purple-haze">
+                  <button type="button" onClick={reset} className="shrink-0 rounded-buttons px-8 py-4 text-caption font-semibold text-brand hover:bg-purple-haze">
                     غيّر الكود
                   </button>
                 </div>
@@ -294,7 +294,7 @@ export function RedeemPage() {
                       <p className="text-body font-bold text-strong">{chosen.name}</p>
                       <p className="text-caption text-charcoal">{chosen.course_name}</p>
                       <p className="mt-6 text-body-sm text-charcoal">
-                        سعرها <span className="font-numeric font-bold text-money">{formatMoney(chosen.price)}</span>، وتفتحها بالكود دون دفع.
+                        سعرها <span className="font-numeric font-semibold text-money">{formatMoney(chosen.price)}</span>، وتفتحها بالكود دون دفع.
                       </p>
                     </div>
                   ) : (
@@ -359,13 +359,13 @@ function Steps({ step }: { step: 1 | 2 }) {
           // The current step takes the room its name needs: on phones an equal third cut it short.
           <li key={label} className={`flex min-w-0 items-center gap-8 ${now ? "flex-auto" : "flex-1"}`} aria-current={now ? "step" : undefined}>
             <span
-              className={`flex size-[26px] shrink-0 items-center justify-center rounded-full font-numeric text-caption font-bold ${
+              className={`flex size-[26px] shrink-0 items-center justify-center rounded-full font-numeric text-caption font-semibold ${
                 done ? "bg-success-soft text-success-fg" : now ? "bg-aubergine text-white" : "bg-fog text-mid-gray"
               }`}
             >
               {done ? <Check className="size-[14px]" aria-hidden /> : n}
             </span>
-            <span className={`truncate text-caption font-bold ${now ? "text-strong" : "hidden text-mid-gray sm:inline"}`}>{label}</span>
+            <span className={`truncate text-caption font-semibold ${now ? "text-strong" : "hidden text-mid-gray sm:inline"}`}>{label}</span>
             {n < labels.length && <span aria-hidden className={`h-[2px] min-w-[12px] flex-1 rounded-pills ${done ? "bg-success-fg/40" : "bg-fog"}`} />}
           </li>
         );

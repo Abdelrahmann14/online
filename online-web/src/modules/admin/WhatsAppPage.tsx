@@ -94,7 +94,7 @@ export function WhatsAppPage() {
                 />
               )}
               <p className="text-body-sm text-mid-gray">
-                أرقام تم فحصها في آخر ساعة: <span className="font-numeric font-bold text-strong">{s.used_hour}</span> من{" "}
+                أرقام تم فحصها في آخر ساعة: <span className="font-numeric font-semibold text-strong">{s.used_hour}</span> من{" "}
                 <span className="font-numeric">{s.cap_hour}</span>
               </p>
               <p className="max-w-[36rem] text-body-sm text-charcoal">
@@ -113,7 +113,7 @@ export function WhatsAppPage() {
             <ol className="flex flex-col gap-12">
               {STEPS.map((t, i) => (
                 <li key={t} className="flex items-start gap-12 text-body-sm text-charcoal">
-                  <span className="flex size-[24px] shrink-0 items-center justify-center rounded-pills bg-purple-haze font-numeric text-caption font-bold text-brand">
+                  <span className="flex size-[24px] shrink-0 items-center justify-center rounded-pills bg-purple-haze font-numeric text-caption font-semibold text-brand">
                     {i + 1}
                   </span>
                   {t}

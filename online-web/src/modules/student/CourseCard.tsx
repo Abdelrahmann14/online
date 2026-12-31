@@ -30,7 +30,7 @@ export function CourseCard({
   const TypeIcon = c.type === "center" ? School : MonitorPlay;
   const typeLabel = c.type === "center" ? "سنتر" : "أونلاين";
   const action =
-    "inline-flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-pills px-12 text-[14px] font-bold max-sm:px-8 max-sm:text-[13px] transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50";
+    "inline-flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-pills px-12 text-body-sm font-semibold max-sm:px-8 max-sm:text-caption transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50";
   return (
     <article
       className={`group relative grid h-full grid-cols-1 overflow-hidden rounded-[22px] border border-fog bg-pure-white shadow-card transition duration-200 hover:border-accent-line hover:shadow-pop ${
@@ -45,7 +45,7 @@ export function CourseCard({
 
       <div className={`flex min-w-0 flex-col px-16 pt-16 ${wide ? "sm:px-24 sm:pt-20" : ""}`}>
         <h2
-          className={`line-clamp-2 text-[20px] font-extrabold leading-snug text-strong ${wide ? "sm:text-[26px]" : ""}`}
+          className={`line-clamp-2 text-title font-bold leading-snug text-strong ${wide ? "sm:text-subheading" : ""}`}
         >
           {c.name}
         </h2>
@@ -106,14 +106,14 @@ export function CourseCard({
 
 /** "300 جنيه  سعر كل المحاضرات" on one line. */
 export function Price({ amount }: { amount: number }) {
-  if (amount <= 0) return <p className="text-[22px] font-extrabold leading-none text-money">مجاني</p>;
+  if (amount <= 0) return <p className="text-title font-bold leading-none text-money">مجاني</p>;
   return (
     <p className="flex flex-wrap items-baseline gap-x-8 gap-y-4 leading-none">
       <span className="flex items-baseline gap-4 text-money">
-        <span className="font-numeric text-[24px] font-extrabold">
+        <span className="font-numeric text-subheading font-bold">
           {amount.toLocaleString("en-US", { maximumFractionDigits: 2 })}
         </span>
-        <span className="text-caption font-bold">جنيه</span>
+        <span className="text-caption font-semibold">جنيه</span>
       </span>
       <span className="text-caption text-mid-gray">سعر كل المحاضرات</span>
     </p>
@@ -125,7 +125,7 @@ function Opened({ owned, total }: { owned: number; total: number }) {
   const all = owned >= total;
   return (
     <div className="min-w-0 flex-1">
-      <p className="flex items-center gap-6 whitespace-nowrap text-caption font-bold text-strong">
+      <p className="flex items-center gap-6 whitespace-nowrap text-caption font-semibold text-strong">
         {all && <CircleCheck className="size-[16px] shrink-0 text-brand" aria-hidden />}
         {all ? (
           "كل المحاضرات مفتوحة"
@@ -138,8 +138,8 @@ function Opened({ owned, total }: { owned: number; total: number }) {
           </>
         )}
       </p>
-      <span aria-hidden className="mt-8 block h-[6px] overflow-hidden rounded-pills bg-steel/30">
-        <span className="block h-full rounded-pills bg-aubergine" style={{ width: `${Math.min(100, (owned / total) * 100)}%` }} />
+      <span aria-hidden className="mt-8 block h-[6px] overflow-hidden rounded-pills bg-fog">
+        <span className="block h-full rounded-pills bg-chart-1" style={{ width: `${Math.min(100, (owned / total) * 100)}%` }} />
       </span>
     </div>
   );
@@ -157,13 +157,14 @@ export function CourseStats({
   price: number;
   className?: string;
 }) {
-  // Filled with the button purple (user's pick); money stays gold on it.
+  // Filled with the button purple (user's pick); money stays gold on it. The
+  // light theme's purple in both: on the dark theme's own the gold is too faint.
   const cell = "flex min-w-0 flex-col items-center gap-4 text-center";
   const value = "font-numeric text-body font-bold text-white";
-  const money = "font-numeric text-body font-bold text-[#ecb22e]";
-  const label = "flex items-center gap-4 text-[12px] text-white/75";
+  const money = "font-numeric text-body font-bold text-money-ink";
+  const label = "flex items-center gap-4 text-eyebrow text-white/80";
   return (
-    <dl className={`grid grid-cols-3 divide-x divide-x-reverse divide-white/20 bg-aubergine shadow-subtle-2 ${className}`}>
+    <dl className={`grid grid-cols-3 divide-x divide-x-reverse divide-white/20 bg-[#611f69] shadow-subtle-2 ${className}`}>
       <div className={cell}>
         <dt className={label}>
           <Layers className="size-[12px]" aria-hidden />
@@ -202,7 +203,7 @@ export function CourseCover({ src, name, className = "" }: { src: string | null;
     >
       {letter ? (
         <span
-          className="select-none text-[34cqi] font-extrabold leading-none text-transparent opacity-60"
+          className="select-none text-[34cqi] font-bold leading-none text-transparent opacity-60"
           style={{ WebkitTextStroke: "2px var(--color-gold)" }}
         >
           {letter}

@@ -105,7 +105,7 @@ export function MembersPage() {
   const columns: Column<UserSummary>[] = [
     {
       header: "#",
-      cell: (u) => <span className="font-numeric font-bold text-mid-gray">{u.user_no}</span>,
+      cell: (u) => <span className="font-numeric font-semibold text-mid-gray">{u.user_no}</span>,
       className: "w-[1%]",
     },
     { header: "الاسم", cell: (u) => <span className="whitespace-nowrap">{u.first_name} {u.second_name}</span> },

@@ -41,7 +41,7 @@ export function Latest() {
   return (
     <section id="latest" className={`scroll-mt-[40px] ${WRAP} px-16 pt-[6rem] sm:px-24`}>
       <div data-heading className="text-center">
-        <h2 className="text-subheading font-extrabold text-strong sm:text-heading">
+        <h2 className="text-heading-sm font-extrabold text-strong sm:text-heading">
           <PenMark kind="underline">
             <Words text="آخر محاضرات" className="text-brand" />
           </PenMark>{" "}
@@ -73,7 +73,7 @@ export function Latest() {
                   aria-controls={`${uid}-panel`}
                   tabIndex={on ? 0 : -1}
                   onClick={() => setPicked(g.label)}
-                  className={`min-h-[52px] rounded-buttons border px-4 text-caption font-bold leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 sm:px-16 sm:text-body-sm lg:flex-1 ${
+                  className={`min-h-[52px] rounded-buttons border px-4 text-caption font-semibold leading-snug focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 sm:px-16 sm:text-body-sm lg:flex-1 ${
                     on
                       ? "border-aubergine bg-aubergine text-white shadow-subtle-2"
                       : "border-fog bg-pure-white text-strong hover:border-accent-line hover:bg-purple-haze hover:text-brand"
@@ -155,8 +155,8 @@ function LatestCard({ lecture: l }: { lecture: LatestLecture }) {
     >
       <CourseCover src={courseImageUrl(l.course_id, l.image_version)} name={l.course_name} className="aspect-video w-full" />
       <span className="flex flex-1 flex-col px-16 pt-16">
-        <span className="line-clamp-1 text-caption font-bold text-brand">{l.course_name}</span>
-        <span className="mt-4 line-clamp-2 text-[20px] font-extrabold leading-snug text-strong">{l.name}</span>
+        <span className="line-clamp-1 text-caption font-semibold text-brand">{l.course_name}</span>
+        <span className="mt-4 line-clamp-2 text-title font-extrabold leading-snug text-strong">{l.name}</span>
         <span className="mt-8 flex flex-wrap items-center gap-x-12 gap-y-4 text-caption font-semibold text-mid-gray">
           {l.video_count > 0 && (
             <span className="inline-flex items-center gap-6">
@@ -181,7 +181,7 @@ function LatestCard({ lecture: l }: { lecture: LatestLecture }) {
           <span className="mt-12 line-clamp-2 text-body-sm leading-relaxed text-mid-gray">{l.description}</span>
         )}
       </span>
-      <span className="m-12 mt-16 inline-flex min-h-[44px] items-center justify-center gap-6 rounded-buttons bg-aubergine text-body-sm font-bold text-white transition group-hover:bg-plum-shadow">
+      <span className="m-12 mt-16 inline-flex min-h-[44px] items-center justify-center gap-6 rounded-buttons bg-aubergine text-body-sm font-semibold text-white transition group-hover:bg-plum-shadow">
         ادخل إلى المحاضرة
         <ChevronLeft className="size-[16px] transition group-hover:-translate-x-[2px]" aria-hidden />
       </span>

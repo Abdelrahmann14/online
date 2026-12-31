@@ -20,7 +20,7 @@ export function StudentOffersPage() {
         actions={
           <Link
             to="/user/redeem"
-            className="inline-flex items-center gap-8 rounded-buttons bg-white px-16 py-10 text-body-sm font-bold text-[#1d1c1d] shadow-subtle-2 ring-1 ring-black/5 transition hover:bg-[#ead5f8]"
+            className="inline-flex items-center gap-8 rounded-buttons border border-accent-line bg-pure-white px-16 py-10 text-body-sm font-semibold text-brand shadow-subtle-2 transition hover:bg-purple-haze"
           >
             <Ticket className="size-[16px]" />
             تفعيل كود
@@ -33,7 +33,7 @@ export function StudentOffersPage() {
           title="اختر صفّك الدراسي أولاً"
           hint="تظهر العروض حسب صفّك. حدّد صفّك من الملف الشخصي."
           action={
-            <Link to="/user/profile" className="text-body-sm font-bold text-brand hover:underline">
+            <Link to="/user/profile" className="text-body-sm font-semibold text-brand hover:underline">
               افتح الملف الشخصي
             </Link>
           }

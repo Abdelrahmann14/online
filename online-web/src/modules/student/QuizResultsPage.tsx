@@ -35,13 +35,20 @@ const TONE: Record<ExamStanding, string> = {
   pending: "text-mid-gray",
 };
 
+/** The arc is a chart mark: the charts' purple, not the colour of the word. */
+const ARC: Record<ExamStanding, string> = {
+  passed: "text-chart-1",
+  failed: "text-danger-fg",
+  pending: "text-mid-gray",
+};
+
 /** Score ring: the number is the hero, the arc says how far it got. */
 export function ScoreRing({ pct, standing, size = 76 }: { pct: number | null; standing: ExamStanding; size?: number }) {
   const r = 30;
   const c = 2 * Math.PI * r;
   const len = pct == null ? 0 : (Math.max(0, Math.min(100, pct)) / 100) * c;
   return (
-    <span className={`relative inline-flex shrink-0 items-center justify-center ${TONE[standing]}`} style={{ width: size, height: size }}>
+    <span className={`relative inline-flex shrink-0 items-center justify-center ${ARC[standing]}`} style={{ width: size, height: size }}>
       <svg viewBox="0 0 72 72" className="absolute inset-0 size-full -rotate-90" aria-hidden>
         <circle cx="36" cy="36" r={r} fill="none" stroke="var(--color-fog)" strokeWidth="6" />
         <circle
@@ -80,7 +87,7 @@ function Progression({ attempts }: { attempts: QuizResultRow[] }) {
             {i > 0 && <ChevronLeft className="size-[14px] text-steel" aria-hidden />}
             <bdi
               dir="ltr"
-              className={`rounded-pills px-10 py-4 font-numeric text-body-sm font-bold ${r.passed ? "bg-success-soft text-success-fg" : "bg-danger-soft text-danger-fg"}`}
+              className={`rounded-pills px-10 py-4 font-numeric text-body-sm font-semibold ${r.passed ? "bg-success-soft text-success-fg" : "bg-danger-soft text-danger-fg"}`}
             >
               {Math.round(r.score_pct!)}%
             </bdi>
@@ -100,7 +107,7 @@ const STANDING_CHIP: Record<ExamStanding, string> = {
 
 export function StandingChip({ standing }: { standing: ExamStanding }) {
   return (
-    <span className={`inline-flex items-center rounded-badges px-10 py-4 text-caption font-bold ${STANDING_CHIP[standing]}`}>
+    <span className={`inline-flex items-center rounded-badges px-10 py-4 text-caption font-semibold ${STANDING_CHIP[standing]}`}>
       {STANDING_LABEL[standing]}
     </span>
   );
@@ -112,7 +119,7 @@ export function ReviewLink({ r, label = "راجع إجاباتك" }: { r: QuizRe
   return (
     <Link
       to={`/user/attempts/${r.attempt_id}/review`}
-      className="inline-flex items-center gap-6 whitespace-nowrap rounded-buttons px-10 py-6 text-body-sm font-bold text-brand hover:bg-purple-haze"
+      className="inline-flex items-center gap-6 whitespace-nowrap rounded-buttons px-10 py-6 text-body-sm font-semibold text-brand hover:bg-purple-haze"
     >
       <Eye className="size-[16px]" aria-hidden />
       {label}
@@ -128,7 +135,7 @@ function ScoreBar({ r }: { r: QuizResultRow }) {
     <div className="flex min-w-0 flex-1 items-center gap-12">
       <div className="relative h-[8px] min-w-[5rem] flex-1 rounded-pills bg-fog">
         <div
-          className={`absolute inset-y-0 start-0 rounded-pills ${r.passed ? "bg-success-fg" : "bg-danger-fg"}`}
+          className={`absolute inset-y-0 start-0 rounded-pills ${r.passed ? "bg-chart-1" : "bg-danger-fg"}`}
           style={{ width: `${pct}%` }}
         />
         {pass != null && (
@@ -141,7 +148,7 @@ function ScoreBar({ r }: { r: QuizResultRow }) {
         )}
       </div>
       <span className="shrink-0 text-body-sm text-charcoal">
-        <bdi dir="ltr" className="font-numeric font-bold text-strong">{pts(r.score_pct ?? 0)}%</bdi>
+        <bdi dir="ltr" className="font-numeric font-semibold text-strong">{pts(r.score_pct ?? 0)}%</bdi>
         {r.score_points != null && (
           <span className="text-caption text-mid-gray">
             {" "}· <bdi dir="ltr" className="font-numeric">{pts(r.score_points)}</bdi> من <bdi dir="ltr" className="font-numeric">{pts(r.total_points)}</bdi>
@@ -157,7 +164,7 @@ function AttemptRow({ r }: { r: QuizResultRow }) {
   return (
     <li className="flex flex-col gap-10 rounded-buttons border border-fog px-16 py-12 sm:flex-row sm:items-center sm:gap-16">
       <div className="flex shrink-0 items-baseline justify-between gap-8 sm:w-[10rem] sm:flex-col sm:items-start sm:gap-0">
-        <span className="text-body-sm font-bold text-strong">
+        <span className="text-body-sm font-semibold text-strong">
           المحاولة <span className="font-numeric">{r.attempt_no}</span>
         </span>
         {r.submitted_at && <span className="text-caption text-mid-gray">{formatStamp(r.submitted_at)}</span>}
@@ -166,7 +173,7 @@ function AttemptRow({ r }: { r: QuizResultRow }) {
       <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-12 gap-y-4 sm:justify-end">
         <span className="text-caption text-mid-gray">
           {time ?? ""}
-          {auto(r) && <span className="font-bold text-charcoal">{time ? " · " : ""}تم التسليم تلقائيًا</span>}
+          {auto(r) && <span className="font-semibold text-charcoal">{time ? " · " : ""}تم التسليم تلقائيًا</span>}
         </span>
         <ReviewLink r={r} label="راجع" />
       </div>
@@ -195,7 +202,7 @@ export function ExamResultCard({ g }: { g: ExamGroup }) {
                 {many ? "أفضل نتيجة" : "نتيجتك"}{" "}
                 {g.best.score_points != null && (
                   <>
-                    <bdi dir="ltr" className="font-numeric font-bold text-strong">{pts(g.best.score_points)}</bdi> من{" "}
+                    <bdi dir="ltr" className="font-numeric font-semibold text-strong">{pts(g.best.score_points)}</bdi> من{" "}
                     <bdi dir="ltr" className="font-numeric">{pts(g.best.total_points)}</bdi>
                   </>
                 )}
@@ -220,7 +227,7 @@ export function ExamResultCard({ g }: { g: ExamGroup }) {
           aria-expanded={open}
           aria-controls={`${uid}-panel`}
           onClick={() => setOpen((v) => !v)}
-          className="inline-flex items-center gap-6 rounded-buttons px-10 py-6 text-body-sm font-bold text-charcoal hover:bg-purple-haze focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40"
+          className="inline-flex items-center gap-6 rounded-buttons px-10 py-6 text-body-sm font-semibold text-charcoal hover:bg-purple-haze focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40"
         >
           {attemptsLabel(g.attempts.length)}
           {g.latest.submitted_at && <span className="font-normal text-mid-gray">· آخرها {formatStamp(g.latest.submitted_at)}</span>}
@@ -284,7 +291,7 @@ export function QuizResultsPage() {
             title="لا توجد نتائج امتحانات بعد"
             hint="ستظهر نتائجك هنا بعد تسليم أول امتحان في أي محاضرة."
             action={
-              <Link to="/user/my-lectures" className="text-body-sm font-bold text-brand hover:underline">
+              <Link to="/user/my-lectures" className="text-body-sm font-semibold text-brand hover:underline">
                 اذهب إلى محاضراتك
               </Link>
             }

@@ -45,7 +45,7 @@ function Places({ centers }: { centers: Center[] }) {
 
   return (
     <section id="centers" ref={root} aria-label="السناتر" className={`${WRAP} scroll-mt-[40px] px-16 pt-[7rem] sm:px-24`}>
-      <h2 className="text-center text-subheading font-extrabold text-strong sm:text-heading">
+      <h2 className="text-center text-heading-sm font-extrabold text-strong sm:text-heading">
         <Words text="تلاقي المستر" />{" "}
         <span className="ms-[0.5em] inline-block">
           <PenMark kind="circle">
@@ -101,7 +101,7 @@ function Place({ center: c }: { center: Center }) {
         </span>
       </span>
 
-      <span className="mt-40 block text-[24px] font-extrabold leading-snug text-strong">{c.name}</span>
+      <span className="mt-40 block text-subheading font-extrabold leading-snug text-strong">{c.name}</span>
       <span className="mx-auto mt-6 block max-w-[24rem] text-pretty text-body leading-relaxed text-charcoal">{c.address}</span>
       {days.length > 0 && (
         <span className="mt-10 inline-flex items-center gap-6 text-body-sm font-semibold text-mid-gray">
@@ -110,7 +110,7 @@ function Place({ center: c }: { center: Center }) {
         </span>
       )}
       <span className="mt-12 flex justify-center">
-        <span className="inline-flex min-h-[44px] items-center gap-8 rounded-buttons px-12 text-body-sm font-bold text-brand underline decoration-brand/40 underline-offset-[6px] group-hover:decoration-brand">
+        <span className="inline-flex min-h-[44px] items-center gap-8 rounded-buttons px-12 text-body-sm font-semibold text-brand underline decoration-brand/40 underline-offset-[6px] group-hover:decoration-brand">
           افتح المكان على خرائط جوجل
           <ExternalLink className="size-[16px] shrink-0" aria-hidden />
         </span>

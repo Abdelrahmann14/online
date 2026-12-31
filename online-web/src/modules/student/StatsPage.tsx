@@ -41,13 +41,13 @@ function ScoreTrend({ rows }: { rows: QuizResultRow[] }) {
               className="flex h-full min-w-0 flex-1 flex-col items-center justify-end gap-6"
               title={`${r.exam_name} · المحاولة ${r.attempt_no}${r.submitted_at ? ` · ${formatStamp(r.submitted_at)}` : ""}`}
             >
-              <bdi dir="ltr" className="font-numeric text-caption font-bold text-strong">
+              <bdi dir="ltr" className="font-numeric text-caption font-semibold text-strong">
                 {dense && <span className="sm:hidden">{Math.round(pct)}</span>}
                 <span className={dense ? "max-sm:hidden" : ""}>{pts(pct)}%</span>
               </bdi>
               <div className="relative flex w-full max-w-[44px] flex-1 items-end">
                 <div
-                  className={`w-full rounded-t-[8px] transition-[height] duration-700 ease-out motion-reduce:transition-none ${r.passed ? "bg-success-fg" : "bg-danger-fg"}`}
+                  className={`w-full rounded-t-[8px] transition-[height] duration-700 ease-out motion-reduce:transition-none ${r.passed ? "bg-chart-1" : "bg-danger-fg"}`}
                   style={{ height: `${Math.max(pct, 2)}%` }}
                 />
                 {r.pass_percentage != null && (
@@ -70,7 +70,7 @@ function ScoreTrend({ rows }: { rows: QuizResultRow[] }) {
       </ol>
       <div className="flex flex-wrap items-center gap-x-16 gap-y-4 text-caption text-charcoal">
         <span className="inline-flex items-center gap-6">
-          <span className="size-[10px] rounded-[3px] bg-success-fg" aria-hidden />
+          <span className="size-[10px] rounded-[3px] bg-chart-1" aria-hidden />
           ناجح
         </span>
         <span className="inline-flex items-center gap-6">
@@ -137,8 +137,8 @@ export function StatsPage() {
                     <p className="inline-flex items-center gap-6 rounded-pills bg-purple-haze px-12 py-6 text-body-sm text-charcoal">
                       <Trophy className="size-[16px] shrink-0 text-brand" aria-hidden />
                       <span className="min-w-0 break-words">
-                        أفضل نتيجة <bdi dir="ltr" className="font-numeric font-bold text-strong">{pts(best.score_pct!)}%</bdi> في{" "}
-                        <span className="font-bold text-strong">{best.exam_name}</span>
+                        أفضل نتيجة <bdi dir="ltr" className="font-numeric font-semibold text-strong">{pts(best.score_pct!)}%</bdi> في{" "}
+                        <span className="font-semibold text-strong">{best.exam_name}</span>
                       </span>
                     </p>
                   )}
@@ -191,7 +191,7 @@ export function StatsPage() {
                     <p className="text-body-sm text-mid-gray">راجع إجاباتك الخاطئة فيها قبل إعادة المحاولة.</p>
                   )}
                 </div>
-                <Link to="/user/quizzesResults" className="text-body-sm font-bold text-brand hover:underline">
+                <Link to="/user/quizzesResults" className="text-body-sm font-semibold text-brand hover:underline">
                   كل النتائج
                 </Link>
               </div>

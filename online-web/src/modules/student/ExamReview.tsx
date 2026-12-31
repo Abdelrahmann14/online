@@ -17,7 +17,7 @@ export function pointsLabel(n: number): string {
 export function TimeSpent({ seconds, durationMinutes, lead = "أنهيت الامتحان في" }: { seconds: number; durationMinutes: number; lead?: string }) {
   return (
     <>
-      {lead} <bdi dir="ltr" className="font-numeric font-bold text-strong">{clock(seconds)}</bdi>
+      {lead} <bdi dir="ltr" className="font-numeric font-semibold text-strong">{clock(seconds)}</bdi>
       {durationMinutes > 0 && (
         <>
           {" "}من <bdi dir="ltr" className="font-numeric">{clock(durationMinutes * 60)}</bdi>
@@ -50,7 +50,7 @@ export function ReviewList({ review }: { review: AttemptReview }) {
         )}
         {review.score_points != null && (
           <span className="text-body text-charcoal">
-            <bdi dir="ltr" className="font-numeric font-bold text-strong">{pts(review.score_points)}</bdi> من{" "}
+            <bdi dir="ltr" className="font-numeric font-semibold text-strong">{pts(review.score_points)}</bdi> من{" "}
             <bdi dir="ltr" className="font-numeric">{pts(review.total_points)}</bdi> درجة
           </span>
         )}
@@ -87,11 +87,11 @@ function ReviewCard({ q, index }: { q: ReviewQuestion; index: number }) {
         <span className="flex items-center gap-8">
           {!answered ? <Badge>بدون إجابة</Badge> : right ? <Badge tone="success">صحيح</Badge> : <Badge tone="danger">خطأ</Badge>}
           <span className="text-body-sm text-mid-gray">
-            <bdi dir="ltr" className="font-numeric font-bold text-strong">{pts(q.earned)} / {pts(q.points)}</bdi>
+            <bdi dir="ltr" className="font-numeric font-semibold text-strong">{pts(q.earned)} / {pts(q.points)}</bdi>
           </span>
         </span>
       </div>
-      {q.text?.trim() && <p className="whitespace-pre-wrap break-words text-[19px] font-semibold leading-[1.9] text-strong sm:text-[21px]">{q.text}</p>}
+      {q.text?.trim() && <p className="whitespace-pre-wrap break-words text-title font-semibold leading-[1.9] text-strong">{q.text}</p>}
       {q.has_image && (
         <AuthedImage
           path={`/questions/${q.id}/image`}
@@ -109,7 +109,7 @@ function ReviewCard({ q, index }: { q: ReviewQuestion; index: number }) {
               ? "border-danger-fg/60 bg-danger-soft text-strong"
               : "border-fog text-charcoal";
           return (
-            <li key={c.id} className={`flex min-h-[56px] items-center gap-12 rounded-buttons border px-16 py-10 text-body sm:text-[17px] ${cls}`}>
+            <li key={c.id} className={`flex min-h-[56px] items-center gap-12 rounded-buttons border px-16 py-10 text-body sm:text-body ${cls}`}>
               <span
                 aria-hidden
                 className={`flex size-[26px] shrink-0 items-center justify-center rounded-pills ${
@@ -119,7 +119,7 @@ function ReviewCard({ q, index }: { q: ReviewQuestion; index: number }) {
                 {c.is_correct ? <Check className="size-[14px]" strokeWidth={3} /> : chosen ? <X className="size-[14px]" strokeWidth={3} /> : null}
               </span>
               <span className="min-w-0 flex-1 break-words">{c.text}</span>
-              {chosen && <span className="shrink-0 text-body-sm font-bold">إجابتك</span>}
+              {chosen && <span className="shrink-0 text-body-sm font-semibold">إجابتك</span>}
               {c.is_correct && !chosen && <span className="shrink-0 text-body-sm text-mid-gray">الإجابة الصحيحة</span>}
             </li>
           );

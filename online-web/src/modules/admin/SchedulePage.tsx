@@ -90,7 +90,7 @@ export function SchedulePage() {
   );
 
   const columns: Column<TimeAdmin>[] = [
-    { header: "الأيام", cell: (t) => <span className="font-bold">{formatDays(t.days)}</span> },
+    { header: "الأيام", cell: (t) => <span className="font-semibold">{formatDays(t.days)}</span> },
     {
       header: "الوقت",
       cell: (t) => (
@@ -197,7 +197,7 @@ export function SchedulePage() {
                       hasPermission("update:centers") && (
                         <Link
                           to="/admin/centers"
-                          className="inline-flex items-center rounded-buttons bg-aubergine px-16 py-10 text-body-sm font-bold text-white hover:bg-plum-shadow"
+                          className="inline-flex items-center rounded-buttons bg-aubergine px-16 py-10 text-body-sm font-semibold text-white hover:bg-plum-shadow"
                         >
                           الانتقال إلى السناتر
                         </Link>
@@ -352,7 +352,7 @@ function TimeEditor({
         </div>
 
         <div role="group" aria-label="الأيام" className="flex flex-col gap-8">
-          <p className="text-body-sm font-bold text-strong">الأيام</p>
+          <p className="text-body-sm font-semibold text-strong">الأيام</p>
           <div className="flex flex-wrap gap-8">
             {DAYS.map((d, i) => {
               const on = form.days.includes(i);
@@ -410,7 +410,7 @@ function TimeField({ label, value, onChange, error }: { label: string; value: nu
   const minutes = [...new Set([...Array.from({ length: 12 }, (_, i) => i * 5), minute])].sort((a, b) => a - b);
   return (
     <div role="group" aria-label={label} className="flex flex-col gap-8">
-      <p className="text-body-sm font-bold text-strong">{label}</p>
+      <p className="text-body-sm font-semibold text-strong">{label}</p>
       <div className="grid grid-cols-[1fr_1fr_1.45fr] gap-6 sm:gap-8">
         <Select label="ساعة" value={String(h % 12 || 12)} onChange={(v) => pick(Number(v), minute, h >= 12)} options={HOURS} />
         <Select

@@ -4,7 +4,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { useGSAP } from "@gsap/react";
 
 /* Landing motion, one idea: a teacher's pen. Headings are written from the
-   right, then a gold pen underlines, circles or highlights the key words;
+   right, then a gold pen underlines or circles the key words;
    frames, arrows and ticks are drawn. Everything else only fades in, and
    nothing loops. Every tween lives inside a `gsap.matchMedia` "no-preference"
    block, so with reduced motion the page renders exactly as authored: all the
@@ -100,21 +100,12 @@ const MARKS = {
     d: "M197 8 C150 3 70 3 4 9 C60 7 130 8 176 16",
     width: 4,
     place: "start-0 top-[90%] h-[0.3em] w-full",
-    opacity: 1,
   },
   circle: {
     box: "0 0 200 80",
     d: "M176 15 C120 -1 32 3 10 34 C-6 64 66 79 120 76 C182 72 205 47 189 25 C176 8 130 3 88 9",
     width: 3,
     place: "-start-[0.45em] -top-[0.12em] h-[calc(100%+0.24em)] w-[calc(100%+0.9em)]",
-    opacity: 1,
-  },
-  highlight: {
-    box: "0 0 200 40",
-    d: "M196 21 C140 17 60 19 4 22",
-    width: 30,
-    place: "-start-[0.15em] top-[16%] h-[78%] w-[calc(100%+0.3em)]",
-    opacity: 0.32,
   },
 };
 
@@ -136,9 +127,8 @@ export function PenMark({ kind, children }: { kind: keyof typeof MARKS; children
           fill="none"
           stroke="var(--color-gold)"
           strokeWidth={m.width}
-          strokeLinecap={kind === "highlight" ? "butt" : "round"}
+          strokeLinecap="round"
           strokeLinejoin="round"
-          opacity={m.opacity}
         />
       </svg>
     </span>

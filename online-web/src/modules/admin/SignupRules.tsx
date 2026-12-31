@@ -41,7 +41,7 @@ export function SignupRules() {
   if (q.isError || !q.data) return <ErrorState message="تعذّر تحميل شروط التسجيل" error={q.error} onRetry={() => q.refetch()} />;
   const s = q.data;
   const linkHint = canLink ? (
-    <Link to="/admin/whatsapp" className="font-bold text-brand hover:underline">
+    <Link to="/admin/whatsapp" className="font-semibold text-brand hover:underline">
       اربط رقم الواتساب
     </Link>
   ) : (

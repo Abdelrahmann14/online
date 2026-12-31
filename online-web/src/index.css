@@ -7,39 +7,44 @@
    original look; dark values live in the theme block further down. */
 @theme {
   /* Form fields (Center-style): filled surface, light border, accent focus. */
-  --color-field-line: #d3cfd8;
+  --color-field-line: #b8b0bf;
   --color-field-line-hover: #a29aab;
   --color-field-bg: #faf9fb;
   --color-field-bg-focus: #ffffff;
-  --color-field-focus: #611f69;
-  --color-field-focus-fg: #611f69;
+  --color-field-focus: #803294;
+  --color-field-focus-fg: #803294;
   /* Headings / strong text (was text-ink; ink itself stays the fixed dark brand surface). */
   --color-strong: #3b0d3c;
-  /* Brand-coloured text and links (was text-aubergine; bg-aubergine is the button fill). */
-  --color-brand: #611f69;
+  /* Purple as text: links, accents, status words, all one colour. A step up from
+     the button fill (bg-aubergine), which beside an ink heading read as the same
+     colour gone wrong. */
+  --color-brand: #803294;
   /* Soft purple highlight (chips, selected rows, icon tiles): one step
      stronger than the generated #f9f0ff, which read as almost white. */
   --color-purple-haze: #e6cbf8; /* hover + selected, light: heavier so hover reads */
   /* Same step up for every other soft chip tint (status pills, info tiles). */
   --color-ice-blue: #efdcfb;
   --color-info-soft: #efdcfb;
-  --color-success-soft: #e8d6fb;
+  --color-success-soft: #ebd6f9;
   --color-gold-soft: #fbe9b8;
-  --color-danger-soft: #fbd6e2;
+  --color-danger-soft: #fcd8e2;
+  /* Light purple fill with dark text (text-ink) on it, in both themes: avatars,
+     the second group wherever two groups are told apart by colour. */
+  --color-soft-fill: #e6cbf8;
   /* Hover borders on choice tiles and cards. */
   --color-accent-line: #eac8fe;
   /* Text sitting on the fixed ink surfaces (sidebar, top bars, hero). */
   --color-on-ink: #f9f0ff;
   /* Status text (the plain status colours stay solid fills). */
   --color-gold-fg: #855b00;
-  --color-success-fg: #6b2fa3;
+  --color-success-fg: #803294;
   --color-danger-fg: #bd1649;
-  --color-info-fg: #8a2a91;
+  --color-info-fg: #803294;
   --color-warning-fg: #905400;
   /* Money figures (prices, totals): the one place gold survives in the app. */
   --color-money: #855b00;
   /* Toasts are always a dark chip. */
-  --color-toast: #1d1c1d;
+  --color-toast: #261b28;
   /* Nav items on the ink bars (sidebar / top bars). */
   --color-nav-active: #ffffff;
   --color-nav-active-fg: #611f69;
@@ -52,7 +57,7 @@
      1 = the main series, 2 = a second series, rest = remainder / context. */
   --color-chart-1: #611f69;
   --color-chart-2: #c99be0;
-  --color-chart-rest: #e2dde6;
+  --color-chart-rest: #d8d2de;
   /* Money sitting on the ink surfaces (dashboard hero). */
   --color-money-ink: #ecb22e;
 }
@@ -67,28 +72,30 @@
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
-  /* Slack dark palette: neutral graphite surfaces, not tinted black. */
-  --color-canvas: #1a1d21; /* main pane */
-  --color-pure-white: #222529; /* cards, panels, inputs, popovers */
-  --color-soft-white: #27292d;
-  --color-purple-haze: #2c2d31; /* hover / selected rows */
-  --color-fog: #35373b; /* borders, tracks, dividers */
-  --color-field-line: #565856; /* Slack input border */
-  --color-field-line-hover: #7c7e82;
-  --color-field-bg: #1a1d21;
-  --color-field-bg-focus: #16181b;
+  /* Graphite surfaces as dark as Slack's, but in the hue of the bars and
+     buttons (318): Slack's own greys are blue, and fought with the purple. */
+  --color-canvas: #1e191f; /* main pane */
+  --color-pure-white: #282229; /* cards, panels, inputs, popovers */
+  --color-soft-white: #2d272f;
+  --color-purple-haze: #332c35; /* hover / selected rows */
+  --color-fog: #403842; /* borders, tracks, dividers */
+  --color-field-line: #6e6471; /* an input's edge: 3:1 on the page */
+  --color-field-line-hover: #8f8592;
+  --color-field-bg: #1e191f;
+  --color-field-bg-focus: #18141a;
   /* Chrome: Slack dark sidebar + top bar replace the light-mode aubergine. */
   --color-ink: #281e2b; /* same hue as the button purple, just dark */
   --color-ink-soft: #352839;
   --color-ink-line: #443549;
-  --color-on-ink: #d1d2d3;
-  --color-lavender-mist: #c9cacc; /* sidebar item text (only used on ink) */
+  --color-on-ink: #d6d2d7;
+  --color-lavender-mist: #cdc8ce; /* sidebar item text (only used on ink) */
   /* Text */
-  --color-carbon: #d1d2d3;
-  --color-strong: #f8f8f8;
-  --color-charcoal: #d1d2d3;
-  --color-mid-gray: #ababad;
-  --color-steel: #9a9b9e;
+  --color-carbon: #d6d2d7;
+  --color-strong: #f9f7f9;
+  --color-charcoal: #d6d2d7;
+  --color-mid-gray: #b3adb5;
+  --color-steel: #a49da7;
+  --color-soft-fill: #dcb4f2;
   --color-aubergine: #8a3ea3; /* primary buttons, checked controls, selected borders */
   --color-plum-shadow: #9d52b6; /* primary hover */
   --color-nav-active: #8a3ea3; /* active nav item = button purple (one purple in dark) */
@@ -96,35 +103,35 @@
   --color-nav-hover: #352839;
   --color-nav-hover-fg: #ffffff;
   --color-table-head-fg: #ffffff;
-  --color-danger-soft: #3c1d27;
+  --color-danger-soft: #3d1e25;
   --color-danger-fg: #f26d91;
   --color-warning-fg: #e8912d;
-  --color-toast: #2c2d31;
+  --color-toast: #332c35;
 
   /* User rule for dark: purple only on the chrome (top bar, sidebar) and on
      action buttons; text and everything else white/neutral; no yellow except
      money and the landing page (restored under [data-landing] below). */
   --color-brand: #ffffff;
-  --color-accent-line: #4a4c50;
-  --color-field-focus: #e0e0e2;
+  --color-accent-line: #534956;
+  --color-field-focus: #e4dfe6;
   --color-field-focus-fg: #ffffff;
   --color-table-head: #8a3ea3; /* table header rows = primary button colour (user rule) */
-  --color-info: #d1d2d3;
-  --color-info-soft: #2c2d31;
+  --color-info: #d6d2d7;
+  --color-info-soft: #332c35;
   --color-info-fg: #ffffff;
-  --color-ice-blue: #2c2d31;
-  --color-success-soft: #2c2d31;
+  --color-ice-blue: #332c35;
+  --color-success-soft: #332c35;
   --color-success-fg: #ffffff;
-  --color-gold: #d1d2d3;
-  --color-gold-deep: #ababad;
-  --color-gold-soft: #2c2d31;
+  --color-gold: #d6d2d7;
+  --color-gold-deep: #b3adb5;
+  --color-gold-soft: #332c35;
   --color-gold-fg: #ffffff;
   --color-money: #ecb22e;
-  /* Charts in dark: the one purple (buttons) for the main series, neutral
-     grays for everything else. */
-  --color-chart-1: #8a3ea3;
-  --color-chart-2: #8e8f93;
-  --color-chart-rest: #3a3c40;
+  /* Charts in dark: the buttons' purple one step up (3:1 on a card) for the
+     main series, greys for everything else. */
+  --color-chart-1: #9d52b6;
+  --color-chart-2: #948e96;
+  --color-chart-rest: #433b45;
 }
 /* Course without a cover: plum in light; neutral graphite in dark (purple
    stays on chrome + buttons there). */
@@ -132,7 +139,7 @@
   background: linear-gradient(135deg, var(--color-ink), var(--color-aubergine));
 }
 :root[data-theme="dark"] .cover-fallback {
-  background: linear-gradient(135deg, #2c2e33, #1d1f23);
+  background: linear-gradient(135deg, #362e39, #211b22);
 }
 :root[data-theme="dark"] [data-landing] {
   --color-brand: #c98bea;
@@ -152,19 +159,15 @@
   --color-brand: #dcb4f2;
   --color-purple-haze: var(--color-ink-line);
   --color-accent-line: #7d4a80;
-  --color-gold-soft: #5e3a35;
-  --color-gold-fg: #ecb22e;
 }
 :root[data-theme="dark"] .counter-theme {
   --color-pure-white: #ffffff;
   --color-strong: #3b0d3c;
-  --color-mid-gray: #5c5b5c;
-  --color-fog: #e6e6e6;
-  --color-brand: #611f69;
+  --color-mid-gray: #59505d;
+  --color-fog: #d8d2de;
+  --color-brand: #803294;
   --color-purple-haze: #e6cbf8;
   --color-accent-line: #c98bea;
-  --color-gold-soft: #fbe9b8;
-  --color-gold-fg: #855b00;
 }
 /* Tailwind inlines shadow values, so dark shadows can't come from variables.
    Floating panels get a hairline instead, to separate from same-tone surfaces. */
@@ -211,7 +214,7 @@ body {
 }
 /* The soft tints are nearly the card itself in dark: selected text did not show. */
 :root[data-theme="dark"] ::selection {
-  background-color: #5b5e64;
+  background-color: #655969;
 }
 
 /* Mouse cursor tells what is under it: hand on anything clickable, text
@@ -242,6 +245,23 @@ body {
   [aria-disabled="true"] {
     cursor: not-allowed;
   }
+}
+
+/* Bold inside running text is one step up, not two: at 13 and 14px a full bold
+   closes the small counters of the Kufi letters and everything shouts. */
+@layer base {
+  b,
+  strong {
+    font-weight: 600;
+  }
+}
+
+/* Text that is cut to fit hides whatever leaves its line, and the Kufi letters
+   need 1.6 of their size for their dots and tails: on a tighter line the dots
+   under the last letter of a name were gone. */
+.truncate,
+[class*="line-clamp-"] {
+  line-height: 1.65;
 }
 
 /* Numerals and money: digits of one width, so columns line up. */
@@ -429,11 +449,11 @@ html:has([data-modal]) body {
 }
 .folder-tab-active::before {
   right: 100%;
-  background: radial-gradient(circle at 0 0, transparent 13.5px, #ffffff 14px);
+  background: radial-gradient(circle at 0 0, transparent 13.5px, var(--color-nav-active) 14px);
 }
 .folder-tab-active::after {
   left: 100%;
-  background: radial-gradient(circle at 100% 0, transparent 13.5px, #ffffff 14px);
+  background: radial-gradient(circle at 100% 0, transparent 13.5px, var(--color-nav-active) 14px);
 }
 /* Tab panel entering from the side the student moved to (RTL: next = left). */
 @keyframes tab-next {

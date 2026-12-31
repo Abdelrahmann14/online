@@ -146,7 +146,7 @@ export function DigitBoxes({
               data-open={focused && i === active ? "true" : undefined}
               data-invalid={error ? "true" : undefined}
               className={`field-box flex items-center justify-center !px-0 !py-0 font-numeric font-bold ${
-                length === 11 ? "h-[46px] text-[17px]" : "h-[56px] text-[22px]"
+                length === 11 ? "h-[46px] text-body" : "h-[56px] text-subheading"
               }`}
             >
               {value[i] ?? ""}
@@ -171,7 +171,7 @@ export function DigitBoxes({
               onBlur?.();
             }}
             aria-invalid={error ? true : undefined}
-            className="absolute inset-0 size-full cursor-text text-[16px] opacity-0 disabled:cursor-not-allowed"
+            className="absolute inset-0 size-full cursor-text text-body opacity-0 disabled:cursor-not-allowed"
           />
         </div>
       </FloatField>
@@ -790,7 +790,7 @@ export function DatePicker({
                 <ChevronRight className="size-[18px]" />
               </NavArrow>
               <div className="flex flex-col items-center">
-                <span className="text-body-sm font-bold text-strong">{title}</span>
+                <span className="text-body-sm font-semibold text-strong">{title}</span>
                 <span className="text-caption text-mid-gray">{hint}</span>
               </div>
               <NavArrow label="التالي" onClick={next}>
@@ -837,7 +837,7 @@ function HeaderLink({ onClick, children }: { onClick: () => void; children: Reac
     <button
       type="button"
       onClick={onClick}
-      className="rounded-buttons px-6 py-[2px] text-body-sm font-bold text-strong transition hover:bg-purple-haze hover:text-brand"
+      className="rounded-buttons px-6 py-[2px] text-body-sm font-semibold text-strong transition hover:bg-purple-haze hover:text-brand"
     >
       {children}
     </button>

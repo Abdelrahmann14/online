@@ -14,19 +14,21 @@ export const color = {
   "purple-haze": "#f9f0ff",
   "lavender-mist": "#eac8fe",
   "vivid-violet": "#9602c7",
-  "plum-shadow": "#3d0157",
+  "plum-shadow": "#490f4d", // the primary button's hover: the same purple, darker
   iris: "#730394",
   "iris-light": "#d17dfe",
   "channel-blue": "#7a2a82",
   "mid-blue": "#5a1d61",
   "sky-mist": "#a45fbf",
-  carbon: "#1d1c1d",
-  charcoal: "#454245",
-  "mid-gray": "#5c5b5c",   // muted text (AA on white, canvas and hovered rows)
-  steel: "#676668",        // placeholders, resting labels, quiet icons (AA on white and canvas)
-  fog: "#e6e6e6",          // neutral hairline border / neutral chip
+  // Greys: one ramp, all leaning a little towards the brand purple. A dead grey
+  // (or a blue one) beside it reads as a colour from another site.
+  carbon: "#261b28",
+  charcoal: "#443a49",
+  "mid-gray": "#59505d",   // muted text (AA on white, canvas and hovered rows)
+  steel: "#5e5763",        // placeholders, resting labels, quiet icons (AA on white, canvas and fog)
+  fog: "#d8d2de",          // hairline border / neutral chip: shows on white and on canvas
   "pure-white": "#ffffff",
-  "soft-white": "#fcfcfc",
+  "soft-white": "#fbf9fc",
   "ice-blue": "#f7eefa",
   black: "#000000",
   // Chrome + accents: Slack-inspired balance. Deep aubergine dark surfaces,
@@ -41,11 +43,13 @@ export const color = {
   canvas: "#e6e3ea",       // app background (darker so white cards stand out)
   // Supporting accents + semantic status.
   sky: "#d17dfe",          // lavender accent (charts, highlights on dark)
-  info: "#8a2a91",         // violet text / info status (AA on white)
+  // Purple as text is one colour: links, status words, accents. Between the two
+  // purples above, so it stands apart from a heading in ink (AA on every surface).
+  info: "#803294",
   "info-soft": "#f7eefa",
   leaf: "#f2994a",         // orange accent (charts, checks on dark)
-  success: "#6b2fa3",      // violet text / success status (AA on white)
-  "success-soft": "#f1e8fb",
+  success: "#803294",
+  "success-soft": "#ebd6f9",
   rose: "#e01e5a",         // red accent (charts)
   danger: "#c8184e",       // red text / destructive (AA on white)
   "danger-soft": "#fde8ef",
@@ -63,19 +67,21 @@ export const font = {
   numeric: '"Noto Kufi Arabic", ui-sans-serif, system-ui, sans-serif',
 };
 
-/** Type scale (Slack sizes/leading/tracking, kept as-is). */
-// Scaled down ~15-30% from the Slack reference: the UI read too large/loud, so
-// body and (especially) the display sizes are tightened for a denser interface.
+/** Type scale: the only sizes in the app. Everything stands on a line of 1.5
+ *  (room for Arabic marks and tails) unless a block says otherwise, and nothing
+ *  is tracked: spacing pulls joined letters apart. Weights go with the size:
+ *  13 and 14px stop at 600, titles take 700, the landing page's titles 800. */
 export const text = {
-  eyebrow: { size: "11px", leading: "1.5", tracking: "0.6px" },
-  caption: { size: "13px", leading: "1.5", tracking: "-0.03px" },
-  "body-sm": { size: "14px", leading: "1.5", tracking: "-0.14px" },
-  body: { size: "16px", leading: "1.5", tracking: "-0.18px" },
-  subheading: { size: "24px", leading: "1.25", tracking: "-0.24px" },
-  "heading-sm": { size: "34px", leading: "1.1", tracking: "-0.5px" },
-  heading: { size: "44px", leading: "1.12", tracking: "-0.6px" },
-  "heading-lg": { size: "56px", leading: "1.15", tracking: "-0.7px" },
-  display: { size: "68px", leading: "1.08", tracking: "-0.9px" },
+  eyebrow: { size: "12px", leading: "1.5", tracking: "0" },       // counters, times, small tags
+  caption: { size: "13px", leading: "1.5", tracking: "0" },      // chips, hints, facts under a title
+  "body-sm": { size: "14px", leading: "1.5", tracking: "0" },     // tables, buttons, descriptions
+  body: { size: "16px", leading: "1.5", tracking: "0" },         // reading text, menus, fields
+  title: { size: "20px", leading: "1.5", tracking: "0" },         // the name on a card, a block's title
+  subheading: { size: "24px", leading: "1.5", tracking: "0" },   // page title, big figures
+  "heading-sm": { size: "30px", leading: "1.5", tracking: "0" }, // landing titles on phones
+  heading: { size: "44px", leading: "1.5", tracking: "0" },       // landing titles
+  "heading-lg": { size: "56px", leading: "1.5", tracking: "0" },
+  display: { size: "68px", leading: "1.5", tracking: "0" },
 };
 
 /** Spacing scale. */

@@ -116,7 +116,7 @@ export function DateTimeField({
 
   return (
     <div className="flex flex-col gap-8">
-      <p className="text-body-sm font-bold text-strong">{label}</p>
+      <p className="text-body-sm font-semibold text-strong">{label}</p>
       <div className="grid grid-cols-2 gap-8 sm:grid-cols-[1.8fr_1fr_1fr_1fr]">
         <Select label="اليوم" value={p.day} onChange={(v) => update({ day: v || null })} options={days} />
         <Select label="الساعة" value={String(p.hour)} onChange={(v) => update({ hour: Number(v) || 12 })} options={HOURS} />

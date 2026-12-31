@@ -517,7 +517,7 @@ export function VideoPlayer({
             </button>
           )}
           {ready && state === "ended" && (
-            <p className="absolute bottom-[18%] hidden text-body-sm font-bold text-white sm:block">انتهى الفيديو · أعد المشاهدة</p>
+            <p className="absolute bottom-[18%] hidden text-body-sm font-semibold text-white sm:block">انتهى الفيديو · أعد المشاهدة</p>
           )}
         </div>
       )}
@@ -525,13 +525,13 @@ export function VideoPlayer({
       {failed && (
         <div role="alert" className="absolute inset-0 flex flex-col items-center justify-center gap-12 bg-[#101012] px-24 text-center text-white">
           <AlertCircle className="size-[32px] text-white/80" aria-hidden />
-          <p className="text-body-sm font-bold">
+          <p className="text-body-sm font-semibold">
             {failed === "load" ? "تعذّر تحميل الفيديو. تأكد من الإنترنت." : "تعذّر تشغيل الفيديو. إذا تكرر ذلك، فأخبر المدرس."}
           </p>
           <button
             type="button"
             onClick={() => setTries((n) => n + 1)}
-            className="rounded-pills bg-white/95 px-20 py-8 text-body-sm font-bold text-[#1d1c1d] transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            className="rounded-pills bg-white/95 px-20 py-8 text-body-sm font-semibold text-[#1d1c1d] transition hover:bg-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
           >
             إعادة المحاولة
           </button>
@@ -546,7 +546,7 @@ export function VideoPlayer({
 
       {flash && (
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden>
-          <span className="animate-fade-in rounded-pills bg-black/60 px-16 py-8 font-numeric text-[20px] font-bold text-white" dir="ltr">
+          <span className="animate-fade-in rounded-pills bg-black/60 px-16 py-8 font-numeric text-title font-bold text-white" dir="ltr">
             {flash}
           </span>
         </div>
@@ -563,7 +563,7 @@ export function VideoPlayer({
         }`}
       >
         {/* Phones: above the bar, the row of buttons has no room for it. */}
-        <span className="font-numeric text-[13px] tabular-nums text-white/90 sm:hidden">
+        <span className="font-numeric text-caption tabular-nums text-white/90 sm:hidden">
           {clock(time)} <span className="text-white/50">/ {clock(duration)}</span>
         </span>
         <SeekBar time={time} duration={duration} loaded={loaded} pct={pct} onSeek={seek} />
@@ -595,7 +595,7 @@ export function VideoPlayer({
             />
           </div>
 
-          <span className="ms-4 hidden whitespace-nowrap font-numeric text-[13px] tabular-nums text-white/90 sm:inline">
+          <span className="ms-4 hidden whitespace-nowrap font-numeric text-caption tabular-nums text-white/90 sm:inline">
             {clock(time)} <span className="text-white/50">/ {clock(duration)}</span>
           </span>
 
@@ -603,7 +603,7 @@ export function VideoPlayer({
             <div className="relative">
               <CtlButton label="سرعة التشغيل" onClick={() => setMenu(menu === "speed" ? null : "speed")} active={menu === "speed"}>
                 <Gauge className="size-[20px]" />
-                <span className="font-numeric text-[12px] font-bold">{rate}x</span>
+                <span className="font-numeric text-eyebrow font-semibold">{rate}x</span>
               </CtlButton>
               {menu === "speed" && (
                 <Menu title="السرعة">
@@ -612,12 +612,12 @@ export function VideoPlayer({
                       key={s}
                       type="button"
                       onClick={() => applyRate(s)}
-                      className={`flex w-full items-center justify-between gap-16 rounded-[8px] px-12 py-6 text-[13px] transition hover:bg-white/10 ${
-                        s === rate ? "font-bold text-white" : "text-white/75"
+                      className={`flex w-full items-center justify-between gap-16 rounded-[8px] px-12 py-6 text-caption transition hover:bg-white/10 ${
+                        s === rate ? "font-semibold text-white" : "text-white/75"
                       }`}
                     >
                       <span className="font-numeric">{s}x</span>
-                      {s === 1 && <span className="text-[11px] text-white/50">عادي</span>}
+                      {s === 1 && <span className="text-eyebrow text-white/50">عادي</span>}
                     </button>
                   ))}
                 </Menu>
@@ -630,9 +630,9 @@ export function VideoPlayer({
               {menu === "keys" && (
                 <Menu title="اختصارات لوحة المفاتيح" wide>
                   {SHORTCUTS.map(([k, v]) => (
-                    <div key={k} dir="rtl" className="flex items-center justify-between gap-16 px-12 py-4 text-[12px]">
+                    <div key={k} dir="rtl" className="flex items-center justify-between gap-16 px-12 py-4 text-eyebrow">
                       <span className="text-white/80">{v}</span>
-                      <kbd dir="ltr" className="rounded-[6px] bg-white/12 px-6 py-[1px] font-numeric text-[11px] text-white">
+                      <kbd dir="ltr" className="rounded-[6px] bg-white/12 px-6 py-[1px] font-numeric text-eyebrow text-white">
                         {k}
                       </kbd>
                     </div>
@@ -690,7 +690,7 @@ function Menu({ title, wide, children }: { title: string; wide?: boolean; childr
         wide ? "w-[250px]" : "w-[130px]"
       }`}
     >
-      <p dir="rtl" className="px-12 pb-4 pt-[2px] text-[11px] font-bold text-white/55">
+      <p dir="rtl" className="px-12 pb-4 pt-[2px] text-eyebrow font-semibold text-white/55">
         {title}
       </p>
       {children}
@@ -762,7 +762,7 @@ function SeekBar({
       />
       {hover != null && duration > 0 && (
         <span
-          className="pointer-events-none absolute bottom-[20px] -translate-x-1/2 rounded-[6px] bg-black/85 px-6 py-[2px] font-numeric text-[12px] text-white"
+          className="pointer-events-none absolute bottom-[20px] -translate-x-1/2 rounded-[6px] bg-black/85 px-6 py-[2px] font-numeric text-eyebrow text-white"
           style={{ left: `${(hover / duration) * 100}%` }}
         >
           {clock(hover)}
@@ -783,7 +783,7 @@ function Watermark({ text }: { text: string }) {
     <span
       aria-hidden
       dir="auto"
-      className="pointer-events-none absolute select-none whitespace-nowrap text-[12px] font-bold text-white/40 [text-shadow:0_1px_2px_rgba(0,0,0,0.6)] transition-[left,top] duration-[1500ms] ease-in-out sm:text-[14px]"
+      className="pointer-events-none absolute select-none whitespace-nowrap text-eyebrow font-semibold text-white/40 [text-shadow:0_1px_2px_rgba(0,0,0,0.6)] transition-[left,top] duration-[1500ms] ease-in-out sm:text-body-sm"
       style={{ left: `${pos.x}%`, top: `${pos.y}%` }}
     >
       {text}

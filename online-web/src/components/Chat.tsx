@@ -142,7 +142,7 @@ function Group({ messages, onSeek }: { messages: ChatMessage[]; onSeek?: (s: num
     <div className={`flex items-end gap-10 ${mine ? "flex-row" : "flex-row-reverse"}`}>
       <ChatAvatar m={first} />
       <div className={`flex min-w-0 max-w-[78%] flex-col gap-4 ${mine ? "items-start" : "items-end"}`}>
-        <p className="px-4 text-caption font-bold text-strong">{first.author}</p>
+        <p className="px-4 text-caption font-semibold text-strong">{first.author}</p>
         {messages.map((m, i) => (
           <Bubble key={m.id} m={m} tail={i === messages.length - 1} onSeek={onSeek} />
         ))}
@@ -158,7 +158,7 @@ function ChatAvatar({ m }: { m: ChatMessage }) {
   ) : (
     <span
       aria-hidden
-      className={`mb-[2px] flex size-[34px] shrink-0 items-center justify-center rounded-full text-body-sm font-bold ${
+      className={`mb-[2px] flex size-[34px] shrink-0 items-center justify-center rounded-full text-body-sm font-semibold ${
         m.mine ? "bg-aubergine text-white" : "bg-strong text-canvas"
       }`}
     >
@@ -179,7 +179,7 @@ function Bubble({ m, tail, onSeek }: { m: ChatMessage; tail: boolean; onSeek?: (
     >
       {m.at_seconds != null && <MinuteTag seconds={m.at_seconds} light={mine} onSeek={onSeek} />}
       <p dir="auto" className="whitespace-pre-wrap break-words text-body leading-relaxed">{m.body}</p>
-      <p className={`mt-4 text-end text-[11px] ${mine ? "text-white/70" : "text-charcoal"}`}>
+      <p className={`mt-4 text-end text-eyebrow ${mine ? "text-white/70" : "text-charcoal"}`}>
         <bdi>{time(m.created_at)}</bdi>
       </p>
     </div>
@@ -187,7 +187,7 @@ function Bubble({ m, tail, onSeek }: { m: ChatMessage; tail: boolean; onSeek?: (
 }
 
 function MinuteTag({ seconds, light, onSeek }: { seconds: number; light: boolean; onSeek?: (s: number) => void }) {
-  const cls = `mb-6 inline-flex items-center gap-6 rounded-pills px-10 py-[3px] text-[12px] font-bold ${
+  const cls = `mb-6 inline-flex items-center gap-6 rounded-pills px-10 py-[3px] text-eyebrow font-bold ${
     light ? "bg-white/20 text-white" : "bg-purple-haze text-strong"
   }`;
   const body = (
@@ -275,12 +275,12 @@ export function ChatComposer({
           placeholder={placeholder}
           onChange={(e) => onChange(e.target.value)}
           onKeyDown={onKey}
-          className="block min-h-[36px] flex-1 resize-none bg-transparent py-6 text-[15px] leading-relaxed text-strong outline-none placeholder:text-steel"
+          className="block min-h-[36px] flex-1 resize-none bg-transparent py-6 text-body leading-relaxed text-strong outline-none placeholder:text-steel"
         />
         <button
           type="submit"
           disabled={!can}
-          className="inline-flex h-[36px] shrink-0 items-center gap-6 rounded-[10px] bg-aubergine px-12 text-body-sm font-bold text-white hover:bg-plum-shadow disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40"
+          className="inline-flex h-[36px] shrink-0 items-center gap-6 rounded-[10px] bg-aubergine px-12 text-body-sm font-semibold text-white hover:bg-plum-shadow disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40"
         >
           {sending ? <Loader2 className="size-[16px] animate-spin" aria-hidden /> : <Send className="size-[16px] -scale-x-100" aria-hidden />}
           {sendLabel}

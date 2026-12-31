@@ -139,7 +139,7 @@ function GiftLauncher({ gift, onClick }: { gift: GiftData; onClick: () => void }
         </span>
       </span>
       <span className="flex flex-col items-start leading-tight">
-        <span className="text-body-sm font-bold text-strong">{ready ? "لديك هدية!" : "هديتك"}</span>
+        <span className="text-body-sm font-semibold text-strong">{ready ? "لديك هدية!" : "هديتك"}</span>
         <span className="text-caption text-mid-gray">{ready ? "اضغط لفتحها" : "اعرض الكود"}</span>
       </span>
     </button>
@@ -220,7 +220,7 @@ function GiftDialog({ gift, onClose }: { gift: GiftData; onClose: () => void }) 
 
         {phase !== "revealed" ? (
           <div className="relative mt-8 flex flex-col items-center gap-8">
-            <h2 id={titleId} className="text-balance text-subheading font-extrabold text-strong">
+            <h2 id={titleId} className="text-balance text-subheading font-bold text-strong">
               عيد ميلاد سعيد، {gift.first_name}!
             </h2>
             <p className="max-w-[20rem] text-body-sm text-charcoal">
@@ -275,13 +275,13 @@ function Revealed({
   return (
     <div className="relative flex flex-col items-center gap-12 animate-fade-in-up">
       <div className="flex flex-col items-center gap-6">
-        <h2 id={titleId} className="text-balance text-subheading font-extrabold text-strong">
+        <h2 id={titleId} className="text-balance text-subheading font-bold text-strong">
           كل عام وأنت بخير، {gift.first_name}!
         </h2>
         <p className="max-w-[21rem] text-body-sm text-charcoal">
           {gift.age != null && (
             <>
-              أتممت{isToday ? " اليوم" : ""} <bdi className="font-numeric font-bold text-strong">{gift.age}</bdi> عامًا.{" "}
+              أتممت{isToday ? " اليوم" : ""} <bdi className="font-numeric font-semibold text-strong">{gift.age}</bdi> عامًا.{" "}
             </>
           )}
           نتمنى لك عامًا مليئًا بالنجاح والتفوق.
@@ -292,10 +292,10 @@ function Revealed({
       <div className="relative w-full rounded-[18px] border border-dashed border-accent-line bg-canvas px-16 py-16">
         <span className="absolute -start-[9px] top-1/2 size-[18px] -translate-y-1/2 rounded-full bg-pure-white" aria-hidden />
         <span className="absolute -end-[9px] top-1/2 size-[18px] -translate-y-1/2 rounded-full bg-pure-white" aria-hidden />
-        <p className="text-body-sm font-bold text-strong">هديتك: حصة مجانية</p>
+        <p className="text-body-sm font-semibold text-strong">هديتك: حصة مجانية</p>
         <p className="mt-4 text-caption text-mid-gray">يفتح هذا الكود أي محاضرة مدفوعة في {gift.grade_label}.</p>
         <div className="mt-12 flex items-center justify-center gap-8">
-          <bdi dir="ltr" className="min-w-0 select-all rounded-[12px] bg-pure-white px-16 py-8 font-numeric text-[22px] font-bold tracking-[0.12em] text-strong">
+          <bdi dir="ltr" className="min-w-0 select-all rounded-[12px] bg-pure-white px-16 py-8 font-numeric text-subheading font-bold tracking-[0.12em] text-strong">
             {gift.code}
           </bdi>
           <button
@@ -307,8 +307,8 @@ function Revealed({
             {copied ? <Check className="size-[18px] text-success-fg" /> : <Copy className="size-[18px]" />}
           </button>
         </div>
-        {used && <p className="mt-8 text-caption font-bold text-success-fg">تم استخدام هذا الكود.</p>}
-        {stopped && <p className="mt-8 text-caption font-bold text-danger-fg">أوقفت الإدارة هذا الكود. تواصل مع المسؤول.</p>}
+        {used && <p className="mt-8 text-caption font-semibold text-success-fg">تم استخدام هذا الكود.</p>}
+        {stopped && <p className="mt-8 text-caption font-semibold text-danger-fg">أوقفت الإدارة هذا الكود. تواصل مع المسؤول.</p>}
       </div>
 
       {used || stopped ? (
@@ -321,7 +321,7 @@ function Revealed({
             autoFocus
             to={`/user/redeem?code=${encodeURIComponent(gift.code ?? "")}`}
             onClick={onClose}
-            className="flex w-full items-center justify-center gap-8 rounded-buttons bg-aubergine px-16 py-12 text-body-sm font-bold text-white transition hover:bg-plum-shadow"
+            className="flex w-full items-center justify-center gap-8 rounded-buttons bg-aubergine px-16 py-12 text-body-sm font-semibold text-white transition hover:bg-plum-shadow"
           >
             <Gift className="size-[18px]" aria-hidden />
             {she ? "استخدميه" : "استخدمه"} الآن

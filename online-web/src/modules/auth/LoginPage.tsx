@@ -67,7 +67,7 @@ export function LoginPage() {
         <Link
           to="/signup"
           state={state}
-          className="inline-flex items-center gap-6 text-body-sm font-bold text-brand hover:underline"
+          className="inline-flex items-center gap-6 text-body-sm font-semibold text-brand hover:underline"
         >
           <UserPlus className="size-[16px]" />
           أنشئ حساباً جديداً

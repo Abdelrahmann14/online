@@ -374,7 +374,7 @@ function FieldRow({
         <Icon className="size-[18px]" />
       </span>
       <div className="flex min-w-[10rem] flex-1 flex-col gap-4">
-        <span className={`text-body-sm font-bold ${f.enabled ? "text-strong" : "text-mid-gray"}`}>{f.label}</span>
+        <span className={`text-body-sm font-semibold ${f.enabled ? "text-strong" : "text-mid-gray"}`}>{f.label}</span>
         <span className="flex flex-wrap items-center gap-6 text-caption text-mid-gray">
           {meta.label}
           {f.enabled ? (
@@ -787,7 +787,7 @@ function FieldEditor({
         </div>
 
         <aside className="flex flex-col gap-10 self-start md:sticky md:top-0 md:border-s md:border-fog md:ps-24">
-          <span className="text-caption font-bold text-mid-gray">معاينة</span>
+          <span className="text-caption font-semibold text-mid-gray">معاينة</span>
           <DynamicField
             field={preview}
             value={previewValue}

@@ -33,7 +33,7 @@ export function CourseContentModal({ course, onClose }: { course: CatalogCourse 
               to={`/user/courses/${course.id}`}
               // Closed at once: a quick «back» must not land on the open dialog.
               onClick={onClose}
-              className="inline-flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-pills bg-aubergine px-24 text-body-sm font-bold text-white shadow-subtle-2 transition hover:bg-plum-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50"
+              className="inline-flex min-h-[44px] flex-1 items-center justify-center whitespace-nowrap rounded-pills bg-aubergine px-24 text-body-sm font-semibold text-white shadow-subtle-2 transition hover:bg-plum-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50"
             >
               ادخل إلى الكورس
             </Link>
@@ -84,7 +84,7 @@ function LectureLine({ lecture: l, number }: { lecture: CatalogLecture; number: 
     <li className="flex items-start gap-12 py-16 last:pb-0">
       <span
         aria-hidden
-        className="flex size-[36px] shrink-0 items-center justify-center rounded-buttons bg-purple-haze font-numeric text-body-sm font-bold text-brand"
+        className="flex size-[36px] shrink-0 items-center justify-center rounded-buttons bg-purple-haze font-numeric text-body-sm font-semibold text-brand"
       >
         {number}
       </span>
@@ -92,12 +92,12 @@ function LectureLine({ lecture: l, number }: { lecture: CatalogLecture; number: 
         <div className="flex items-start justify-between gap-12">
           <h3 className="text-body font-bold leading-snug text-strong">{l.name}</h3>
           {l.enrolled ? (
-            <span className="inline-flex shrink-0 items-center gap-4 text-caption font-bold text-brand">
+            <span className="inline-flex shrink-0 items-center gap-4 text-caption font-semibold text-brand">
               <CircleCheck className="size-[14px]" aria-hidden />
               مفتوحة لك
             </span>
           ) : (
-            <span className="shrink-0 whitespace-nowrap text-body-sm font-bold text-money">
+            <span className="shrink-0 whitespace-nowrap text-body-sm font-semibold text-money">
               {l.price > 0 ? (
                 <>
                   <span className="font-numeric">{l.price.toLocaleString("en-US", { maximumFractionDigits: 2 })}</span> جنيه

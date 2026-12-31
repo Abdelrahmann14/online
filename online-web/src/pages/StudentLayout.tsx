@@ -96,7 +96,7 @@ function StudentChrome() {
                     aria-label={n.label}
                     title={n.label}
                     className={`flex items-center gap-8 whitespace-nowrap rounded-pills px-10 py-10 text-body transition xl:px-[14px] ${
-                      active ? "bg-nav-active font-bold text-nav-active-fg" : "text-lavender-mist/80 hover:bg-nav-hover hover:text-nav-hover-fg"
+                      active ? "bg-nav-active font-semibold text-nav-active-fg" : "text-lavender-mist/80 hover:bg-nav-hover hover:text-nav-hover-fg"
                     }`}
                   >
                     <Icon className="size-[18px] shrink-0" aria-hidden />
@@ -150,8 +150,8 @@ function StudentChrome() {
               key={n.to}
               to={n.to}
               aria-current={active ? "page" : undefined}
-              className={`flex min-h-[56px] flex-col items-center justify-center gap-4 text-[11px] transition ${
-                active ? "font-bold text-brand" : "text-mid-gray"
+              className={`flex min-h-[56px] flex-col items-center justify-center gap-4 text-eyebrow transition ${
+                active ? "font-semibold text-brand" : "text-mid-gray"
               }`}
             >
               <span className={`flex h-[26px] w-[44px] items-center justify-center rounded-pills transition ${active ? "bg-purple-haze" : ""}`}>
@@ -168,7 +168,7 @@ function StudentChrome() {
 
 const pill = "flex items-center gap-8 whitespace-nowrap rounded-pills px-[14px] py-10 text-body transition";
 const pillIdle = "text-lavender-mist/80 hover:bg-nav-hover hover:text-nav-hover-fg";
-const pillActive = "bg-nav-active font-bold text-nav-active-fg";
+const pillActive = "bg-nav-active font-semibold text-nav-active-fg";
 
 function AccountBar() {
   const { user, isAdmin } = useAuth();
@@ -251,7 +251,7 @@ function AccountMenu() {
           <div className="flex items-center gap-10 border-b border-fog px-10 pb-12 pt-8">
             <Avatar src={avatar} name={user?.first_name} size={40} />
             <div className="min-w-0">
-              <p className="truncate text-body-sm font-bold text-strong">{fullName}</p>
+              <p className="truncate text-body-sm font-semibold text-strong">{fullName}</p>
               <bdi dir="ltr" className="block truncate text-caption text-mid-gray">
                 {user?.email}
               </bdi>

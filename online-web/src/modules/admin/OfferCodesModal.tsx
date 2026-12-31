@@ -82,7 +82,7 @@ export function OfferCodesModal({ offer, onClose }: { offer: OfferSummary; onClo
     >
       <div className="flex flex-col gap-20">
         <p className="rounded-buttons bg-canvas px-12 py-10 text-body-sm text-charcoal">
-          كل كود يفتح محاضرات هذا العرض فقط (<span className="font-bold text-strong">{formatLectures(offer.lecture_count)}</span>)
+          كل كود يفتح محاضرات هذا العرض فقط (<span className="font-semibold text-strong">{formatLectures(offer.lecture_count)}</span>)
           {offer.grade_label ? <>، لطلاب {offer.grade_label}</> : null}، ولا يمكن استخدامه في محاضرة أو عرض آخر.
         </p>
 
@@ -117,7 +117,7 @@ export function OfferCodesModal({ offer, onClose }: { offer: OfferSummary; onClo
             {result && (
               <div className="flex flex-col gap-12 rounded-cards border border-accent-line bg-purple-haze p-16">
                 <div className="flex flex-wrap items-center justify-between gap-8">
-                  <span className="text-body-sm font-bold text-strong">
+                  <span className="text-body-sm font-semibold text-strong">
                     تم توليد <bdi className="font-numeric">{formatNumber(result.amount)}</bdi> كود جديد
                   </span>
                   <div className="flex flex-wrap gap-8">
@@ -147,7 +147,7 @@ export function OfferCodesModal({ offer, onClose }: { offer: OfferSummary; onClo
                 </div>
                 <div className="no-scrollbar grid max-h-[12rem] grid-cols-2 gap-6 overflow-y-auto sm:grid-cols-4">
                   {result.codes.map((c) => (
-                    <bdi key={c} dir="ltr" className="rounded-tags bg-pure-white px-8 py-4 text-center font-numeric text-caption font-bold tracking-[0.08em] text-strong">
+                    <bdi key={c} dir="ltr" className="rounded-tags bg-pure-white px-8 py-4 text-center font-numeric text-caption font-semibold tracking-[0.08em] text-strong">
                       {c}
                     </bdi>
                   ))}
@@ -162,9 +162,9 @@ export function OfferCodesModal({ offer, onClose }: { offer: OfferSummary; onClo
             <h3 className="text-body font-bold text-strong">كل أكواد العرض</h3>
             {codes.length > 0 && (
               <span className="text-caption text-mid-gray">
-                <bdi className="font-numeric font-bold text-strong">{formatNumber(codes.length)}</bdi> كود ·{" "}
-                <bdi className="font-numeric font-bold text-strong">{formatNumber(unused.length)}</bdi> متاح ·{" "}
-                <bdi className="font-numeric font-bold text-strong">{formatNumber(used)}</bdi> مستخدم
+                <bdi className="font-numeric font-semibold text-strong">{formatNumber(codes.length)}</bdi> كود ·{" "}
+                <bdi className="font-numeric font-semibold text-strong">{formatNumber(unused.length)}</bdi> متاح ·{" "}
+                <bdi className="font-numeric font-semibold text-strong">{formatNumber(used)}</bdi> مستخدم
               </span>
             )}
           </div>

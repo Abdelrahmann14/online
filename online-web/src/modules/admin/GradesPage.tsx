@@ -131,7 +131,7 @@ export function GradesPage() {
         <div className="flex flex-col gap-20">
           {groups.map((grp) => (
             <section key={grp.stage ?? "-"} className="flex flex-col gap-8">
-              <h2 className="text-caption font-bold text-mid-gray">{grp.stage ?? "بدون مرحلة"}</h2>
+              <h2 className="text-caption font-semibold text-mid-gray">{grp.stage ?? "بدون مرحلة"}</h2>
               <ol className="flex flex-col gap-8">
                 {grp.items.map((g, pos) => {
                   return (
@@ -167,7 +167,7 @@ export function GradesPage() {
                         <GraduationCap className="size-[18px]" />
                       </span>
                       <div className="flex min-w-[10rem] flex-1 flex-col gap-4">
-                        <span className={`text-body-sm font-bold ${g.active ? "text-strong" : "text-mid-gray"}`}>
+                        <span className={`text-body-sm font-semibold ${g.active ? "text-strong" : "text-mid-gray"}`}>
                           {g.label_ar}
                         </span>
                         <span className="flex flex-wrap items-center gap-6 text-caption text-mid-gray">

@@ -131,7 +131,7 @@ export function PushOffer({ tone = "light", className = "" }: { tone?: "light" |
 
   const dark = tone === "dark";
   const box = `flex flex-col gap-8 rounded-[12px] p-12 text-start ${dark ? "bg-white/[0.06] text-lavender-mist" : "bg-purple-haze text-charcoal"} ${className}`;
-  const head = `flex items-center gap-8 text-body-sm font-bold ${dark ? "text-white" : "text-strong"}`;
+  const head = `flex items-center gap-8 text-body-sm font-semibold ${dark ? "text-white" : "text-strong"}`;
 
   async function turnOn() {
     setBusy(true);

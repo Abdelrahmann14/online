@@ -150,7 +150,7 @@ export function DashboardPage() {
       {q.isError && (
         <p role="status" className="flex flex-wrap items-center gap-8 rounded-buttons bg-danger-soft px-12 py-8 text-body-sm text-danger-fg">
           تعذّر تحديث الأرقام، وهذه آخر أرقام تم تحميلها.
-          <button type="button" onClick={() => q.refetch()} className="font-bold underline">
+          <button type="button" onClick={() => q.refetch()} className="font-semibold underline">
             حاول مرة أخرى
           </button>
         </p>
@@ -174,7 +174,7 @@ function RangeSwitch({ value, onChange }: { value: DashboardRange; onChange: (d:
             type="button"
             aria-pressed={on}
             onClick={() => onChange(r.days)}
-            className={`rounded-pills px-[14px] py-6 text-body-sm font-bold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40 ${
+            className={`rounded-pills px-[14px] py-6 text-body-sm font-semibold transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40 ${
               on ? "bg-aubergine text-white" : "text-charcoal hover:bg-purple-haze hover:text-strong"
             }`}
           >
@@ -218,7 +218,7 @@ function Overview({ data, metric, onMetric }: { data: DashboardData; metric: Til
             <div>
               <h2 className="text-body font-bold text-strong">{active.chart} حسب اليوم</h2>
               <p className="text-body-sm text-mid-gray">
-                <bdi className="font-numeric font-bold text-strong">{formatNumber(activeKpi?.value ?? 0)}</bdi> في {rangeText(data.days)}
+                <bdi className="font-numeric font-semibold text-strong">{formatNumber(activeKpi?.value ?? 0)}</bdi> في {rangeText(data.days)}
               </p>
             </div>
             <p className="text-caption text-mid-gray">اضغط على أي رقم بالأعلى لعرض تفاصيله هنا</p>
@@ -261,14 +261,14 @@ function Hero({ data, value }: { data: DashboardData; value?: Kpi }) {
     <section className="relative flex flex-col justify-between gap-24 overflow-hidden rounded-cards bg-ink p-20 text-on-ink shadow-card sm:p-24">
       <div aria-hidden className="pointer-events-none absolute -end-48 -top-48 size-[220px] rounded-full border-[28px] border-white/5" />
       <div className="relative flex flex-col gap-8">
-        <span className="text-caption font-bold text-on-ink/70">الطلاب على المنصة</span>
-        <span className="font-numeric text-[56px] font-bold leading-none text-white">{formatNumber(t.students)}</span>
+        <span className="text-caption font-semibold text-on-ink/70">الطلاب على المنصة</span>
+        <span className="font-numeric text-heading-lg font-bold leading-none text-white">{formatNumber(t.students)}</span>
         <ul className="mt-8 flex flex-wrap gap-x-20 gap-y-8 text-body-sm">
           <li>
-            <bdi className="font-numeric font-bold text-white">+{formatNumber(t.students_new)}</bdi> سجّلوا في {rangeText(data.days)}
+            <bdi className="font-numeric font-semibold text-white">+{formatNumber(t.students_new)}</bdi> سجّلوا في {rangeText(data.days)}
           </li>
           <li>
-            <bdi className="font-numeric font-bold text-white">{formatNumber(t.students_active)}</bdi> تفاعلوا مع المنصة (
+            <bdi className="font-numeric font-semibold text-white">{formatNumber(t.students_active)}</bdi> تفاعلوا مع المنصة (
             <bdi className="font-numeric">{share}%</bdi>)
           </li>
         </ul>
@@ -369,9 +369,9 @@ function AttentionRow({ a, can }: { a: Attention; can: (p: string) => boolean })
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-4">
         <div className="flex flex-wrap items-center justify-between gap-8">
-          <p className="text-body-sm font-bold text-strong">{title}</p>
+          <p className="text-body-sm font-semibold text-strong">{title}</p>
           {to && (
-            <Link to={to} className="inline-flex items-center gap-4 rounded-buttons px-6 py-[2px] text-caption font-bold text-brand hover:bg-purple-haze">
+            <Link to={to} className="inline-flex items-center gap-4 rounded-buttons px-6 py-[2px] text-caption font-semibold text-brand hover:bg-purple-haze">
               {cta}
               <ChevronLeft className="size-[14px]" aria-hidden />
             </Link>
@@ -383,7 +383,7 @@ function AttentionRow({ a, can }: { a: Attention; can: (p: string) => boolean })
             {links.map((l, i) => {
               const body = (
                 <>
-                  <span className="truncate font-bold text-strong">{l.label}</span>
+                  <span className="truncate font-semibold text-strong">{l.label}</span>
                   {l.sub && <span className="truncate text-mid-gray">{l.sub}</span>}
                 </>
               );
@@ -419,7 +419,7 @@ function TodayCard({ data }: { data: DashboardData }) {
               <Gift className="size-[16px]" />
             </span>
             <span className="min-w-0 text-charcoal">
-              اليوم عيد ميلاد <span className="font-bold text-strong">{b.name}</span>
+              اليوم عيد ميلاد <span className="font-semibold text-strong">{b.name}</span>
               {b.age != null && (
                 <>
                   {" "}
@@ -436,7 +436,7 @@ function TodayCard({ data }: { data: DashboardData }) {
               <Calendar className="size-[16px]" />
             </span>
             <span className="min-w-0 text-charcoal">
-              نتيجة <span className="font-bold text-strong">«{r.exam}»</span> ستظهر للطلاب {formatDateTime(r.at)}
+              نتيجة <span className="font-semibold text-strong">«{r.exam}»</span> ستظهر للطلاب {formatDateTime(r.at)}
             </span>
           </li>
         ))}
@@ -458,7 +458,7 @@ function Delta({ value, previous, days, onInk }: { value: number; previous: numb
   const chip = onInk ? "bg-white/10 text-white" : up ? "bg-success-soft text-success-fg" : "bg-danger-soft text-danger-fg";
   return (
     <span className="flex flex-wrap items-center gap-6">
-      <span className={`inline-flex items-center gap-4 rounded-pills px-8 py-[2px] text-caption font-bold ${chip}`}>
+      <span className={`inline-flex items-center gap-4 rounded-pills px-8 py-[2px] text-caption font-semibold ${chip}`}>
         <Arrow className="size-[12px]" aria-hidden />
         <span className="sr-only">{up ? "زيادة" : "نقص"}</span>
         <bdi className="font-numeric">{formatNumber(Math.abs(change))}%</bdi>
@@ -486,7 +486,7 @@ function KpiTile({
   const Icon = meta.icon;
   const value = formatNumber(kpi.value);
   // Two tiles share a phone's width: a long number gets smaller, not cut.
-  const size = value.length > 9 ? "text-[20px]" : value.length > 7 ? "text-[24px]" : "text-[30px]";
+  const size = value.length > 9 ? "text-title" : value.length > 7 ? "text-subheading" : "text-heading-sm";
   return (
     <button
       type="button"
@@ -498,7 +498,7 @@ function KpiTile({
     >
       <span className="flex items-start justify-between gap-8">
         <span className="flex min-w-0 flex-col">
-          <span className="text-body-sm font-bold text-strong">{meta.label}</span>
+          <span className="text-body-sm font-semibold text-strong">{meta.label}</span>
           <span className="text-caption text-mid-gray">{meta.hint}</span>
         </span>
         <span className={`flex size-[32px] shrink-0 items-center justify-center rounded-buttons ${selected ? "bg-aubergine text-white" : "bg-purple-haze text-brand"}`} aria-hidden>
@@ -513,7 +513,7 @@ function KpiTile({
         </span>
       </span>
       <Delta value={kpi.value} previous={kpi.previous} days={days} />
-      {selected && <span className="text-caption font-bold text-brand">معروض في الرسم أدناه</span>}
+      {selected && <span className="text-caption font-semibold text-brand">معروض في الرسم أدناه</span>}
     </button>
   );
 }
@@ -544,7 +544,7 @@ function EventRow({ e, last }: { e: DashboardEvent; last: boolean }) {
       icon: Layers,
       text: (
         <>
-          فتح <span className="font-bold text-strong">«{e.what}»</span>
+          فتح <span className="font-semibold text-strong">«{e.what}»</span>
           {e.detail && <span className="text-mid-gray"> · {SOURCES[e.detail]?.label ?? e.detail}</span>}
         </>
       ),
@@ -553,7 +553,7 @@ function EventRow({ e, last }: { e: DashboardEvent; last: boolean }) {
       icon: ClipboardCheck,
       text: (
         <>
-          حل <span className="font-bold text-strong">«{e.what}»</span>
+          حل <span className="font-semibold text-strong">«{e.what}»</span>
           {e.detail != null && (
             <span className="text-mid-gray">
               {" "}
@@ -567,7 +567,7 @@ function EventRow({ e, last }: { e: DashboardEvent; last: boolean }) {
       icon: MessageCircle,
       text: (
         <>
-          سؤال حول <span className="font-bold text-strong">«{e.what}»</span>
+          سؤال حول <span className="font-semibold text-strong">«{e.what}»</span>
         </>
       ),
     },
@@ -581,7 +581,7 @@ function EventRow({ e, last }: { e: DashboardEvent; last: boolean }) {
       </span>
       <div className="min-w-0 flex-1 pt-[2px]">
         <div className="flex items-baseline justify-between gap-8">
-          <span className="truncate text-body-sm font-bold text-strong">{e.who}</span>
+          <span className="truncate text-body-sm font-semibold text-strong">{e.who}</span>
           <time dateTime={e.at} title={formatDateTime(e.at)} className="shrink-0 text-caption text-mid-gray">
             {ago(e.at)}
           </time>
@@ -613,15 +613,15 @@ function ListCard({ title, hint, icon: Icon, empty, children }: { title: string;
 
 function RankRow({ rank, title, sub, to, stats }: { rank: number; title: string; sub?: string | null; to?: string | null; stats: ReactNode }) {
   const name = to ? (
-    <Link to={to} className="line-clamp-2 break-words text-body-sm font-bold text-strong hover:text-brand hover:underline">
+    <Link to={to} className="line-clamp-2 break-words text-body-sm font-semibold text-strong hover:text-brand hover:underline">
       {title}
     </Link>
   ) : (
-    <span className="line-clamp-2 break-words text-body-sm font-bold text-strong">{title}</span>
+    <span className="line-clamp-2 break-words text-body-sm font-semibold text-strong">{title}</span>
   );
   return (
     <li className="flex items-center gap-12 py-10">
-      <span className={`flex size-[26px] shrink-0 items-center justify-center rounded-full font-numeric text-caption font-bold ${rank === 1 ? "bg-aubergine text-white" : "bg-fog text-charcoal"}`}>
+      <span className={`flex size-[26px] shrink-0 items-center justify-center rounded-full font-numeric text-caption font-semibold ${rank === 1 ? "bg-aubergine text-white" : "bg-fog text-charcoal"}`}>
         {rank}
       </span>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -647,11 +647,11 @@ function TopLecturesCard({ data }: { data: DashboardData }) {
           stats={
             <>
               <p className="text-body-sm text-charcoal">
-                <bdi className="font-numeric font-bold text-strong">{formatNumber(l.opened)}</bdi> {students(l.opened)}
+                <bdi className="font-numeric font-semibold text-strong">{formatNumber(l.opened)}</bdi> {students(l.opened)}
               </p>
               {l.value > 0 && (
                 <p className="text-caption text-mid-gray">
-                  <span className="font-numeric font-bold text-money">{formatMoney(l.value)}</span> بأكوادها
+                  <span className="font-numeric font-semibold text-money">{formatMoney(l.value)}</span> بأكوادها
                 </p>
               )}
             </>
@@ -676,7 +676,7 @@ function TopVideosCard({ data }: { data: DashboardData }) {
           stats={
             <>
               <p className="text-body-sm text-charcoal">
-                <bdi className="font-numeric font-bold text-strong">{formatNumber(v.views)}</bdi> {views(v.views)}
+                <bdi className="font-numeric font-semibold text-strong">{formatNumber(v.views)}</bdi> {views(v.views)}
               </p>
               <p className="text-caption text-mid-gray">
                 <bdi className="font-numeric">{formatNumber(v.viewers)}</bdi> {students(v.viewers)} · <bdi className="font-numeric">{formatNumber(v.completions)}</bdi> أكملوه
@@ -701,8 +701,8 @@ function TopStudentsCard({ data }: { data: DashboardData }) {
           stats={
             <>
               <p className="text-caption text-charcoal">
-                <bdi className="font-numeric font-bold text-strong">{formatNumber(s.views)}</bdi> {views(s.views)} ·{" "}
-                <bdi className="font-numeric font-bold text-strong">{formatNumber(s.attempts)}</bdi> {examsNoun(s.attempts)}
+                <bdi className="font-numeric font-semibold text-strong">{formatNumber(s.views)}</bdi> {views(s.views)} ·{" "}
+                <bdi className="font-numeric font-semibold text-strong">{formatNumber(s.attempts)}</bdi> {examsNoun(s.attempts)}
               </p>
               {s.avg_score != null && (
                 <p className="text-caption text-mid-gray">
@@ -740,7 +740,7 @@ function ExamsCard({ data }: { data: DashboardData }) {
         <MiniStat label="نسبة النجاح" value={pct(e.pass_rate)} meter={e.pass_rate} />
       </div>
       <div className="flex flex-col gap-8">
-        <p className="text-body-sm font-bold text-strong">الامتحانات من الأقل درجات إلى الأعلى</p>
+        <p className="text-body-sm font-semibold text-strong">الامتحانات من الأقل درجات إلى الأعلى</p>
         {e.hardest.length === 0 ? (
           <p className="rounded-buttons bg-canvas px-12 py-16 text-center text-caption text-mid-gray">لم يحل أحد أي امتحان في هذه الفترة.</p>
         ) : (
@@ -750,16 +750,16 @@ function ExamsCard({ data }: { data: DashboardData }) {
                 <div className="flex items-center justify-between gap-8 text-body-sm">
                   <span className="min-w-0 truncate">
                     {hasPermission("read:exams") ? (
-                      <Link to={`/admin/courses/${x.course_id}/lectures/${x.lecture_id}/items/${x.id}/questions`} className="font-bold text-strong hover:text-brand hover:underline">
+                      <Link to={`/admin/courses/${x.course_id}/lectures/${x.lecture_id}/items/${x.id}/questions`} className="font-semibold text-strong hover:text-brand hover:underline">
                         {x.name}
                       </Link>
                     ) : (
-                      <span className="font-bold text-strong">{x.name}</span>
+                      <span className="font-semibold text-strong">{x.name}</span>
                     )}
                     <span className="text-caption text-mid-gray"> · {x.lecture_name}</span>
                   </span>
                   <span className="shrink-0 text-caption text-mid-gray">
-                    <bdi className="font-numeric text-body-sm font-bold text-strong">{pct(x.avg_score)}</bdi> من{" "}
+                    <bdi className="font-numeric text-body-sm font-semibold text-strong">{pct(x.avg_score)}</bdi> من{" "}
                     <bdi className="font-numeric">{formatNumber(x.attempts)}</bdi> {noun(x.attempts, "محاولة", "محاولات")}
                   </span>
                 </div>
@@ -777,7 +777,7 @@ function MiniStat({ label, value, meter }: { label: string; value: string; meter
   return (
     <div className="flex min-w-0 flex-col gap-6 rounded-buttons bg-canvas p-12">
       <span className="text-caption leading-tight text-mid-gray">{label}</span>
-      <span className="mt-auto font-numeric text-[22px] font-bold leading-none text-strong">{value}</span>
+      <span className="mt-auto font-numeric text-subheading font-bold leading-none text-strong">{value}</span>
       {meter !== undefined && <Meter value={meter} />}
     </div>
   );
@@ -790,7 +790,7 @@ function CodesCard({ data }: { data: DashboardData }) {
       <div className="flex flex-wrap items-baseline justify-between gap-8">
         <h2 className="text-body font-bold text-strong">الأكواد</h2>
         <span className="text-caption text-mid-gray">
-          تم توليد <bdi className="font-numeric font-bold text-strong">{formatNumber(t.vouchers_total)}</bdi> {codesNoun(t.vouchers_total)} حتى اليوم
+          تم توليد <bdi className="font-numeric font-semibold text-strong">{formatNumber(t.vouchers_total)}</bdi> {codesNoun(t.vouchers_total)} حتى اليوم
         </span>
       </div>
       {/* Used is the story (purple); what is left is context (gray). */}
@@ -801,7 +801,7 @@ function CodesCard({ data }: { data: DashboardData }) {
       />
       {data.codes_by_grade.length > 0 && (
         <div className="flex flex-col gap-10">
-          <p className="text-body-sm font-bold text-strong">المتاح والمستخدم في كل صف</p>
+          <p className="text-body-sm font-semibold text-strong">المتاح والمستخدم في كل صف</p>
           <ul className="flex flex-col gap-10">
             {data.codes_by_grade.map((g, i) => {
               const total = g.used + g.unused || 1;
@@ -810,8 +810,8 @@ function CodesCard({ data }: { data: DashboardData }) {
                   <div className="flex items-center justify-between gap-8 text-body-sm">
                     <span className="min-w-0 truncate text-charcoal">{g.grade}</span>
                     <span className="shrink-0 text-caption text-mid-gray">
-                      <bdi className="font-numeric font-bold text-strong">{formatNumber(g.unused)}</bdi> متاح ·{" "}
-                      <bdi className="font-numeric font-bold text-strong">{formatNumber(g.used)}</bdi> مستخدم
+                      <bdi className="font-numeric font-semibold text-strong">{formatNumber(g.unused)}</bdi> متاح ·{" "}
+                      <bdi className="font-numeric font-semibold text-strong">{formatNumber(g.used)}</bdi> مستخدم
                     </span>
                   </div>
                   <div className="flex h-8 w-full gap-[2px] overflow-hidden rounded-pills" aria-hidden>
@@ -825,7 +825,7 @@ function CodesCard({ data }: { data: DashboardData }) {
         </div>
       )}
       <div className="flex flex-col gap-10 border-t border-fog pt-16">
-        <p className="text-body-sm font-bold text-strong">المحاضرات المفتوحة حاليًا حسب طريقة الفتح</p>
+        <p className="text-body-sm font-semibold text-strong">المحاضرات المفتوحة حاليًا حسب طريقة الفتح</p>
         <SplitBar
           parts={data.enrollments_by_source}
           emptyText="لا توجد محاضرات مفتوحة بعد"
@@ -845,7 +845,7 @@ function StudentsCard({ data }: { data: DashboardData }) {
       </div>
       <BarList data={data.students_by_grade} emptyText="لا يوجد طلاب بعد" />
       <div className="flex flex-col gap-10 border-t border-fog pt-16">
-        <p className="text-body-sm font-bold text-strong">طلاب وطالبات</p>
+        <p className="text-body-sm font-semibold text-strong">طلاب وطالبات</p>
         <SplitBar parts={data.gender} emptyText="لا يوجد طلاب بعد" />
       </div>
     </Card>

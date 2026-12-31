@@ -124,7 +124,7 @@ export function OffersPage() {
       cell: (o) =>
         o.codes_total ? (
           <span className="text-body-sm text-charcoal">
-            <bdi className="font-numeric font-bold text-strong">{o.codes_unused ?? 0}</bdi> متاح من <bdi className="font-numeric">{o.codes_total}</bdi>
+            <bdi className="font-numeric font-semibold text-strong">{o.codes_unused ?? 0}</bdi> متاح من <bdi className="font-numeric">{o.codes_total}</bdi>
           </span>
         ) : (
           <span className="text-caption text-mid-gray">لا توجد</span>
@@ -412,7 +412,7 @@ function OfferModal({
               />
               {!discountError && !!form.discount && (
                 <p className="text-caption text-mid-gray">
-                  سيدفع الطالب <bdi className="font-numeric font-bold text-money">{formatMoney(Math.max(0, form.price - form.discount))}</bdi>
+                  سيدفع الطالب <bdi className="font-numeric font-semibold text-money">{formatMoney(Math.max(0, form.price - form.discount))}</bdi>
                 </p>
               )}
             </div>
@@ -427,8 +427,8 @@ function OfferModal({
                 <AlertCircle className="mt-[2px] size-[16px] shrink-0" aria-hidden />
                 <span>
                   يسري التعديل فور الحفظ على كل من لديه العرض: المحاضرة التي تضيفها تُفتح له، والتي تزيلها تُغلق عنده، إلا إذا حصل عليها بطريقة
-                  أخرى. عدد المشترين: <bdi className="font-numeric font-bold">{formatNumber(buyers)}</bdi>، والأكواد التي لم تُستخدم بعد:{" "}
-                  <bdi className="font-numeric font-bold">{formatNumber(codesLeft)}</bdi>.
+                  أخرى. عدد المشترين: <bdi className="font-numeric font-semibold">{formatNumber(buyers)}</bdi>، والأكواد التي لم تُستخدم بعد:{" "}
+                  <bdi className="font-numeric font-semibold">{formatNumber(codesLeft)}</bdi>.
                 </span>
               </p>
             )}
@@ -486,7 +486,7 @@ function CourseLectures({
   if (lectures.length === 0) return null;
   return (
     <div className="rounded-buttons border border-fog p-12">
-      <p className="mb-8 flex items-center gap-6 text-caption font-bold text-mid-gray">
+      <p className="mb-8 flex items-center gap-6 text-caption font-semibold text-mid-gray">
         <BookOpen className="size-[14px] shrink-0" />
         {courseName}
       </p>

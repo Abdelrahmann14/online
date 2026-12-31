@@ -125,7 +125,7 @@ export function RepliesBell({ className = "" }: { className?: string }) {
       >
         <Bell className="size-[20px]" aria-hidden />
         {unread > 0 && (
-          <span className="absolute -end-[2px] -top-[2px] flex h-[18px] min-w-[18px] items-center justify-center rounded-pills bg-white px-4 font-numeric text-[11px] font-bold text-aubergine ring-2 ring-ink">
+          <span className="absolute -end-[2px] -top-[2px] flex h-[18px] min-w-[18px] items-center justify-center rounded-pills bg-white px-4 font-numeric text-eyebrow font-semibold text-aubergine ring-2 ring-ink">
             {unread > 99 ? "99+" : unread}
           </span>
         )}
@@ -145,7 +145,7 @@ export function RepliesBell({ className = "" }: { className?: string }) {
                 type="button"
                 onClick={() => readAll.mutate()}
                 disabled={readAll.isPending}
-                className="inline-flex items-center gap-6 rounded-[8px] px-8 py-4 text-caption font-bold text-brand hover:bg-purple-haze disabled:opacity-60"
+                className="inline-flex items-center gap-6 rounded-[8px] px-8 py-4 text-caption font-semibold text-brand hover:bg-purple-haze disabled:opacity-60"
               >
                 <CheckCheck className="size-[14px]" aria-hidden />
                 علّم الكل كمقروء
@@ -171,7 +171,7 @@ export function RepliesBell({ className = "" }: { className?: string }) {
                 <span className="flex size-[44px] items-center justify-center rounded-full bg-purple-haze" aria-hidden>
                   <MessageCircle className="size-[20px]" />
                 </span>
-                <p className="text-body-sm font-bold">لا توجد إشعارات بعد</p>
+                <p className="text-body-sm font-semibold">لا توجد إشعارات بعد</p>
                 <p className="text-caption text-charcoal">ستجد هنا المحتوى الجديد وردود المدرس على أسئلتك.</p>
               </div>
             ) : (
@@ -209,16 +209,16 @@ function ReplyRow({ r, onOpen }: { r: MyReply; onOpen: () => void }) {
       {src ? (
         <img src={src} alt="" className="size-[36px] shrink-0 rounded-full object-cover" />
       ) : (
-        <span aria-hidden className="flex size-[36px] shrink-0 items-center justify-center rounded-full bg-aubergine text-body-sm font-bold text-white">
+        <span aria-hidden className="flex size-[36px] shrink-0 items-center justify-center rounded-full bg-aubergine text-body-sm font-semibold text-white">
           {r.author_name.trim()[0] ?? "؟"}
         </span>
       )}
       <span className="min-w-0 flex-1">
         <span className="block text-body-sm leading-snug">
-          <span className="font-bold">{r.author_name}</span> رد على سؤالك في <span className="font-bold">«{r.video_title}»</span>
+          <span className="font-semibold">{r.author_name}</span> رد على سؤالك في <span className="font-semibold">«{r.video_title}»</span>
         </span>
         <span className="mt-[2px] line-clamp-2 block text-caption text-charcoal">{r.body}</span>
-        <span className="mt-4 block text-[11px] text-mid-gray">
+        <span className="mt-4 block text-eyebrow text-mid-gray">
           {r.lecture_name} · {ago(r.created_at)}
         </span>
       </span>
@@ -248,7 +248,7 @@ const ITEM_ICON = { video: PlayCircle, exam: ClipboardCheck, file: FileText } as
 function NoticeRow({ n, onOpen }: { n: Notice; onOpen: () => void }) {
   const type = n.course_type === "center" ? "سنتر" : "أونلاين";
   const money = (v: number | null) => (
-    <span className="font-numeric font-bold text-money">{v != null && v > 0 ? formatMoney(v) : "مجانية"}</span>
+    <span className="font-numeric font-semibold text-money">{v != null && v > 0 ? formatMoney(v) : "مجانية"}</span>
   );
   let Icon = n.course_type === "center" ? School : PlayCircle;
   let head: string;
@@ -287,10 +287,10 @@ function NoticeRow({ n, onOpen }: { n: Notice; onOpen: () => void }) {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-body-sm leading-snug">
-          <span className="font-bold">{head}:</span> «{n.title}»
+          <span className="font-semibold">{head}:</span> «{n.title}»
         </span>
         <span className="mt-[2px] line-clamp-2 block text-caption text-charcoal">{sub}</span>
-        <span className="mt-4 block text-[11px] text-mid-gray">{ago(n.at)}</span>
+        <span className="mt-4 block text-eyebrow text-mid-gray">{ago(n.at)}</span>
       </span>
       {!n.read && <span className="mt-[6px] size-[8px] shrink-0 rounded-full bg-aubergine" aria-label="جديد" />}
     </button>

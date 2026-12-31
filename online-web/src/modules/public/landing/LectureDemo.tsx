@@ -231,7 +231,7 @@ function Player() {
             <Play data-d="play" className="invisible size-[14px] fill-current opacity-0" />
             <Pause data-d="pause" className="size-[14px] fill-current" />
           </Stack>
-          <span className="font-numeric text-[11px] tabular-nums">
+          <span className="font-numeric text-eyebrow tabular-nums">
             <span data-d="time">{clock(SEEN)}</span> <span className="text-white/50">/ {clock(1)}</span>
           </span>
         </div>
@@ -243,12 +243,12 @@ function Player() {
 
       {/* The exam, over the video. */}
       <div data-d="exam" className="invisible absolute inset-0 flex flex-col justify-center gap-6 bg-pure-white px-[7%] text-strong opacity-0">
-        <p className="mb-4 text-[14px] font-extrabold">أين الفاعل في: كتبَ الطالبُ الدرسَ؟</p>
+        <p className="mb-4 text-body-sm font-semibold">أين الفاعل في: كتبَ الطالبُ الدرسَ؟</p>
         {["كتبَ", "الطالبُ", "الدرسَ"].map((c, i) => (
           <p
             key={c}
             data-d={i === 1 ? "choice" : undefined}
-            className="relative overflow-hidden rounded-[10px] border border-fog px-12 py-6 text-[13px] font-semibold [--on:0]"
+            className="relative overflow-hidden rounded-[10px] border border-fog px-12 py-6 text-caption font-semibold [--on:0]"
           >
             {i === 1 && <span aria-hidden className="absolute inset-0 rounded-[9px] border-2 border-aubergine bg-aubergine/20 opacity-[var(--on)]" />}
             <span className="relative">{c}</span>
@@ -262,21 +262,21 @@ function Player() {
 function Notes() {
   return (
     <div className="rounded-[14px] border border-fog bg-pure-white p-12">
-      <p className="flex items-center gap-6 text-[12px] font-bold text-strong">
+      <p className="flex items-center gap-6 text-eyebrow font-semibold text-strong">
         <NotebookPen className="size-[14px] text-brand" />
         ملاحظاتي
       </p>
-      <p data-d="note" className="mt-8 flex items-center gap-8 text-[12px] text-strong">
-        <bdi dir="ltr" className="shrink-0 rounded-pills bg-purple-haze px-8 py-[2px] font-numeric text-[11px] font-bold text-brand">
+      <p data-d="note" className="mt-8 flex items-center gap-8 text-eyebrow text-strong">
+        <bdi dir="ltr" className="shrink-0 rounded-pills bg-purple-haze px-8 py-[2px] font-numeric text-eyebrow font-semibold text-brand">
           {clock(SEEN)}
         </bdi>
         <span className="min-w-0 truncate">{NOTE}</span>
       </p>
       <div className="mt-8 flex items-center gap-8 rounded-[10px] border border-fog bg-canvas py-4 pe-4 ps-10">
-        <span data-d="typed" className="min-h-[18px] min-w-0 flex-1 truncate text-[12px] leading-[18px] text-strong opacity-60">
+        <span data-d="typed" className="min-h-[18px] min-w-0 flex-1 truncate text-eyebrow leading-[18px] text-strong opacity-60">
           اكتب ملاحظة جديدة
         </span>
-        <span data-d="save" className="shrink-0 rounded-[8px] bg-aubergine px-10 py-4 text-[11px] font-bold text-white">
+        <span data-d="save" className="shrink-0 rounded-[8px] bg-aubergine px-10 py-4 text-eyebrow font-semibold text-white">
           إضافة
         </span>
       </div>
@@ -284,13 +284,13 @@ function Notes() {
   );
 }
 
-const DONE = "inline-flex items-center gap-4 rounded-badges bg-success-soft px-8 py-4 text-[11px] font-bold text-success-fg";
-const ACT = "inline-flex items-center gap-4 rounded-[8px] bg-aubergine px-8 py-4 text-[11px] font-bold text-white";
+const DONE = "inline-flex items-center gap-4 rounded-badges bg-success-soft px-8 py-4 text-eyebrow font-semibold text-success-fg";
+const ACT = "inline-flex items-center gap-4 rounded-[8px] bg-aubergine px-8 py-4 text-eyebrow font-semibold text-white";
 
 function Contents() {
   return (
     <div className="flex min-w-0 flex-col gap-8">
-      <p className="px-4 text-[13px] font-bold text-strong">محتوى المحاضرة</p>
+      <p className="px-4 text-caption font-semibold text-strong">محتوى المحاضرة</p>
       <Row icon={Video} name="مقدمة المحاضرة">
         <Done>مكتمل</Done>
       </Row>
@@ -317,7 +317,7 @@ function Contents() {
           </span>
         </Stack>
       </Row>
-      <p className="mt-4 px-4 text-[13px] font-bold text-strong">ملفات المحاضرة</p>
+      <p className="mt-4 px-4 text-caption font-semibold text-strong">ملفات المحاضرة</p>
       <Row icon={FileText} name="ملخص المحاضرة" file>
         <Get name="file" />
       </Row>
@@ -333,10 +333,10 @@ function Contents() {
 function Row({ icon: Icon, name, now = false, file = false, children }: { icon: typeof Video; name: string; now?: boolean; file?: boolean; children: ReactNode }) {
   return (
     <div className={`flex min-h-[44px] items-center gap-8 rounded-[12px] border bg-pure-white px-8 py-6 ${now ? "border-brand" : file ? "border-dashed border-fog" : "border-fog"}`}>
-      <span className={`flex size-[28px] shrink-0 items-center justify-center rounded-[9px] ${file ? "bg-gold-soft text-gold-fg" : "bg-purple-haze text-brand"}`}>
+      <span className="flex size-[28px] shrink-0 items-center justify-center rounded-[9px] bg-purple-haze text-brand">
         <Icon className="size-[14px]" />
       </span>
-      <span className="min-w-0 flex-1 text-[12px] font-semibold leading-snug text-strong">{name}</span>
+      <span className="min-w-0 flex-1 text-eyebrow font-semibold leading-snug text-strong">{name}</span>
       {children}
     </div>
   );
@@ -359,7 +359,7 @@ function Done({ children }: { children: ReactNode }) {
 function Get({ name }: { name: "file" | "mine" }) {
   return (
     <Stack>
-      <span data-d={`${name}-get`} className="invisible inline-flex items-center gap-4 text-[11px] font-bold text-brand opacity-0">
+      <span data-d={`${name}-get`} className="invisible inline-flex items-center gap-4 text-eyebrow font-semibold text-brand opacity-0">
         <Download className="size-[13px]" />
         تنزيل
       </span>

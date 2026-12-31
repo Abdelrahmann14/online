@@ -22,8 +22,7 @@ const shortGrade = (g: string) => g.replace(/^الصف /, "");
 const stageOf = (g: string) => g.slice(g.lastIndexOf(" ") + 1);
 
 const STRONG = "bg-aubergine text-white";
-const SOFT =
-  "bg-purple-haze text-strong in-data-[theme=dark]:bg-[#dcb4f2] in-data-[theme=dark]:text-ink";
+const SOFT = "bg-soft-fill text-ink";
 
 /** Nothing in the schedule (or the server is away): no section. */
 export function Schedule() {
@@ -94,7 +93,7 @@ function Week({ lessons }: { lessons: Lesson[] }) {
 
   return (
     <section id="schedule" ref={root} aria-label="المواعيد" className={`${WRAP} scroll-mt-[40px] px-16 pt-[7rem] sm:px-24`}>
-      <h2 className="text-center text-subheading font-extrabold text-strong sm:text-heading">
+      <h2 className="text-center text-heading-sm font-extrabold text-strong sm:text-heading">
         <Words text="مواعيد" />{" "}
         <PenMark kind="underline">
           <Words text="المستر" className="text-brand" />
@@ -111,7 +110,7 @@ function Week({ lessons }: { lessons: Lesson[] }) {
               type="button"
               aria-pressed={grade === g}
               onClick={() => setGrade(g)}
-              className={`flex min-h-[44px] items-center justify-center gap-8 rounded-buttons border px-4 text-caption font-bold sm:px-16 sm:text-body-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 ${
+              className={`flex min-h-[44px] items-center justify-center gap-8 rounded-buttons border px-4 text-caption font-semibold sm:px-16 sm:text-body-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/50 ${
                 grade === g
                   ? "border-aubergine bg-aubergine text-white"
                   : "border-fog bg-pure-white text-strong hover:border-accent-line hover:bg-purple-haze hover:text-brand"
@@ -138,7 +137,7 @@ function NextLine({ slot, now }: { slot: Slot; now: { day: number; minute: numbe
   return (
     <p
       data-next
-      className="mx-auto mt-32 max-w-[60rem] text-balance text-center text-body font-semibold leading-relaxed text-charcoal sm:text-[19px]"
+      className="mx-auto mt-32 max-w-[60rem] text-balance text-center text-body font-semibold leading-relaxed text-charcoal sm:text-title"
     >
       <Clock className="me-8 inline size-[20px] align-[-0.2em] text-gold-fg" aria-hidden />
       أقرب ميعاد{" "}
@@ -301,7 +300,7 @@ function Table({ all, week, now, next, tone }: TableProps) {
 
 function DayName({ day, today }: { day: number; today: boolean }) {
   return (
-    <h3 className="self-center text-[17px] font-extrabold text-strong sm:text-[21px]">
+    <h3 className="self-center text-body font-extrabold text-strong sm:text-title">
       {today ? (
         <span className="ms-[0.45em] inline-block">
           <PenMark kind="circle">
@@ -319,7 +318,7 @@ function DayName({ day, today }: { day: number; today: boolean }) {
 /** The hours over the lines, each on its own mark. */
 function Hours({ runs }: { runs: number[][] }) {
   return (
-    <div data-hours aria-hidden className="mb-8 grid text-caption font-bold text-mid-gray" style={{ paddingInlineStart: DAY_NAME, gridTemplateColumns: columns(runs, 1) }}>
+    <div data-hours aria-hidden className="mb-8 grid text-caption font-semibold text-mid-gray" style={{ paddingInlineStart: DAY_NAME, gridTemplateColumns: columns(runs, 1) }}>
       {runs.map((run, i) =>
         run.map((h, j) => (
           <span key={h} className="relative h-20" style={{ gridColumnStart: j ? undefined : place(runs, i) }}>
@@ -378,11 +377,11 @@ function Lesson({ slot: { lesson: l }, way, look, tag, style }: { slot: Slot; wa
       } ${way !== "list" ? "mx-[2px]" : tag ? "mt-8 pt-16" : ""}`}
     >
       <p className={`shrink-0 font-extrabold leading-tight ${way === "narrow" ? "" : "min-w-[4.75rem]"}`}>
-        <span className="block whitespace-nowrap text-[20px]">{formatMinute(l.start)}</span>
+        <span className="block whitespace-nowrap text-title">{formatMinute(l.start)}</span>
         <span className="mt-4 block whitespace-nowrap text-caption font-semibold opacity-85">حتى {formatMinute(l.end)}</span>
       </p>
       <div className={`min-w-0 ${way === "narrow" ? "mt-8" : "flex-1"}`}>
-        <p className="text-[15px] font-bold leading-snug">{shortGrade(l.grade)}</p>
+        <p className="text-body font-bold leading-snug">{shortGrade(l.grade)}</p>
         {l.note && <p className="mt-[2px] text-caption font-semibold opacity-85">{l.note}</p>}
         <a
           href={l.center.map_url}
@@ -395,7 +394,7 @@ function Lesson({ slot: { lesson: l }, way, look, tag, style }: { slot: Slot; wa
           {l.center.name}
         </a>
       </div>
-      {tag && <span className="absolute -top-[9px] end-10 rounded-full bg-ink px-8 py-[2px] text-[12px] font-bold text-gold">{tag}</span>}
+      {tag && <span className="absolute -top-[9px] end-10 rounded-full bg-ink px-8 py-[2px] text-eyebrow font-semibold text-gold">{tag}</span>}
     </li>
   );
 }

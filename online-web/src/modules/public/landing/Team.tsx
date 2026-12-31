@@ -233,7 +233,7 @@ function Arcade({ people }: { people: TeamMember[] }) {
   return (
     <section id="team" ref={root} aria-label="فريق العمل" className="scroll-mt-[-24px] pt-[7rem]">
       <div className="relative isolate overflow-hidden">
-        <h2 className="px-16 text-center text-subheading font-extrabold text-strong sm:text-heading">
+        <h2 className="px-16 text-center text-heading-sm font-extrabold text-strong sm:text-heading">
           <Words text="الفريق اللي" />{" "}
           <PenMark kind="underline">
             <Words text="معاك" className="text-brand" />
@@ -313,7 +313,7 @@ function Arcade({ people }: { people: TeamMember[] }) {
               aria-labelledby={n > 1 ? `${uid}-tab-${i}` : undefined}
               className={`col-start-1 row-start-1 min-w-0 text-center [overflow-wrap:anywhere] ${i === front ? "" : "invisible"}`}
             >
-              <h3 className="text-[1.75rem] font-extrabold leading-snug text-strong sm:text-[2.25rem]">
+              <h3 className="text-heading-sm font-extrabold leading-snug text-strong">
                 <PenMark kind="underline">
                   <Words text={m.name} />
                 </PenMark>

@@ -175,7 +175,7 @@ const canShowPdf = () => navigator.pdfViewerEnabled !== false;
 /* ─────────────────────────────── viewer ─────────────────────────────── */
 
 const barBtn =
-  "inline-flex h-[40px] shrink-0 items-center justify-center gap-6 rounded-[10px] px-10 text-body-sm font-bold text-white/90 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-50";
+  "inline-flex h-[40px] shrink-0 items-center justify-center gap-6 rounded-[10px] px-10 text-body-sm font-semibold text-white/90 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-50";
 
 function Viewer({
   files,
@@ -399,7 +399,7 @@ function Viewer({
         <div className="size-full overflow-auto px-12 py-16 sm:px-[72px]">
           <pre
             dir="auto"
-            className="mx-auto w-full max-w-[960px] whitespace-pre-wrap break-words rounded-[10px] bg-white/[0.06] p-16 font-mono text-[14px] leading-6 text-white/90"
+            className="mx-auto w-full max-w-[960px] whitespace-pre-wrap break-words rounded-[10px] bg-white/[0.06] p-16 font-mono text-body-sm leading-6 text-white/90"
           >
             {d.text}
           </pre>
@@ -509,7 +509,7 @@ function DownloadButton({ busy, onClick }: { busy: boolean; onClick: () => void 
       type="button"
       onClick={onClick}
       disabled={busy}
-      className="inline-flex h-[44px] items-center justify-center gap-8 rounded-buttons bg-aubergine px-20 text-body-sm font-bold text-white shadow-subtle-2 hover:bg-plum-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-60"
+      className="inline-flex h-[44px] items-center justify-center gap-8 rounded-buttons bg-aubergine px-20 text-body-sm font-semibold text-white shadow-subtle-2 hover:bg-plum-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60 disabled:opacity-60"
     >
       {busy ? <Loader2 className="size-[16px] animate-spin" aria-hidden /> : <Download className="size-[16px]" aria-hidden />}
       تنزيل الملف

@@ -154,7 +154,7 @@ function RolesTab({ createOpen, setCreateOpen }: { createOpen: boolean; setCreat
 
                 <p className="text-caption text-mid-gray">
                   عدد الصلاحيات:{" "}
-                  <span className="font-numeric font-bold text-charcoal">{formatNumber(role.permissions.filter((p) => !isParked(p.code)).length)}</span>
+                  <span className="font-numeric font-semibold text-charcoal">{formatNumber(role.permissions.filter((p) => !isParked(p.code)).length)}</span>
                 </p>
 
                 {(canEditPerms || ((canDelete || canRename) && !system)) && (
@@ -337,7 +337,7 @@ function RolePermissionsModal({ role, onClose }: { role: Role; onClose: () => vo
         <div className="flex flex-col gap-20">
           {groups.map((g) => (
             <div key={g.resource} className="flex flex-col gap-8">
-              <span className="text-caption font-bold text-mid-gray">{resourceLabel(g.resource)}</span>
+              <span className="text-caption font-semibold text-mid-gray">{resourceLabel(g.resource)}</span>
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
                 {g.items.map((p) => (
                   <Checkbox key={p.id} checked={selected.has(p.id)} onChange={() => toggle(p.id)}>

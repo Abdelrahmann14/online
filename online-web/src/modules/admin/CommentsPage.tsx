@@ -111,23 +111,23 @@ export function CommentsPage() {
                         }`}
                       >
                         <span className="flex items-center justify-between gap-8">
-                          <span className={`truncate text-body-sm ${t.unread > 0 ? "font-extrabold text-strong" : "font-semibold text-strong"}`}>
+                          <span className={`truncate text-body-sm ${t.unread > 0 ? "font-semibold text-strong" : "font-semibold text-strong"}`}>
                             {t.student_name}
                           </span>
                           <span className="flex shrink-0 items-center gap-6">
                             {t.unread > 0 && (
-                              <span className="flex h-[20px] min-w-[20px] items-center justify-center rounded-pills bg-aubergine px-6 font-numeric text-[11px] font-bold text-white">
+                              <span className="flex h-[20px] min-w-[20px] items-center justify-center rounded-pills bg-aubergine px-6 font-numeric text-eyebrow font-semibold text-white">
                                 {t.unread}
                               </span>
                             )}
-                            <span className="text-[11px] text-mid-gray">{ago(t.last_at)}</span>
+                            <span className="text-eyebrow text-mid-gray">{ago(t.last_at)}</span>
                           </span>
                         </span>
                         <span className="truncate text-caption text-mid-gray">
                           {t.course_name} · {t.lecture_name} · {t.video_title}
                         </span>
                         <span className="line-clamp-1 text-caption text-charcoal">
-                          {t.last_from_staff && <span className="font-bold text-brand">الرد: </span>}
+                          {t.last_from_staff && <span className="font-semibold text-brand">الرد: </span>}
                           {t.last_body}
                         </span>
                       </button>

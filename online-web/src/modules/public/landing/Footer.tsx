@@ -51,7 +51,7 @@ export function Footer() {
       <FooterWave />
       <div className={`${WRAP} flex flex-col items-center px-16 pb-24 pt-[4rem] sm:px-24`}>
         <div className="flex flex-col items-center gap-x-32 gap-y-24 sm:flex-row">
-          <h2 className="text-[1.6rem] font-extrabold leading-snug sm:text-[1.9rem]">
+          <h2 className="text-subheading font-extrabold leading-snug sm:text-heading-sm">
             <Words text="تابعنا" />{" "}
             <PenMark kind="underline">
               <Words text="وتواصل معنا" className="text-gold" />

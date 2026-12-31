@@ -54,7 +54,7 @@ export function BarList({
         <li key={d.key} className="flex flex-col gap-6">
           <div className="flex items-center justify-between gap-8 text-body-sm">
             <span className="min-w-0 truncate text-charcoal">{d.label}</span>
-            <span className="shrink-0 font-numeric font-bold text-strong">{format(d.value)}</span>
+            <span className="shrink-0 font-numeric font-semibold text-strong">{format(d.value)}</span>
           </div>
           <div className="h-8 w-full overflow-hidden rounded-pills bg-chart-rest">
             <div
@@ -101,7 +101,7 @@ export function SplitBar({
           <li key={p.key} className="flex items-center gap-6 text-body-sm text-charcoal">
             <span className="size-[10px] shrink-0 rounded-[3px]" style={{ background: colors[i % colors.length] }} aria-hidden />
             {p.label}
-            <span className="font-numeric font-bold text-strong">{formatNumber(p.value)}</span>
+            <span className="font-numeric font-semibold text-strong">{formatNumber(p.value)}</span>
             <bdi dir="ltr" className="font-numeric text-caption text-mid-gray">{share(p.value, total)}</bdi>
           </li>
         ))}

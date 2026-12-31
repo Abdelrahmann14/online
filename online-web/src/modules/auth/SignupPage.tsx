@@ -526,7 +526,7 @@ export function SignupPage() {
             {returned == null && (
               <p className="text-body-sm text-mid-gray">
                 لديك حساب بالفعل؟{" "}
-                <Link to="/login" state={location.state} className="font-bold text-brand hover:underline">
+                <Link to="/login" state={location.state} className="font-semibold text-brand hover:underline">
                   سجّل الدخول
                 </Link>
               </p>
@@ -625,7 +625,7 @@ export function SignupPage() {
               {serverErrors.email && (
                 <p className="-mt-8 text-caption text-mid-gray">
                   إذا كان هذا بريدك،{" "}
-                  <Link to="/login" className="font-bold text-brand hover:underline">
+                  <Link to="/login" className="font-semibold text-brand hover:underline">
                     سجّل الدخول به
                   </Link>
                   .
@@ -774,7 +774,7 @@ function Stepper({ steps, step, onBack }: { steps: typeof STEPS; step: Step; onB
             <span className={`h-[4px] w-full rounded-pills transition-colors duration-300 ${done || current ? "bg-aubergine" : "bg-fog"}`} />
             <span className="flex items-center gap-6 text-caption font-semibold">
               <span
-                className={`flex size-[20px] items-center justify-center rounded-pills text-[11px] font-bold ${
+                className={`flex size-[20px] items-center justify-center rounded-pills text-eyebrow font-semibold ${
                   done ? "bg-success text-white" : current ? "bg-aubergine text-white" : "bg-fog text-mid-gray"
                 }`}
               >
@@ -814,7 +814,7 @@ function StrengthMeter({ password }: { password: string }) {
       <p className="text-caption text-mid-gray" aria-live="polite">
         {score ? (
           <>
-            قوة كلمة المرور: <span className={`font-bold ${text}`}>{label}</span>
+            قوة كلمة المرور: <span className={`font-semibold ${text}`}>{label}</span>
             {score < 3 && " · أضف أرقاماً وحروفاً واجعلها أطول"}
           </>
         ) : (
@@ -845,7 +845,7 @@ function GradePicker({
         const list = grp.items;
         return (
           <div key={grp.stage ?? "-"} className="flex flex-col gap-6">
-            {grp.stage && <span className="text-[12px] font-semibold text-steel">{grp.stage}</span>}
+            {grp.stage && <span className="text-eyebrow font-semibold text-steel">{grp.stage}</span>}
             <div role="radiogroup" aria-label={grp.stage ?? "الصف الدراسي"} className="grid grid-cols-2 gap-8 sm:grid-cols-3">
               {list.map((g) => (
                 <ChoiceButton key={g.id} checked={value === g.id} onClick={() => onChange(g.id)} invalid={invalid}>
@@ -889,7 +889,7 @@ function InReview({ byWhatsApp }: { byWhatsApp: boolean }) {
       </div>
       <Link
         to="/"
-        className="inline-flex items-center gap-8 rounded-buttons bg-aubergine px-20 py-10 text-body-sm font-bold text-white hover:bg-plum-shadow"
+        className="inline-flex items-center gap-8 rounded-buttons bg-aubergine px-20 py-10 text-body-sm font-semibold text-white hover:bg-plum-shadow"
       >
         الصفحة الرئيسية
       </Link>
@@ -911,7 +911,7 @@ function SignupClosed() {
       </div>
       <Link
         to="/login"
-        className="inline-flex items-center gap-8 rounded-buttons bg-aubergine px-20 py-10 text-body-sm font-bold text-white hover:bg-plum-shadow"
+        className="inline-flex items-center gap-8 rounded-buttons bg-aubergine px-20 py-10 text-body-sm font-semibold text-white hover:bg-plum-shadow"
       >
         <LogIn className="size-[16px]" />
         تسجيل الدخول

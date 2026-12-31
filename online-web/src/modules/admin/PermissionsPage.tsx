@@ -128,7 +128,7 @@ export function PermissionsTab() {
                       active ? "bg-purple-haze" : "hover:bg-purple-haze"
                     }`}
                   >
-                    <span className={`truncate text-body-sm ${active ? "font-bold text-brand" : "font-semibold text-strong"}`}>
+                    <span className={`truncate text-body-sm ${active ? "font-semibold text-brand" : "font-semibold text-strong"}`}>
                       {u.first_name} {u.second_name}
                     </span>
                     <span className="truncate text-caption text-mid-gray">

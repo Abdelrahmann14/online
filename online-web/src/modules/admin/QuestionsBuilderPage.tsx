@@ -108,10 +108,10 @@ export function QuestionsBuilderPage() {
       {questions.length > 0 && (
         <div className="flex flex-wrap gap-8">
           <span className="inline-flex items-center gap-6 rounded-pills bg-purple-haze px-12 py-6 text-body-sm font-semibold text-brand">
-            عدد الأسئلة: <span className="font-numeric font-bold">{questions.length}</span>
+            عدد الأسئلة: <span className="font-numeric font-semibold">{questions.length}</span>
           </span>
           <span className="inline-flex items-center gap-6 rounded-pills bg-purple-haze px-12 py-6 text-body-sm font-semibold text-brand">
-            إجمالي الدرجات: <span className="font-numeric font-bold">{totalPoints}</span>
+            إجمالي الدرجات: <span className="font-numeric font-semibold">{totalPoints}</span>
           </span>
         </div>
       )}

@@ -366,7 +366,7 @@ export function MemberModal({ userId, open, onClose }: { userId: string | null; 
           {tab === "info" && formFields.length > 0 && (
             <section className="flex flex-col gap-12 border-t border-fog pt-16">
               <div className="flex flex-col gap-4">
-                <h3 className="text-body-sm font-bold text-strong">بيانات نموذج التسجيل</h3>
+                <h3 className="text-body-sm font-semibold text-strong">بيانات نموذج التسجيل</h3>
                 <p className="text-caption text-mid-gray">الحقول التي يحددها المدرس من صفحة «نموذج التسجيل».</p>
               </div>
               <AnswersGrid

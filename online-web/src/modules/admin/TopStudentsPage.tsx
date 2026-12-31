@@ -130,7 +130,7 @@ export function TopStudentsPage() {
                   </div>
                   <p
                     title={s.name}
-                    className={`truncate px-12 pt-10 text-center text-body-sm font-bold ${s.active ? "text-strong" : "text-mid-gray"}`}
+                    className={`truncate px-12 pt-10 text-center text-body-sm font-semibold ${s.active ? "text-strong" : "text-mid-gray"}`}
                   >
                     {s.name}
                   </p>

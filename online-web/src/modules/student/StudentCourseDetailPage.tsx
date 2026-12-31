@@ -121,18 +121,18 @@ function HowToUnlock() {
           <li key={st.title} className="flex items-start gap-12">
             <span className="relative flex size-[44px] shrink-0 items-center justify-center rounded-cards bg-purple-haze text-brand">
               <st.icon className="size-[20px]" aria-hidden />
-              <span className="absolute -end-[6px] -top-[6px] flex size-[20px] items-center justify-center rounded-full bg-strong font-numeric text-[11px] font-bold text-canvas">
+              <span className="absolute -end-[6px] -top-[6px] flex size-[20px] items-center justify-center rounded-full bg-strong font-numeric text-eyebrow font-semibold text-canvas">
                 {i + 1}
               </span>
             </span>
             <div className="min-w-0">
-              <p className="text-body-sm font-bold text-strong">{st.title}</p>
+              <p className="text-body-sm font-semibold text-strong">{st.title}</p>
               <p className="mt-4 text-caption text-mid-gray">{st.hint}</p>
             </div>
           </li>
         ))}
       </ol>
-      <Link to="/user/redeem" className="mt-16 inline-flex items-center gap-6 text-body-sm font-bold text-brand hover:underline">
+      <Link to="/user/redeem" className="mt-16 inline-flex items-center gap-6 text-body-sm font-semibold text-brand hover:underline">
         <Ticket className="size-[16px]" aria-hidden />
         لديك كود؟ فعّله من هنا
       </Link>
@@ -162,9 +162,9 @@ function OwnedProgress({ owned, total, free }: { owned: number; total: number; f
       </div>
       <div className="flex flex-1 items-center gap-12 sm:max-w-[22rem] sm:ms-auto">
         <div className="h-[8px] flex-1 overflow-hidden rounded-pills bg-fog" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label={free ? "المحاضرات التي فتحتها" : "المحاضرات التي اشتريتها"}>
-          <div className="h-full rounded-pills bg-success-fg transition-[width] duration-700" style={{ width: `${pct}%` }} />
+          <div className="h-full rounded-pills bg-chart-1 transition-[width] duration-700" style={{ width: `${pct}%` }} />
         </div>
-        <bdi dir="ltr" className="font-numeric text-body-sm font-bold text-strong">{pct}%</bdi>
+        <bdi dir="ltr" className="font-numeric text-body-sm font-semibold text-strong">{pct}%</bdi>
       </div>
     </div>
   );
@@ -183,14 +183,14 @@ function CourseAside({ course, lectureCount }: { course: CatalogCourseDetail; le
       <div className="flex min-h-0 flex-1 flex-col gap-16 overflow-y-auto p-20">
         <div className="flex flex-wrap items-center gap-8">
           {course.grade_label && (
-            <span className="rounded-pills bg-purple-haze px-12 py-4 text-caption font-bold text-brand">{course.grade_label}</span>
+            <span className="rounded-pills bg-purple-haze px-12 py-4 text-caption font-semibold text-brand">{course.grade_label}</span>
           )}
-          <span className="inline-flex items-center gap-6 rounded-pills bg-purple-haze px-12 py-4 text-caption font-bold text-brand">
+          <span className="inline-flex items-center gap-6 rounded-pills bg-purple-haze px-12 py-4 text-caption font-semibold text-brand">
             {center ? <School className="size-[14px]" aria-hidden /> : <MonitorPlay className="size-[14px]" aria-hidden />}
             {center ? "كورس سنتر" : "كورس أونلاين"}
           </span>
         </div>
-        <h1 className="text-[26px] font-extrabold leading-tight text-strong sm:text-[30px]">{course.name}</h1>
+        <h1 className="text-subheading font-bold leading-tight text-strong sm:text-heading-sm">{course.name}</h1>
         {course.description && <p className="whitespace-pre-line text-body leading-relaxed text-charcoal [overflow-wrap:anywhere]">{course.description}</p>}
       </div>
 
@@ -248,7 +248,7 @@ function LectureRow({
         onClick={onToggle}
         className="flex w-full items-center gap-12 p-16 text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-aubergine/40 sm:gap-16 sm:px-20"
       >
-        <span className="flex size-[40px] shrink-0 items-center justify-center rounded-buttons bg-purple-haze font-numeric text-body-sm font-bold text-brand">
+        <span className="flex size-[40px] shrink-0 items-center justify-center rounded-buttons bg-purple-haze font-numeric text-body-sm font-semibold text-brand">
           {index + 1}
         </span>
         <div className="min-w-0 flex-1">
@@ -264,12 +264,12 @@ function LectureRow({
           </p>
         </div>
         {l.enrolled ? (
-          <span className="inline-flex shrink-0 items-center gap-4 rounded-pills bg-success-soft px-10 py-4 text-caption font-bold text-success-fg">
+          <span className="inline-flex shrink-0 items-center gap-4 rounded-pills bg-success-soft px-10 py-4 text-caption font-semibold text-success-fg">
             <CircleCheck className="size-[14px]" aria-hidden />
             {free ? "مفتوحة" : "مشتراة"}
           </span>
         ) : (
-          <span className="shrink-0 font-numeric text-body-sm font-bold text-money">{free ? "مجانية" : formatMoney(l.price)}</span>
+          <span className="shrink-0 font-numeric text-body-sm font-semibold text-money">{free ? "مجانية" : formatMoney(l.price)}</span>
         )}
         <ChevronDown className={`size-[18px] shrink-0 text-steel transition-transform duration-300 ${open ? "rotate-180" : ""}`} aria-hidden />
       </button>
@@ -291,7 +291,7 @@ function LectureRow({
           {l.enrolled ? (
             <Link
               to={`/user/lectures/${l.id}`}
-              className="inline-flex shrink-0 items-center justify-center gap-6 rounded-pills bg-aubergine px-24 py-10 text-body-sm font-bold text-white shadow-subtle-2 transition hover:bg-plum-shadow sm:ms-auto"
+              className="inline-flex shrink-0 items-center justify-center gap-6 rounded-pills bg-aubergine px-24 py-10 text-body-sm font-semibold text-white shadow-subtle-2 transition hover:bg-plum-shadow sm:ms-auto"
             >
               دخول
               <ChevronLeft className="size-[16px]" aria-hidden />
@@ -369,7 +369,7 @@ function BuyModal({ lecture, onClose }: { lecture: CatalogLecture | null; onClos
       <form id="buy-form" onSubmit={submit} className="flex flex-col gap-12" noValidate>
         <p className="text-body-sm text-charcoal">
           أدخل كود الحصة أو كود عرض يشملها. السعر{" "}
-          <span className="font-numeric font-bold text-money">{lecture ? formatMoney(lecture.price) : ""}</span>
+          <span className="font-numeric font-semibold text-money">{lecture ? formatMoney(lecture.price) : ""}</span>
         </p>
         <Field
           label="الكود"

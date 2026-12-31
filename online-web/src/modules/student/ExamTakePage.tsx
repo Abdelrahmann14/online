@@ -311,8 +311,8 @@ function IntroView({
     <div className="mx-auto flex w-full max-w-4xl flex-col gap-24">
       {!info.resumable && <BackButton onClick={onBack} />}
       <div className="flex flex-col gap-4">
-        <span className="text-body-sm font-bold tracking-wide text-brand">امتحان</span>
-        <h1 className="text-[28px] font-bold leading-snug text-strong sm:text-heading-sm">{info.name}</h1>
+        <span className="text-body-sm font-semibold tracking-wide text-brand">امتحان</span>
+        <h1 className="text-heading-sm font-bold leading-snug text-strong">{info.name}</h1>
       </div>
       <Card className="flex flex-col gap-24 sm:!p-32">
         <dl className="grid grid-cols-2 gap-12 sm:grid-cols-3 sm:gap-16">
@@ -378,7 +378,7 @@ function Fact({ icon: Icon, label, value }: { icon: typeof Clock; label: string;
       <Icon className="mt-[2px] size-[20px] shrink-0 text-brand" aria-hidden />
       <div className="min-w-0">
         <dt className="text-body-sm text-mid-gray">{label}</dt>
-        <dd className="font-numeric text-[18px] font-bold text-strong">{value}</dd>
+        <dd className="font-numeric text-title font-bold text-strong">{value}</dd>
       </div>
     </div>
   );
@@ -1025,14 +1025,14 @@ function QuestionCard({
   return (
     <Card className="flex flex-col gap-24 !p-20 animate-fade-in sm:!p-32 xl:!p-40">
       <div className="flex flex-wrap items-center justify-between gap-8">
-        <span className="text-body-sm font-bold text-mid-gray">
+        <span className="text-body-sm font-semibold text-mid-gray">
           السؤال <bdi dir="ltr" className="font-numeric text-strong">{index + 1}</bdi> من <bdi dir="ltr" className="font-numeric">{total}</bdi>
         </span>
-        <span className="inline-flex items-center rounded-badges bg-purple-haze px-12 py-6 text-body-sm font-bold text-brand">{pointsLabel(q.points)}</span>
+        <span className="inline-flex items-center rounded-badges bg-purple-haze px-12 py-6 text-body-sm font-semibold text-brand">{pointsLabel(q.points)}</span>
       </div>
       <fieldset ref={fieldRef} tabIndex={-1} className="flex min-w-0 flex-col gap-20 focus:outline-none">
         <legend className="sr-only">السؤال {index + 1}</legend>
-        {q.text?.trim() && <p className="whitespace-pre-wrap break-words text-[20px] font-bold leading-[1.9] text-strong sm:text-[24px] xl:text-[26px]">{q.text}</p>}
+        {q.text?.trim() && <p className="whitespace-pre-wrap break-words text-title font-bold leading-[1.9] text-strong sm:text-subheading">{q.text}</p>}
         {q.has_image && (
           <AuthedImage
             path={picturePath(q)}
@@ -1042,7 +1042,7 @@ function QuestionCard({
           />
         )}
         {q.multi && (
-          <p className="flex items-center gap-8 text-body-sm font-bold text-brand">
+          <p className="flex items-center gap-8 text-body-sm font-semibold text-brand">
             <ListChecks className="size-[18px]" aria-hidden />
             اختر كل الإجابات الصحيحة
           </p>
@@ -1053,7 +1053,7 @@ function QuestionCard({
             return (
               <li key={c.id}>
                 <label
-                  className={`flex min-h-[64px] items-center gap-16 rounded-buttons border-2 px-20 py-12 text-[17px] sm:min-h-[72px] sm:px-24 sm:text-[20px] ${
+                  className={`flex min-h-[64px] items-center gap-16 rounded-buttons border-2 px-20 py-12 text-body sm:min-h-[72px] sm:px-24 sm:text-title ${
                     checked ? "border-aubergine bg-purple-haze font-semibold text-strong" : `border-fog text-charcoal ${disabled ? "" : "hover:border-accent-line hover:bg-purple-haze"}`
                   } ${disabled ? "cursor-default opacity-70" : "cursor-pointer"}`}
                 >
@@ -1112,12 +1112,12 @@ function SubmitDialog({
     >
       <div className="flex flex-col gap-12 text-body-sm text-charcoal">
         <p>
-          أجبت عن <bdi dir="ltr" className="font-numeric font-bold text-strong">{total - unanswered.length}</bdi> من{" "}
-          <bdi dir="ltr" className="font-numeric font-bold text-strong">{total}</bdi> سؤال. لا يمكنك تغيير إجاباتك بعد التسليم.
+          أجبت عن <bdi dir="ltr" className="font-numeric font-semibold text-strong">{total - unanswered.length}</bdi> من{" "}
+          <bdi dir="ltr" className="font-numeric font-semibold text-strong">{total}</bdi> سؤال. لا يمكنك تغيير إجاباتك بعد التسليم.
         </p>
         {unanswered.length > 0 && (
           <div className="flex flex-col gap-10 rounded-buttons border border-danger/40 bg-danger-soft p-12">
-            <p className="flex items-start gap-8 font-bold text-danger-fg">
+            <p className="flex items-start gap-8 font-semibold text-danger-fg">
               <AlertCircle className="mt-[2px] size-[16px] shrink-0" aria-hidden />
               لم تجب عن {questionsLabel(unanswered.length)}، ودرجة أي سؤال بلا إجابة صفر.
             </p>
@@ -1129,7 +1129,7 @@ function SubmitDialog({
                   onClick={() => onJump(n)}
                   disabled={busy}
                   aria-label={`انتقل إلى السؤال ${n}`}
-                  className="flex size-[34px] items-center justify-center rounded-[8px] border border-danger/50 bg-pure-white font-numeric text-caption font-bold text-danger-fg hover:bg-purple-haze"
+                  className="flex size-[34px] items-center justify-center rounded-[8px] border border-danger/50 bg-pure-white font-numeric text-caption font-semibold text-danger-fg hover:bg-purple-haze"
                 >
                   {n}
                 </button>
@@ -1229,13 +1229,13 @@ function ResultView({
         {result.score_points != null && (
           <p>
             <bdi dir="ltr" className="font-numeric text-body font-bold text-strong">{pts(result.score_points)}</bdi> من{" "}
-            <bdi dir="ltr" className="font-numeric font-bold text-strong">{pts(result.total_points)}</bdi> درجة
+            <bdi dir="ltr" className="font-numeric font-semibold text-strong">{pts(result.total_points)}</bdi> درجة
           </p>
         )}
         {result.correct != null && (
           <p>
-            أجبت إجابة صحيحة عن <bdi dir="ltr" className="font-numeric font-bold text-strong">{result.correct}</bdi> من{" "}
-            <bdi dir="ltr" className="font-numeric font-bold text-strong">{result.total}</bdi> سؤال
+            أجبت إجابة صحيحة عن <bdi dir="ltr" className="font-numeric font-semibold text-strong">{result.correct}</bdi> من{" "}
+            <bdi dir="ltr" className="font-numeric font-semibold text-strong">{result.total}</bdi> سؤال
           </p>
         )}
         {result.time_spent_seconds != null && (

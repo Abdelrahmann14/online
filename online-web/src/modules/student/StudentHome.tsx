@@ -66,7 +66,7 @@ export function StudentHome() {
               // Beside the grade it changes, so a student on the wrong one spots it.
               <Link
                 to="/user/profile"
-                className="inline-flex min-h-[32px] items-center gap-6 whitespace-nowrap rounded-pills border border-accent-line bg-purple-haze px-12 text-caption font-bold text-brand transition hover:shadow-subtle-2"
+                className="inline-flex min-h-[32px] items-center gap-6 whitespace-nowrap rounded-pills border border-accent-line bg-purple-haze px-12 text-caption font-semibold text-brand transition hover:shadow-subtle-2"
               >
                 <Pencil className="size-[12px] shrink-0" aria-hidden />
                 تغيير الصف
@@ -77,7 +77,7 @@ export function StudentHome() {
         {/* On phones the bottom bar already has it. */}
         <Link
           to="/user/redeem"
-          className="hidden shrink-0 items-center gap-8 rounded-buttons bg-white px-16 py-10 text-body-sm font-bold text-[#1d1c1d] shadow-subtle-2 ring-1 ring-black/5 transition hover:bg-[#ead5f8] md:inline-flex"
+          className="hidden shrink-0 items-center gap-8 rounded-buttons border border-accent-line bg-pure-white px-16 py-10 text-body-sm font-semibold text-brand shadow-subtle-2 transition hover:bg-purple-haze md:inline-flex"
         >
           <Ticket className="size-[16px]" />
           تفعيل كود
@@ -89,7 +89,7 @@ export function StudentHome() {
           title="اختر صفّك الدراسي أولاً"
           hint="تظهر الكورسات حسب صفّك. حدّد صفّك من الملف الشخصي."
           action={
-            <Link to="/user/profile" className="text-body-sm font-bold text-brand hover:underline">
+            <Link to="/user/profile" className="text-body-sm font-semibold text-brand hover:underline">
               افتح الملف الشخصي
             </Link>
           }

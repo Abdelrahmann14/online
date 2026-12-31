@@ -46,7 +46,7 @@ export function MyLecturesPage() {
         actions={
           <Link
             to="/user/redeem"
-            className="inline-flex items-center gap-8 rounded-buttons bg-white px-16 py-10 text-body-sm font-bold text-[#1d1c1d] shadow-subtle-2 ring-1 ring-black/5 transition hover:bg-[#ead5f8]"
+            className="inline-flex items-center gap-8 rounded-buttons border border-accent-line bg-pure-white px-16 py-10 text-body-sm font-semibold text-brand shadow-subtle-2 transition hover:bg-purple-haze"
           >
             <Ticket className="size-[16px]" />
             فعّل كود جديد
@@ -76,10 +76,10 @@ export function MyLecturesPage() {
           hint="اشترِ حصة من صفحة الكورس أو فعّل كود عرض، وستظهر هنا مباشرة."
           action={
             <div className="flex flex-wrap justify-center gap-12">
-              <Link to="/user/redeem" className="text-body-sm font-bold text-brand hover:underline">
+              <Link to="/user/redeem" className="text-body-sm font-semibold text-brand hover:underline">
                 فعّل كود
               </Link>
-              <Link to="/user" className="text-body-sm font-bold text-brand hover:underline">
+              <Link to="/user" className="text-body-sm font-semibold text-brand hover:underline">
                 تصفّح الكورسات
               </Link>
             </div>
@@ -148,7 +148,7 @@ function LectureCard({ lecture: l }: { lecture: MyLecture }) {
       className="group flex h-full flex-col overflow-hidden rounded-cards border border-fog bg-pure-white shadow-card transition hover:border-accent-line hover:shadow-pop"
     >
       <div className="flex items-center justify-between gap-8 bg-purple-haze px-16 py-10 text-caption">
-        <span className="truncate font-bold text-brand">{l.course_name}</span>
+        <span className="truncate font-semibold text-brand">{l.course_name}</span>
         {l.grade_label && <span className="shrink-0 text-mid-gray">{l.grade_label}</span>}
       </div>
 
@@ -176,7 +176,7 @@ function LectureCard({ lecture: l }: { lecture: MyLecture }) {
           تم التفعيل في {formatDate(l.enrolled_at)}
           {SOURCE_LABELS[l.source] && <span className="text-steel"> · {SOURCE_LABELS[l.source]}</span>}
         </p>
-        <span className="inline-flex shrink-0 items-center gap-4 text-body-sm font-bold text-brand">
+        <span className="inline-flex shrink-0 items-center gap-4 text-body-sm font-semibold text-brand">
           ادخل
           <ChevronLeft className="size-[16px] transition group-hover:-translate-x-[3px]" />
         </span>

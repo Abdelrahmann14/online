@@ -482,10 +482,10 @@ function Section({ title, count, hint, children }: { title: string; count?: numb
   return (
     <section className="flex flex-col gap-16 border-t border-fog pt-24 first:border-t-0 first:pt-0">
       <div className="flex flex-col gap-4">
-        <h2 className="flex items-center gap-8 text-subheading font-bold text-strong">
+        <h2 className="flex items-center gap-8 text-title font-bold text-strong">
           {title}
           {count != null && count > 0 && (
-            <span className="rounded-pills bg-purple-haze px-10 py-[2px] font-numeric text-caption font-bold text-brand">{count}</span>
+            <span className="rounded-pills bg-purple-haze px-10 py-[2px] font-numeric text-caption font-semibold text-brand">{count}</span>
           )}
         </h2>
         {hint && <p className="text-body-sm text-mid-gray">{hint}</p>}
@@ -569,7 +569,7 @@ function ContentCard({
         )}
         <span className="flex size-[36px] shrink-0 items-center justify-center rounded-buttons bg-purple-haze text-brand">{icon}</span>
         <div className="min-w-0 flex-1">
-          <h3 className="line-clamp-2 text-body-sm font-bold text-strong [overflow-wrap:anywhere]">{title}</h3>
+          <h3 className="line-clamp-2 text-body-sm font-semibold text-strong [overflow-wrap:anywhere]">{title}</h3>
           <p className="text-caption text-mid-gray">{kind}</p>
         </div>
         <div className="flex shrink-0 items-center gap-[2px]">
@@ -635,7 +635,7 @@ function VideoCard({
             </span>
           </span>
           {v.duration_seconds != null && v.duration_seconds > 0 && (
-            <bdi dir="ltr" className="absolute bottom-8 end-8 rounded-[6px] bg-black/75 px-6 py-[2px] font-numeric text-[12px] font-bold text-white">
+            <bdi dir="ltr" className="absolute bottom-8 end-8 rounded-[6px] bg-black/75 px-6 py-[2px] font-numeric text-eyebrow font-semibold text-white">
               {formatClock(v.duration_seconds)}
             </bdi>
           )}
@@ -689,7 +689,7 @@ function ExamCard({ item, step, sort, onOpen, onEdit, onDelete, state }: { item:
         <Meta label="الإجابات الصحيحة" value={e.answers_mode === "last_attempt" ? "بعد آخر محاولة" : "بعد كل محاولة"} />
       )}
       {onOpen && (
-        <p className="mt-auto flex items-center gap-4 pt-4 text-caption font-bold text-brand">
+        <p className="mt-auto flex items-center gap-4 pt-4 text-caption font-semibold text-brand">
           اضغط لإدارة الأسئلة
           <ChevronLeft className="size-[14px] transition group-hover:-translate-x-[2px]" />
         </p>
@@ -702,7 +702,7 @@ function Meta({ label, value }: { label: string; value: string }) {
   return (
     <p className="flex items-center justify-between gap-8 text-body-sm">
       <span className="text-mid-gray">{label}</span>
-      <span className="font-numeric font-bold text-strong">{value}</span>
+      <span className="font-numeric font-semibold text-strong">{value}</span>
     </p>
   );
 }
@@ -897,7 +897,7 @@ function HintChoice<T extends string>({ id, label, options, value, onChange }: {
               onClick={() => onChange(o.value)}
               onKeyDown={(ev) => onKey(ev, i)}
               className={`rounded-buttons px-12 py-8 text-body-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40 disabled:pointer-events-none disabled:opacity-50 ${
-                on ? "bg-purple-haze font-bold text-brand" : "text-mid-gray hover:bg-purple-haze hover:text-strong"
+                on ? "bg-purple-haze font-semibold text-brand" : "text-mid-gray hover:bg-purple-haze hover:text-strong"
               }`}
             >
               {o.label}
@@ -970,7 +970,7 @@ function LimitChoice({ id, label, value, onChange }: { id: string; label: string
               onClick={() => onChange(o.value)}
               onKeyDown={(ev) => onKey(ev, i)}
               className={`rounded-buttons px-12 py-8 text-body-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40 ${
-                on ? "bg-purple-haze font-bold text-brand" : "text-mid-gray hover:text-strong"
+                on ? "bg-purple-haze font-semibold text-brand" : "text-mid-gray hover:text-strong"
               }`}
             >
               {o.label}

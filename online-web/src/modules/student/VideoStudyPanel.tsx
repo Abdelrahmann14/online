@@ -173,14 +173,14 @@ function NotesTab({
       {notes.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-12">
           <p className="text-body-sm text-charcoal">
-            <bdi dir="ltr" className="font-numeric font-bold text-strong">{notes.length}</bdi>{" "}
+            <bdi dir="ltr" className="font-numeric font-semibold text-strong">{notes.length}</bdi>{" "}
             {notes.length === 1 ? "ملاحظة" : notes.length <= 10 ? "ملاحظات" : "ملاحظة"} على هذا الفيديو
           </p>
           <button
             type="button"
             onClick={exportPdf}
             disabled={exporting}
-            className="inline-flex items-center gap-6 rounded-[8px] px-8 py-6 text-body-sm font-bold text-brand transition hover:bg-purple-haze disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40"
+            className="inline-flex items-center gap-6 rounded-[8px] px-8 py-6 text-body-sm font-semibold text-brand transition hover:bg-purple-haze disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40"
           >
             {exporting ? <Loader2 className="size-[16px] animate-spin" aria-hidden /> : <Download className="size-[16px]" aria-hidden />}
             تنزيل ملخص PDF
@@ -406,7 +406,7 @@ function QuestionsTab({ lectureId, itemId, player }: { lectureId: string; itemId
 /* ───────────────────────────── Bits ───────────────────────────── */
 
 function TimeChip({ seconds, onSeek }: { seconds: number; onSeek?: (s: number) => void }) {
-  const cls = "mb-4 inline-flex items-center gap-4 rounded-pills bg-purple-haze px-8 py-[2px] text-[12px] font-bold text-brand";
+  const cls = "mb-4 inline-flex items-center gap-4 rounded-pills bg-purple-haze px-8 py-[2px] text-eyebrow font-semibold text-brand";
   const body = (
     <>
       <Clock className="size-[12px]" aria-hidden />
@@ -489,7 +489,7 @@ function AutoTextarea({
       onKeyDown={onKey}
       className={
         bare
-          ? "block min-h-[72px] w-full resize-none bg-transparent px-16 pb-4 pt-12 text-[15px] leading-relaxed text-strong outline-none placeholder:text-steel"
+          ? "block min-h-[72px] w-full resize-none bg-transparent px-16 pb-4 pt-12 text-body leading-relaxed text-strong outline-none placeholder:text-steel"
           : "field-box min-h-[64px] w-full resize-none leading-relaxed"
       }
     />

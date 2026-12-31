@@ -102,7 +102,7 @@ export function PublicLayout() {
                 key={l.href}
                 href={l.href}
                 onClick={glide}
-                className="whitespace-nowrap rounded-pills px-8 py-10 text-body-sm font-semibold text-on-ink transition hover:bg-nav-hover hover:text-nav-hover-fg max-[860px]:px-4 max-[860px]:text-[13px] lg:px-16"
+                className="whitespace-nowrap rounded-pills px-8 py-10 text-body-sm font-semibold text-on-ink transition hover:bg-nav-hover hover:text-nav-hover-fg max-[860px]:px-4 max-[860px]:text-caption lg:px-16"
               >
                 {l.label}
               </a>
@@ -113,7 +113,7 @@ export function PublicLayout() {
             {signedIn ? (
               <Link
                 to={isAdmin ? "/admin" : "/user"}
-                className="inline-flex items-center gap-8 whitespace-nowrap rounded-buttons bg-gold px-12 py-10 text-body-sm font-bold text-ink max-[374px]:px-8 max-[374px]:text-[12px] transition hover:bg-gold-deep hover:text-white sm:px-16"
+                className="inline-flex items-center gap-8 whitespace-nowrap rounded-buttons bg-gold px-12 py-10 text-body-sm font-semibold text-ink max-[374px]:px-8 max-[374px]:text-eyebrow transition hover:bg-gold-deep hover:text-white sm:px-16"
               >
                 {isAdmin ? "لوحة التحكم" : "حسابي"}
               </Link>
@@ -121,14 +121,14 @@ export function PublicLayout() {
               <>
                 <Link
                   to="/login"
-                  className="inline-flex items-center gap-6 whitespace-nowrap rounded-buttons px-8 py-10 text-body-sm font-bold text-white max-[374px]:px-4 max-[374px]:text-[12px] transition sm:px-12 hover:bg-nav-hover hover:text-nav-hover-fg"
+                  className="inline-flex items-center gap-6 whitespace-nowrap rounded-buttons px-8 py-10 text-body-sm font-semibold text-white max-[374px]:px-4 max-[374px]:text-eyebrow transition sm:px-12 hover:bg-nav-hover hover:text-nav-hover-fg"
                 >
                   <LogIn className="hidden size-[16px] sm:block" />
                   تسجيل الدخول
                 </Link>
                 <Link
                   to="/signup"
-                  className="inline-flex items-center gap-8 whitespace-nowrap rounded-buttons bg-gold px-12 py-10 text-body-sm font-bold text-ink max-[374px]:px-8 max-[374px]:text-[12px] transition hover:bg-gold-deep hover:text-white sm:px-16"
+                  className="inline-flex items-center gap-8 whitespace-nowrap rounded-buttons bg-gold px-12 py-10 text-body-sm font-semibold text-ink max-[374px]:px-8 max-[374px]:text-eyebrow transition hover:bg-gold-deep hover:text-white sm:px-16"
                 >
                   إنشاء حساب
                 </Link>

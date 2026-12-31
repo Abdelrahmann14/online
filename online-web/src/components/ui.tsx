@@ -53,7 +53,7 @@ export function Button({
   ...rest
 }: ButtonProps) {
   const base =
-    "inline-flex items-center justify-center gap-8 rounded-buttons px-20 py-10 text-body-sm font-bold transition-all duration-150 active:translate-y-px disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas";
+    "inline-flex items-center justify-center gap-8 rounded-buttons px-20 py-10 text-body-sm font-semibold transition-all duration-150 active:translate-y-px disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-info/60 focus-visible:ring-offset-2 focus-visible:ring-offset-canvas";
   const solid = "shadow-[0_2px_8px_-1px_rgba(29,28,29,0.3)] hover:shadow-[0_4px_14px_-2px_rgba(29,28,29,0.38)] hover:-translate-y-px";
   const styles = {
     primary: `bg-aubergine text-white ${solid} hover:bg-plum-shadow`,
@@ -223,7 +223,7 @@ export function LogoFill({ size = 120 }: { size?: number }) {
   if (!site.hubImage) {
     return (
       <span
-        className="flex items-center justify-center rounded-cards bg-gold text-heading font-extrabold text-ink animate-soft-pulse"
+        className="flex items-center justify-center rounded-cards bg-gold text-heading font-bold text-ink animate-soft-pulse"
         style={{ width: size * 0.6, height: size * 0.6 }}
         aria-hidden
       >
@@ -866,7 +866,7 @@ export function Table<T>({
         <thead>
           <tr className="bg-table-head text-start">
             {columns.map((c, i) => (
-              <th key={i} className={`whitespace-nowrap px-16 py-12 text-start text-caption font-bold text-table-head-fg ${c.className ?? ""}`}>
+              <th key={i} className={`whitespace-nowrap px-16 py-12 text-start text-caption font-semibold text-table-head-fg ${c.className ?? ""}`}>
                 {c.header}
               </th>
             ))}
@@ -971,7 +971,7 @@ export function TableBar({
     <div className="mb-12 flex flex-wrap items-center justify-between gap-12">
       {label && total != null ? (
         <p className="text-body-sm text-mid-gray">
-          {label}: <span className="font-numeric font-bold text-strong">{total.toLocaleString("en-US")}</span>
+          {label}: <span className="font-numeric font-semibold text-strong">{total.toLocaleString("en-US")}</span>
         </p>
       ) : (
         <span />
@@ -1034,7 +1034,7 @@ export function Pagination({
                 aria-current={p === current ? "page" : undefined}
                 className={`${cell} ${
                   p === current
-                    ? "bg-aubergine font-bold text-white"
+                    ? "bg-aubergine font-semibold text-white"
                     : "border border-fog text-charcoal hover:bg-purple-haze"
                 }`}
               >
@@ -1127,7 +1127,7 @@ export function Tabs({
           onClick={() => onChange(t.id)}
           className={`border-b-2 px-16 py-10 text-body-sm transition max-sm:min-w-0 max-sm:flex-auto max-sm:px-6 sm:shrink-0 sm:whitespace-nowrap ${
             active === t.id
-              ? "border-aubergine font-bold text-brand"
+              ? "border-aubergine font-semibold text-brand"
               : "border-transparent text-mid-gray hover:text-charcoal"
           }`}
         >
@@ -1196,7 +1196,7 @@ export function BackLink({
   className?: string;
 }) {
   const navigate = useNavigate();
-  const cls = `inline-flex h-[40px] w-fit max-w-full shrink-0 items-center gap-8 rounded-[10px] border border-carbon/20 bg-pure-white pe-16 ps-6 text-body-sm font-bold text-strong shadow-subtle-2 hover:border-aubergine/50 hover:bg-purple-haze focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40 disabled:pointer-events-none disabled:opacity-50 ${className}`;
+  const cls = `inline-flex h-[40px] w-fit max-w-full shrink-0 items-center gap-8 rounded-[10px] border border-carbon/20 bg-pure-white pe-16 ps-6 text-body-sm font-semibold text-strong shadow-subtle-2 hover:border-aubergine/50 hover:bg-purple-haze focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-aubergine/40 disabled:pointer-events-none disabled:opacity-50 ${className}`;
   const body = (
     <>
       {/* RTL: "back" points to the right (the reading start). */}
@@ -1237,7 +1237,7 @@ export function PageHeader({
       {back && <BackLink to={back.to} label={back.label} />}
       <div className="flex flex-wrap items-end justify-between gap-12">
         <div className="flex min-w-0 flex-col gap-4">
-          {eyebrow && <span className="text-eyebrow font-bold tracking-wide text-gold-fg">{eyebrow}</span>}
+          {eyebrow && <span className="text-caption font-semibold text-mid-gray">{eyebrow}</span>}
           <h1 className="text-subheading font-bold text-strong">{title}</h1>
         </div>
         {actions && <div className="flex flex-wrap items-center gap-8">{actions}</div>}
@@ -1478,7 +1478,7 @@ export function EmptyState({
       <span className="flex size-[48px] items-center justify-center rounded-pills bg-purple-haze text-brand">
         <Icon className="size-[22px]" aria-hidden />
       </span>
-      <p className="text-body-sm font-bold text-strong">{title}</p>
+      <p className="text-body-sm font-semibold text-strong">{title}</p>
       {hint && <p className="max-w-[26rem] text-caption text-mid-gray">{hint}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
@@ -1502,7 +1502,7 @@ export function ErrorState({
       <span className="flex size-[48px] items-center justify-center rounded-pills bg-danger-soft text-danger-fg">
         <Icon className="size-[22px]" aria-hidden />
       </span>
-      <p className="text-body-sm font-bold text-strong">{message}</p>
+      <p className="text-body-sm font-semibold text-strong">{message}</p>
       {e?.detail && <p className="max-w-[28rem] text-caption text-mid-gray">{e.detail}</p>}
       {onRetry && (
         <Button variant="outline" onClick={onRetry} className="mt-4">

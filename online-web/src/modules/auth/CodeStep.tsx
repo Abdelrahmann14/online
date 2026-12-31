@@ -99,7 +99,7 @@ export function CodeStep({
     <div className="flex flex-col gap-20">
       <p className="text-body-sm text-charcoal">
         أرسلنا كودًا من 6 أرقام على واتساب إلى الرقم{" "}
-        <span dir="ltr" className="whitespace-nowrap font-numeric font-bold text-strong">
+        <span dir="ltr" className="whitespace-nowrap font-numeric font-semibold text-strong">
           {current.phone}
         </span>
       </p>
@@ -130,7 +130,7 @@ export function CodeStep({
             )
           ) : (
             <>
-              ينتهي الكود خلال <span className="font-numeric font-bold text-strong">{seconds}</span> ثانية
+              ينتهي الكود خلال <span className="font-numeric font-semibold text-strong">{seconds}</span> ثانية
             </>
           )}
         </p>
@@ -138,7 +138,7 @@ export function CodeStep({
           type="button"
           onClick={onEdit}
           disabled={busy != null}
-          className="text-body-sm font-bold text-brand hover:underline disabled:opacity-50"
+          className="text-body-sm font-semibold text-brand hover:underline disabled:opacity-50"
         >
           {editLabel}
         </button>
