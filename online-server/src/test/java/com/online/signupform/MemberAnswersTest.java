@@ -81,13 +81,13 @@ class MemberAnswersTest {
                 .isInstanceOf(FieldValidationException.class);
     }
 
+    /** Some families have one number (owner, 2026-12-31). */
     @Test
-    void anUnchangedParentNumberIsStillNotTheStudentsOwn() {
-        field("parent_phone", "phone", null, "01112345678");
-        member.setPhone("01112345678"); // changed in the same save
-        assertThatThrownBy(() -> service.updateAnswers(member, Map.of("parent_phone", "01112345678")))
-                .hasMessageContaining("ولي الأمر");
-        verify(values, never()).save(any());
+    void theParentsNumberMayBeTheStudentsOwn() {
+        field("parent_phone", "phone", null, "01012345678");
+        member.setPhone("01112345678");
+        service.updateAnswers(member, Map.of("parent_phone", "01112345678"));
+        assertThat(stored.get(0).getValue()).isEqualTo("01112345678");
     }
 
     @Test

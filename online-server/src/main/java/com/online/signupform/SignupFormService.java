@@ -41,8 +41,9 @@ import java.util.stream.Collectors;
 @Service
 public class SignupFormService {
 
-    /** Seeded fields the rules know by key (V6): the parent's number must be
-     *  another number, and the school is the one answer a student may change. */
+    /** Seeded fields the rules know by key (V6): the parent's number is checked on
+     *  WhatsApp too (it may be the student's own: some families have one number),
+     *  and the school is the one answer a student may change. */
     public static final String PARENT_PHONE = "parent_phone";
     public static final String SCHOOL = "school";
 
@@ -78,7 +79,7 @@ public class SignupFormService {
      * the caller) are merged so the student sees everything in one round trip.
      */
     @Transactional(readOnly = true)
-    public Answers validate(Map<String, Object> answers, String studentPhone, Map<String, String> preErrors) {
+    public Answers validate(Map<String, Object> answers, Map<String, String> preErrors) {
         Map<String, String> errors = new LinkedHashMap<>(preErrors);
         Map<SignupField, String> out = new LinkedHashMap<>();
         for (SignupField f : fields.findByEnabledTrueOrderBySortOrderAscCreatedAtAsc()) {
@@ -92,9 +93,6 @@ public class SignupFormService {
                                 : f.getLabel() + " مطلوب");
                     }
                     continue;
-                }
-                if (PARENT_PHONE.equals(f.getFieldKey()) && v.equals(studentPhone)) {
-                    throw new Invalid("رقم ولي الأمر يجب أن يختلف عن رقمك");
                 }
                 out.put(f, v);
             } catch (Invalid e) {
@@ -142,14 +140,6 @@ public class SignupFormService {
                     return new ExtraField(view(f), raw(f, stored), stored == null ? null : display(f, stored));
                 })
                 .toList();
-    }
-
-    /** The member's parent's mobile, or null. */
-    @Transactional(readOnly = true)
-    public String parentPhone(UUID userId) {
-        return values.findByUserId(userId).stream()
-                .filter(v -> fields.findById(v.getFieldId()).filter(f -> PARENT_PHONE.equals(f.getFieldKey())).isPresent())
-                .map(UserFieldValue::getValue).findFirst().orElse(null);
     }
 
     /** Several members' answers as readable lines, in form order. */
@@ -204,9 +194,6 @@ public class SignupFormService {
                     }
                     if (answered) clear.add(row);
                     return;
-                }
-                if (PARENT_PHONE.equals(f.getFieldKey()) && v.equals(user.getPhone())) {
-                    throw new Invalid("رقم ولي الأمر يجب أن يختلف عن رقم الطالب");
                 }
                 set.put(f, v);
             } catch (Invalid e) {

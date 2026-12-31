@@ -72,6 +72,17 @@ public final class SignupDtos {
     public record SignupOptions(boolean enabled, List<SignupGrade> grades, List<FieldView> fields,
                                 boolean verify_whatsapp) {}
 
+    public record NumberBody(
+            @NotBlank(message = "رقم الموبايل مطلوب")
+            @Pattern(regexp = PhoneNumbers.MOBILE, message = "رقم الموبايل غير صحيح (11 رقماً يبدأ بـ 01)") String phone) {
+        public NumberBody {
+            phone = PhoneNumbers.normalize(phone);
+        }
+    }
+
+    /** Whether a number is on WhatsApp; null = no word about it now. */
+    public record NumberAnswer(Boolean on_whatsapp) {}
+
     /**
      * How far a signup got. {@code step}: "code" = type the code just sent
      * ({@code code} is set), "review" = the account waits for staff,

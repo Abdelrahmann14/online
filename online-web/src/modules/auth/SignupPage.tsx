@@ -6,7 +6,7 @@ import { useAuth } from "@/auth/AuthContext";
 import { useAdminHome } from "@/pages/AdminLayout";
 import type { CodeSent, SignupBody, SignupGrade, SignupOptions, SignupResult } from "@/auth/types";
 import { BackLink, Button, ErrorState, Field, FieldError, FloatField, Loader } from "@/components/ui";
-import { Check, ChevronLeft, Lock, LogIn } from "@/components/icons";
+import { Check, ChevronLeft, CircleCheck, Loader2, Lock, LogIn } from "@/components/icons";
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { groupByStage } from "@/lib/grades";
 import { AuthShell, PasswordInput } from "./AuthShell";
@@ -124,7 +124,7 @@ function validate(f: Core, answers: Answers, fields: FormField[]): Record<string
   if (!f.phone) e.phone = "رقم الموبايل مطلوب";
   else if (f.phone.length < 11) e.phone = "رقم الموبايل 11 رقماً";
   else if (!MOBILE.test(f.phone)) e.phone = "رقم الموبايل يبدأ بـ 010 أو 011 أو 012 أو 015";
-  for (const field of fields) e[field.key] = validateField(field, answers[field.key], f.phone);
+  for (const field of fields) e[field.key] = validateField(field, answers[field.key]);
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(e)) if (v) out[k] = v;
   return out;
@@ -192,6 +192,23 @@ function clearDraft() {
     /* ignore */
   }
 }
+
+/** Whether a number is on WhatsApp, asked as soon as it is typed whole. Undefined while
+ *  asking or not asked; null = no word (then sending the form settles it). */
+function useOnWhatsApp(number: unknown, enabled: boolean) {
+  const phone = typeof number === "string" && MOBILE.test(number) ? number : "";
+  const q = useQuery({
+    queryKey: ["on-whatsapp", phone],
+    queryFn: () => api.post<{ on_whatsapp: boolean | null }>("/auth/signup/numbers", { phone }).then((r) => r.on_whatsapp),
+    enabled: enabled && !!phone,
+    retry: false,
+    // As long as the server trusts a "no": the student may install WhatsApp and come back.
+    staleTime: (query) => (query.state.data == null ? 0 : 10 * 60_000),
+  });
+  return { asking: q.isFetching, on: q.data };
+}
+const NOT_ON_WHATSAPP = "هذا الرقم غير مسجّل على واتساب. اكتب رقمًا عليه واتساب";
+const PARENT_PHONE = "parent_phone";
 
 /* The code being waited for. A phone may drop this page while WhatsApp is open
    on top of it: coming back lands on the same code, not on an empty form. */
@@ -303,6 +320,10 @@ export function SignupPage() {
     if (step !== 3) headingRef.current?.focus();
   }, [step]);
 
+  const verify = !!optionsQ.data?.verify_whatsapp;
+  const phoneWa = useOnWhatsApp(form.phone, verify && step === 2);
+  const parentWa = useOnWhatsApp(answers[PARENT_PHONE], verify && step === 2 && fields.some((f) => f.key === PARENT_PHONE));
+
   const clientErrors = useMemo(() => validate(form, answers, fields), [form, answers, fields]);
   const step2Keys = useMemo(() => [...STEP2_CORE, ...fields.map((f) => f.key)], [fields]);
 
@@ -330,6 +351,7 @@ export function SignupPage() {
   /** Server message first; client message once the field was left or the step submitted. */
   function errorFor(k: string): string | undefined {
     if (serverErrors[k]) return serverErrors[k];
+    if ((k === "phone" && phoneWa.on === false) || (k === PARENT_PHONE && parentWa.on === false)) return NOT_ON_WHATSAPP;
     if (touched[k] || tried[stepOf(k)]) return clientErrors[k];
     return undefined;
   }
@@ -475,7 +497,6 @@ export function SignupPage() {
   }
 
   const closed = optionsQ.data && !optionsQ.data.enabled;
-  const verify = !!optionsQ.data?.verify_whatsapp;
   const steps = verify || step === 3 ? [...STEPS, CODE_STEP] : STEPS;
 
   if (inReview) {
@@ -714,9 +735,10 @@ export function SignupPage() {
                   onBlur={() => touch("phone")}
                   error={errorFor("phone")}
                 />
+                {!errorFor("phone") && <WhatsAppMark {...phoneWa} />}
                 {verify && !errorFor("phone") && (
                   <p className="text-caption text-mid-gray">
-                    رقمك ورقم ولي الأمر يجب أن يكون عليهما واتساب. سنرسل كودًا إلى رقمك لتأكيده.
+                    رقمك ورقم ولي الأمر يجب أن يكون عليهما واتساب، ويمكن أن يكونا رقمًا واحدًا. سنرسل كودًا إلى رقمك لتأكيده.
                   </p>
                 )}
               </div>
@@ -724,7 +746,7 @@ export function SignupPage() {
               {fields.length > 0 && (
                 <div className="grid grid-cols-1 gap-16 sm:grid-cols-2">
                   {fields.map((f) => (
-                    <div key={f.key} className={WIDE_TYPES.has(f.type) ? "sm:col-span-2" : ""}>
+                    <div key={f.key} className={`flex flex-col gap-6 ${WIDE_TYPES.has(f.type) ? "sm:col-span-2" : ""}`}>
                       <DynamicField
                         field={f}
                         value={answers[f.key]}
@@ -732,6 +754,7 @@ export function SignupPage() {
                         onBlur={() => touch(f.key)}
                         error={errorFor(f.key)}
                       />
+                      {f.key === PARENT_PHONE && !errorFor(f.key) && <WhatsAppMark {...parentWa} />}
                     </div>
                   ))}
                 </div>
@@ -754,6 +777,25 @@ export function SignupPage() {
 }
 
 /* ───────────────────────────── pieces ───────────────────────────── */
+
+/** Under a number: being looked up, or found on WhatsApp. "Not found" is the field's error. */
+function WhatsAppMark({ asking, on }: ReturnType<typeof useOnWhatsApp>) {
+  return (
+    <p role="status" className={`flex items-center gap-6 text-caption empty:hidden ${asking ? "text-mid-gray" : "font-semibold text-success-fg"}`}>
+      {asking ? (
+        <>
+          <Loader2 className="size-[16px] shrink-0 animate-spin" aria-hidden />
+          نتأكد من وجود واتساب على الرقم
+        </>
+      ) : on ? (
+        <>
+          <CircleCheck className="size-[16px] shrink-0" aria-hidden />
+          الرقم عليه واتساب
+        </>
+      ) : null}
+    </p>
+  );
+}
 
 function FormError({ message }: { message: string }) {
   return (

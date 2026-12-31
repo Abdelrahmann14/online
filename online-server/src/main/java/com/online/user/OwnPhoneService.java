@@ -5,7 +5,6 @@ import com.online.auth.signup.SignupSettings;
 import com.online.common.exception.FieldValidationException;
 import com.online.common.exception.ResourceNotFoundException;
 import com.online.common.exception.TooManyAttemptsException;
-import com.online.signupform.SignupFormService;
 import com.online.user.entity.AppUser;
 import com.online.user.repository.UserRepository;
 import com.online.whatsapp.PhoneCodeService;
@@ -30,16 +29,14 @@ import java.util.UUID;
 public class OwnPhoneService {
 
     private final UserRepository users;
-    private final SignupFormService form;
     private final SignupSettings settings;
     private final PhoneCodeService codes;
     private final SignupRateLimiter limiter;
     private final TransactionTemplate tx;
 
-    public OwnPhoneService(UserRepository users, SignupFormService form, SignupSettings settings,
-                           PhoneCodeService codes, SignupRateLimiter limiter, PlatformTransactionManager txManager) {
+    public OwnPhoneService(UserRepository users, SignupSettings settings, PhoneCodeService codes,
+                           SignupRateLimiter limiter, PlatformTransactionManager txManager) {
         this.users = users;
-        this.form = form;
         this.settings = settings;
         this.codes = codes;
         this.limiter = limiter;
@@ -80,9 +77,6 @@ public class OwnPhoneService {
     private void check(AppUser u, String phone) {
         if (phone.equals(u.getPhone())) {
             throw new FieldValidationException(HttpStatus.UNPROCESSABLE_ENTITY, "phone", "هذا هو رقمك الحالي");
-        }
-        if (phone.equals(form.parentPhone(u.getId()))) {
-            throw new FieldValidationException(HttpStatus.UNPROCESSABLE_ENTITY, "phone", "رقمك يجب أن يختلف عن رقم ولي الأمر");
         }
     }
 

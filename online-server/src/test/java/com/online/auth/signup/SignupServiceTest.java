@@ -78,7 +78,7 @@ class SignupServiceTest {
         SignupFormService form = signupForm;
         SignupField parent = new SignupField();
         parent.setFieldKey("parent_phone");
-        when(form.validate(anyMap(), eq(PHONE), anyMap()))
+        when(form.validate(anyMap(), anyMap()))
                 .thenReturn(new SignupFormService.Answers(Map.of(parent, PARENT)));
         when(users.findByEmailIgnoreCase(anyString())).thenReturn(Optional.empty());
         when(form.asSent(any())).thenReturn(Map.of("parent_phone", PARENT));
@@ -146,6 +146,16 @@ class SignupServiceTest {
         InOrder order = inOrder(codes, users);
         order.verify(codes).spend(sent.id());
         order.verify(users).saveAndFlush(any());
+    }
+
+    @Test
+    void aTypedNumberIsLookedUpOnlyWhileTheCheckIsOn() {
+        when(codes.onWhatsApp(PHONE)).thenReturn(false);
+        when(settings.get()).thenReturn(new Rules(false, true));
+        assertThat(service.onWhatsApp(PHONE)).isNull();
+        verifyNoInteractions(codes);
+        when(settings.get()).thenReturn(new Rules(true, true));
+        assertThat(service.onWhatsApp(PHONE)).isFalse();
     }
 
     @Test

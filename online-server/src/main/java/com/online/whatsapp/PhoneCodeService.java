@@ -78,6 +78,15 @@ public class PhoneCodeService {
         this.tx = new TransactionTemplate(txManager);
     }
 
+    /** For showing while the form is filled in, so it never throws: null = no word about it. */
+    public Boolean onWhatsApp(String phone) {
+        try {
+            return whatsapp.check(List.of(phone)).get(phone);
+        } catch (WhatsAppException e) {
+            return null; // sending the form asks again, and says why it can't
+        }
+    }
+
     /** Refuses the numbers ({field: number}) that are not on WhatsApp, each under its own field. */
     public void requireOnWhatsApp(Map<String, String> numbers) {
         Map<String, Boolean> found;

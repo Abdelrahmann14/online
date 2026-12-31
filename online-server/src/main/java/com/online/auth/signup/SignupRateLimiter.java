@@ -8,10 +8,12 @@ import java.time.Instant;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * In-memory per-IP guard for the public signup. Two fixed-window counters:
+ * In-memory per-IP guard for the public signup. Three fixed-window counters:
  *   - created : accounts created (stops mass account creation)
  *   - tried   : any submission that reached the service (stops probing which
  *               emails are registered through the "already used" answer)
+ *   - asked   : numbers looked up on WhatsApp while typing (the linked number
+ *               may only ask about so many an hour, for everybody together)
  * {@link #tryReserve} takes a slot on both atomically (inside the map's
  * compute) BEFORE the account is created, so a parallel burst can't pass the
  * check together and all create; a failed creation gives its "created" slot
@@ -24,14 +26,17 @@ public class SignupRateLimiter {
 
     private final ConcurrentHashMap<String, Window> created = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, Window> tried = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Window> asked = new ConcurrentHashMap<>();
     private final Duration window;
     private final int maxCreated;
     private final int maxTried;
+    private final int maxAsked;
 
     public SignupRateLimiter(SignupProperties props) {
         this.window = Duration.ofMinutes(props.windowMinutes());
         this.maxCreated = props.perIpMax();
         this.maxTried = props.perIpMax() * 4;
+        this.maxAsked = props.perIpMax() * 6; // two numbers an account, and room for mistyped ones
     }
 
     /** Counts this submission and reserves one account; false = over a limit (nothing counted). */
@@ -48,6 +53,11 @@ public class SignupRateLimiter {
     /** Counts one try only (no account): changing a number or a password. */
     public boolean tryAttempt(String key) {
         return take(tried, key, maxTried, Instant.now());
+    }
+
+    /** Counts one number looked up while the form is filled in; false = no more for now. */
+    public boolean tryNumber(String ip) {
+        return take(asked, ip, maxAsked, Instant.now());
     }
 
     /** An account whose slot was given back while its number was being confirmed. */

@@ -46,8 +46,8 @@ export function AuthShell({
 }
 
 /** The teacher, standing on the panel's bottom edge, in front of a «shamsa»: the
- *  medallion of Arabic manuscripts, with the alphabet turning slowly around his
- *  head and big quiet letters on the wall behind. Everything is placed relative
+ *  medallion of Arabic manuscripts, with the alphabet around his head
+ *  and big quiet letters on the wall behind. Everything is placed relative
  *  to the photo, centred on the face, so it stays behind it at every size. */
 function TeacherPortrait({ className = "bottom-0 w-[min(112%,97vh)]" }: { className?: string }) {
   return (

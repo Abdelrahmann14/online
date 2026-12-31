@@ -209,8 +209,8 @@ export function livePicks(f: FormField, v: AnswerValue | undefined): AnswerValue
   return f.type === "multiselect" && Array.isArray(v) ? v.filter((o) => f.options.includes(o)) : v;
 }
 
-/** Same rules and wording as the server. `studentPhone` enforces parent ≠ student. */
-export function validateField(f: FormField, answer: AnswerValue | undefined, studentPhone?: string): string | undefined {
+/** Same rules and wording as the server. */
+export function validateField(f: FormField, answer: AnswerValue | undefined): string | undefined {
   const v = livePicks(f, answer);
   if (isEmpty(v)) {
     if (!f.required) return undefined;
@@ -220,9 +220,7 @@ export function validateField(f: FormField, answer: AnswerValue | undefined, stu
   const s = String(v).trim();
   switch (f.type) {
     case "phone":
-      if (!MOBILE.test(s)) return `${f.label}: رقم غير صحيح (11 رقماً يبدأ بـ 01)`;
-      if (f.key === "parent_phone" && studentPhone && s === studentPhone) return "رقم ولي الأمر يجب أن يختلف عن رقمك";
-      return undefined;
+      return MOBILE.test(s) ? undefined : `${f.label}: رقم غير صحيح (11 رقماً يبدأ بـ 01)`;
     case "email":
       return EMAIL.test(s) && s.length <= 190 ? undefined : `${f.label}: بريد إلكتروني غير صالح`;
     case "number": {

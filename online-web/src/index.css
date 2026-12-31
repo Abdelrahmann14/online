@@ -816,7 +816,9 @@ textarea:focus-visible {
 }
 
 /* The «shamsa» behind the teacher on login/signup. Each layer is one colour cut
-   out by its drawing (public/auth), so all of it follows the theme. */
+   out by its drawing (public/auth), so all of it follows the theme. Nothing in it
+   moves: while the letters turned, Chrome slid the rest of the drawing sideways
+   (seen at 125% screen scaling). */
 .shamsa-layer {
   -webkit-mask: var(--drawing) center / contain no-repeat;
   mask: var(--drawing) center / contain no-repeat;
@@ -845,16 +847,6 @@ textarea:focus-visible {
 .shamsa-alphabet {
   --drawing: url("/auth/letter-ring.svg");
   background: var(--color-gold);
-}
-@media (prefers-reduced-motion: no-preference) {
-  .shamsa-alphabet {
-    animation: shamsa-turn 240s linear infinite;
-  }
-}
-@keyframes shamsa-turn {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 /* Calligraphy outlines behind the end of the landing page. The drawing is a mask

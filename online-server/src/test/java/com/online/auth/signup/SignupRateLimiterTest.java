@@ -50,6 +50,13 @@ class SignupRateLimiterTest {
     }
 
     @Test
+    void lookingNumbersUpHasItsOwnLimit() {
+        for (int i = 0; i < 30; i++) assertThat(limiter.tryNumber("4.4.4.4")).isTrue();
+        assertThat(limiter.tryNumber("4.4.4.4")).isFalse();
+        assertThat(limiter.tryReserve("4.4.4.4")).isTrue(); // the form can still be sent
+    }
+
+    @Test
     void failedSubmissionsStillCountAgainstTheProbeLimit() {
         // e.g. 20 "this email is already registered" answers
         for (int i = 0; i < 20; i++) {

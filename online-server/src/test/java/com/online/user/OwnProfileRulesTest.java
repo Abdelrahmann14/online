@@ -51,7 +51,6 @@ class OwnProfileRulesTest {
 
     private static final String OLD = "01012345678";
     private static final String NEW = "01212345678";
-    private static final String PARENT = "01112345678";
 
     private final UserRepository users = mock(UserRepository.class);
     private final GradeRepository grades = mock(GradeRepository.class);
@@ -68,7 +67,7 @@ class OwnProfileRulesTest {
         service = new UserService(users, mock(RoleRepository.class), mock(PermissionRepository.class), grades,
                 mock(PasswordEncoder.class), mock(PermissionService.class), form, new GrantGuard(),
                 mock(AuthService.class), mock(NamedParameterJdbcTemplate.class));
-        phones = new OwnPhoneService(users, form, settings, codes,
+        phones = new OwnPhoneService(users, settings, codes,
                 new SignupRateLimiter(new SignupProperties(true, 5, 60)), mock(PlatformTransactionManager.class));
         me.setFirstName("أحمد");
         me.setSecondName("علي");
@@ -81,7 +80,6 @@ class OwnProfileRulesTest {
         when(users.findById(me.getId())).thenReturn(Optional.of(me));
         when(users.save(any(AppUser.class))).thenAnswer(i -> i.getArgument(0));
         when(grades.findById(grade.getId())).thenReturn(Optional.of(grade));
-        when(form.parentPhone(me.getId())).thenReturn(PARENT);
     }
 
     private static Role role(String name) {
@@ -155,11 +153,10 @@ class OwnProfileRulesTest {
     }
 
     @Test
-    void notTheParentsNumberNorTheSameOneNorWithoutEnd() {
+    void notTheSameOneNorWithoutEnd() {
         when(settings.get()).thenReturn(new Rules(true, true));
-        assertThatThrownBy(() -> phones.change(me.getId(), PARENT)).hasMessageContaining("ولي الأمر");
         assertThatThrownBy(() -> phones.change(me.getId(), OLD)).hasMessageContaining("رقمك الحالي");
-        for (int i = 0; i < 18; i++) {
+        for (int i = 0; i < 19; i++) {
             assertThatThrownBy(() -> phones.change(me.getId(), OLD)).isInstanceOf(FieldValidationException.class);
         }
         assertThatThrownBy(() -> phones.change(me.getId(), NEW)).isInstanceOf(TooManyAttemptsException.class);

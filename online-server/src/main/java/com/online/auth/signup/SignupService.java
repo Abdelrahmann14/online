@@ -96,6 +96,11 @@ public class SignupService {
         return new SignupOptions(true, list, form.publicFields(), settings.get().verify_whatsapp());
     }
 
+    /** Asked as soon as a number is typed whole. Null = no word: the check is off, or can't be made now. */
+    public Boolean onWhatsApp(String phone) {
+        return props.enabled() && settings.get().verify_whatsapp() ? codes.onWhatsApp(phone) : null;
+    }
+
     /** The submitted form: creates the account, or first sends the code. */
     public SignupResult register(SignupRequest req) {
         checkOpen();
@@ -103,7 +108,7 @@ public class SignupService {
             throw new BusinessRuleException(HttpStatus.BAD_REQUEST, "تعذّر إنشاء الحساب. حاول مرة أخرى");
         }
         // Everything about the form is settled before WhatsApp is involved.
-        Checked checked = tx.execute(s -> check(req.email(), req.phone(), req.grade_id(), req.answers()));
+        Checked checked = tx.execute(s -> check(req.email(), req.grade_id(), req.answers()));
         // Only answers to fields on the form are kept: anything else sent along goes no further.
         NewStudent student = new NewStudent(req.first_name(), req.second_name(), req.email(),
                 passwordEncoder.encode(req.password()), req.phone(), req.grade_id(), req.gender(),
@@ -163,14 +168,14 @@ public class SignupService {
         }
     }
 
-    private Checked check(String email, String phone, UUID gradeId, Map<String, Object> rawAnswers) {
+    private Checked check(String email, UUID gradeId, Map<String, Object> rawAnswers) {
         Grade grade = grades.findById(gradeId).filter(Grade::isActive).orElse(null);
         // Grade + every teacher-configured field are checked together so the
         // student gets all problems in one answer.
         Map<String, String> pre = grade == null
                 ? Map.of("grade_id", "الصف الدراسي المختار غير متاح")
                 : Map.of();
-        SignupFormService.Answers answers = form.validate(rawAnswers, phone, pre);
+        SignupFormService.Answers answers = form.validate(rawAnswers, pre);
         users.findByEmailIgnoreCase(email).ifPresent(u -> {
             if ("rejected".equals(u.getStatus())) return; // may ask again, see create()
             throw new FieldValidationException(HttpStatus.CONFLICT, "email", "pending".equals(u.getStatus())
@@ -184,7 +189,7 @@ public class SignupService {
 
     /** In a transaction. The form is checked again: it may have waited half an hour for its code. */
     private SignupResult create(NewStudent s, Instant phoneVerifiedAt) {
-        Checked checked = check(s.email(), s.phone(), s.grade_id(), s.answers());
+        Checked checked = check(s.email(), s.grade_id(), s.answers());
         // A request sent back for correction makes room for the corrected one, same email.
         String asked = requests.dropRejected(s.email());
         boolean review = settings.get().review_requests();

@@ -3,6 +3,8 @@ package com.online.auth.signup;
 import com.online.auth.LoginRateLimiter;
 import com.online.auth.dto.LoginRequest;
 import com.online.auth.signup.SignupDtos.CodeBody;
+import com.online.auth.signup.SignupDtos.NumberAnswer;
+import com.online.auth.signup.SignupDtos.NumberBody;
 import com.online.auth.signup.SignupDtos.ReturnedForm;
 import com.online.auth.signup.SignupDtos.SignupOptions;
 import com.online.auth.signup.SignupDtos.SignupRequest;
@@ -47,6 +49,13 @@ public class SignupController {
     @GetMapping("/options")
     public SignupOptions options() {
         return service.options();
+    }
+
+    /** Is this number on WhatsApp? Asked by the form once a number is typed whole (not in the address: it is personal). */
+    @PostMapping("/numbers")
+    public NumberAnswer number(@Valid @RequestBody NumberBody body, HttpServletRequest http) {
+        // Past the limit the form simply shows nothing; sending it still checks both numbers.
+        return new NumberAnswer(rateLimiter.tryNumber(clientIp(http)) ? service.onWhatsApp(body.phone()) : null);
     }
 
     @PostMapping
