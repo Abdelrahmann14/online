@@ -60,7 +60,7 @@ public class AuthService {
             }
             if (user != null && "rejected".equals(user.getStatus())) {
                 throw new RequestSignInException("كلمة المرور غير صحيحة. وطلبك بهذا البريد يحتاج إلى تعديل قبل الموافقة عليه. "
-                        + "إذا نسيت كلمة المرور، فأنشئ الحساب من جديد بالبريد نفسه");
+                        + "إذا نسيتها، فاختر «نسيت كلمة المرور؟»");
             }
             throw new BadCredentialsException("invalid");
         }

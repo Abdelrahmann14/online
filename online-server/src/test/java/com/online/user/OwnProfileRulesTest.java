@@ -51,12 +51,14 @@ class OwnProfileRulesTest {
 
     private static final String OLD = "01012345678";
     private static final String NEW = "01212345678";
+    private static final String PASSWORD = "secret123";
 
     private final UserRepository users = mock(UserRepository.class);
     private final GradeRepository grades = mock(GradeRepository.class);
     private final SignupFormService form = mock(SignupFormService.class);
     private final SignupSettings settings = mock(SignupSettings.class);
     private final PhoneCodeService codes = mock(PhoneCodeService.class);
+    private final PasswordEncoder encoder = mock(PasswordEncoder.class);
     private final AppUser me = new AppUser();
     private final Grade grade = new Grade();
     private UserService service;
@@ -68,7 +70,9 @@ class OwnProfileRulesTest {
                 mock(PasswordEncoder.class), mock(PermissionService.class), form, new GrantGuard(),
                 mock(AuthService.class), mock(NamedParameterJdbcTemplate.class));
         phones = new OwnPhoneService(users, settings, codes,
-                new SignupRateLimiter(new SignupProperties(true, 5, 60)), mock(PlatformTransactionManager.class));
+                new SignupRateLimiter(new SignupProperties(true, 5, 60)), encoder, mock(PlatformTransactionManager.class));
+        me.setPasswordHash("HASH");
+        when(encoder.matches(PASSWORD, "HASH")).thenReturn(true);
         me.setFirstName("أحمد");
         me.setSecondName("علي");
         me.setPhone(OLD);
@@ -132,7 +136,7 @@ class OwnProfileRulesTest {
         when(settings.get()).thenReturn(new Rules(true, true));
         CodeSent sent = new CodeSent(UUID.randomUUID(), NEW, 60, 4);
         when(codes.start(Purpose.phone, me.getId(), NEW, null)).thenReturn(sent);
-        assertThat(phones.change(me.getId(), NEW)).isEqualTo(sent);
+        assertThat(phones.change(me.getId(), PASSWORD, NEW)).isEqualTo(sent);
         verify(codes).requireOnWhatsApp(Map.of("phone", NEW));
         assertThat(me.getPhone()).isEqualTo(OLD);
 
@@ -144,9 +148,18 @@ class OwnProfileRulesTest {
     }
 
     @Test
+    void aDeviceLeftSignedInIsNotEnoughToMoveTheNumber() {
+        when(settings.get()).thenReturn(new Rules(false, true));
+        assertThatThrownBy(() -> phones.change(me.getId(), "guess", NEW))
+                .isInstanceOf(FieldValidationException.class).hasMessageContaining("كلمة المرور الحالية");
+        assertThat(me.getPhone()).isEqualTo(OLD);
+        verifyNoInteractions(codes);
+    }
+
+    @Test
     void withTheCheckOffItChangesAtOnce() {
         when(settings.get()).thenReturn(new Rules(false, true));
-        assertThat(phones.change(me.getId(), NEW)).isNull();
+        assertThat(phones.change(me.getId(), PASSWORD, NEW)).isNull();
         assertThat(me.getPhone()).isEqualTo(NEW);
         assertThat(me.getPhoneVerifiedAt()).isNull();
         verifyNoMoreInteractions(codes);
@@ -155,11 +168,11 @@ class OwnProfileRulesTest {
     @Test
     void notTheSameOneNorWithoutEnd() {
         when(settings.get()).thenReturn(new Rules(true, true));
-        assertThatThrownBy(() -> phones.change(me.getId(), OLD)).hasMessageContaining("رقمك الحالي");
+        assertThatThrownBy(() -> phones.change(me.getId(), PASSWORD, OLD)).hasMessageContaining("رقمك الحالي");
         for (int i = 0; i < 19; i++) {
-            assertThatThrownBy(() -> phones.change(me.getId(), OLD)).isInstanceOf(FieldValidationException.class);
+            assertThatThrownBy(() -> phones.change(me.getId(), PASSWORD, OLD)).isInstanceOf(FieldValidationException.class);
         }
-        assertThatThrownBy(() -> phones.change(me.getId(), NEW)).isInstanceOf(TooManyAttemptsException.class);
+        assertThatThrownBy(() -> phones.change(me.getId(), PASSWORD, NEW)).isInstanceOf(TooManyAttemptsException.class);
         verifyNoInteractions(codes);
     }
 }

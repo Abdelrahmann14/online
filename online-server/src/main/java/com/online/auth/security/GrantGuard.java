@@ -139,6 +139,12 @@ public class GrantGuard {
 
     public static final String STUDENT = "STUDENT";
 
+    /** No staff role and no permission of their own (the web app's «isAdmin», reversed). */
+    public static boolean isStudentOnly(AppUser u) {
+        return u.getDirectPermissions().isEmpty()
+                && u.getRoles().stream().allMatch(r -> STUDENT.equals(r.getName()));
+    }
+
     public static boolean isSuperAdmin(AppUser u) {
         return u.getRoles().stream().anyMatch(r -> SUPER_ADMIN.equals(r.getName()));
     }

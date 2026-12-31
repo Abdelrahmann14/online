@@ -10,7 +10,7 @@ import { Check, ChevronLeft, CircleCheck, CircleX, Loader2, Lock, LogIn } from "
 import { api, ApiError, errorMessage } from "@/lib/api";
 import { groupByStage } from "@/lib/grades";
 import { AuthShell, PasswordInput } from "./AuthShell";
-import { CodeStep } from "./CodeStep";
+import { CodeStep, keptCode, resendCode } from "./CodeStep";
 import { rememberRequest, RequestCard, useMyRequest } from "./myRequest";
 import { arrivedRequest, forgetArrived, type ReturnedRequest } from "./SignupPageReturned";
 import {
@@ -213,24 +213,7 @@ function useOnWhatsApp(number: unknown, enabled: boolean) {
 const NOT_ON_WHATSAPP = "هذا الرقم غير مسجّل على واتساب. اكتب رقمًا عليه واتساب";
 const PARENT_PHONE = "parent_phone";
 
-/* The code being waited for. A phone may drop this page while WhatsApp is open
-   on top of it: coming back lands on the same code, not on an empty form. */
-const CODE_KEY = "online.signup-code";
-function savedCodeId(): string | null {
-  try {
-    return sessionStorage.getItem(CODE_KEY);
-  } catch {
-    return null;
-  }
-}
-function saveCodeId(id: string | null) {
-  try {
-    if (id) sessionStorage.setItem(CODE_KEY, id);
-    else sessionStorage.removeItem(CODE_KEY);
-  } catch {
-    /* ignore */
-  }
-}
+const { get: savedCodeId, set: saveCodeId } = keptCode("online.signup-code");
 
 /** Long inputs take the full row; short ones pair up on wider screens. */
 const WIDE_TYPES = new Set(["textarea", "radio", "multiselect", "checkbox", "phone"]);
@@ -464,18 +447,6 @@ export function SignupPage() {
     }
   }
 
-  async function resendCode(): Promise<CodeSent> {
-    const path = `/auth/signup/codes/${code!.id}`;
-    try {
-      return await api.post<CodeSent>(`${path}/resend`);
-    } catch (err) {
-      // The answer can be lost on a weak line after the code went out: go on with that code.
-      const now = await api.get<CodeSent>(path).catch(() => null);
-      if (now && now.seconds > 0) return now;
-      throw err;
-    }
-  }
-
   async function submit(e: FormEvent) {
     e.preventDefault();
     setTried({ 1: true, 2: true });
@@ -595,7 +566,7 @@ export function SignupPage() {
                 key={code.id}
                 sent={code}
                 onConfirm={confirmCode}
-                onResend={resendCode}
+                onResend={() => resendCode(`/auth/signup/codes/${code.id}`)}
                 onEdit={() => {
                   saveCodeId(null);
                   setStep(2);

@@ -6,6 +6,7 @@ import { Badge, Button, FieldError, Modal, Select, type Option } from "@/compone
 import { ApiError, errorMessage } from "@/lib/api";
 import type { UserDetail } from "@/modules/admin/types";
 import { CodeStep } from "@/modules/auth/CodeStep";
+import { PasswordInput } from "@/modules/auth/AuthShell";
 import { DynamicField, fieldsFrom, PhoneBoxes, validateField } from "@/modules/auth/dynamicFields";
 import { changePhone, confirmPhone, resendPhoneCode, updateStudentProfile } from "./api";
 
@@ -150,18 +151,24 @@ export function StudentInfo({ me, grades }: { me: UserDetail; grades: Option[] }
 /** New number, then (when staff ask for confirmed numbers) the code sent to it. */
 function PhoneModal({ onClose, onChanged }: { onClose: () => void; onChanged: () => void }) {
   const [phone, setPhone] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState<string>();
+  const [passwordError, setPasswordError] = useState<string>();
   const [code, setCode] = useState<CodeSent | null>(null);
 
   const start = useMutation({
-    mutationFn: () => changePhone(phone),
+    mutationFn: () => changePhone(phone, password),
     onSuccess: (r) => (r.code ? setCode(r.code) : onChanged()),
-    onError: (e) =>
-      setError((e instanceof ApiError && e.errors.phone) || errorMessage(e, "تعذّر تغيير الرقم. حاول مرة أخرى")),
+    onError: (e) => {
+      const said = e instanceof ApiError ? e.errors : {};
+      if (said.current_password) setPasswordError(said.current_password);
+      else setError(said.phone || errorMessage(e, "تعذّر تغيير الرقم. حاول مرة أخرى"));
+    },
   });
   const submit = () => {
     if (start.isPending) return; // Enter again while the first is on its way: one code, not two
     if (!/^01[0125]\d{8}$/.test(phone)) return setError("اكتب رقمًا صحيحًا من 11 رقمًا يبدأ بـ 010 أو 011 أو 012 أو 015");
+    if (!password) return setPasswordError("كلمة المرور الحالية مطلوبة");
     start.mutate();
   };
 
@@ -196,6 +203,8 @@ function PhoneModal({ onClose, onChanged }: { onClose: () => void; onChanged: ()
         />
       ) : (
         <form
+          className="flex flex-col gap-16"
+          noValidate
           onSubmit={(e) => {
             e.preventDefault();
             submit();
@@ -213,6 +222,20 @@ function PhoneModal({ onClose, onChanged }: { onClose: () => void; onChanged: ()
             }}
             error={error}
           />
+          {/* The number gets a forgotten password back: a device left signed in must not be enough to move it. */}
+          <PasswordInput
+            id="new-phone-password"
+            label="كلمة المرور الحالية"
+            autoComplete="current-password"
+            value={password}
+            onChange={(v) => {
+              setPassword(v);
+              setPasswordError(undefined);
+            }}
+            error={passwordError}
+          />
+          {/* Two fields: without a submit button of its own, Enter would do nothing. */}
+          <button type="submit" hidden />
         </form>
       )}
     </Modal>

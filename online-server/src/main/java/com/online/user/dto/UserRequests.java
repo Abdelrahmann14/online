@@ -96,7 +96,9 @@ public final class UserRequests {
             String school
     ) {}
 
+    /** The number is what gets a forgotten password back, so moving it asks for the password. */
     public record ChangePhone(
+            @NotBlank(message = "كلمة المرور الحالية مطلوبة") String current_password,
             @NotBlank(message = "رقم الموبايل مطلوب")
             @Pattern(regexp = PhoneNumbers.MOBILE, message = "رقم الموبايل غير صحيح (11 رقماً يبدأ بـ 01)") String phone
     ) {

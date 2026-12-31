@@ -1,10 +1,42 @@
 import { useEffect, useRef, useState } from "react";
 import type { CodeSent } from "@/auth/types";
 import { Button } from "@/components/ui";
-import { errorMessage } from "@/lib/api";
+import { api, errorMessage } from "@/lib/api";
 import { asciiDigits, DigitBoxes } from "./dynamicFields";
 
 const LENGTH = 6;
+
+/** The code being waited for, kept under `key`: a phone may drop the page while WhatsApp
+ *  is open on top of it, and coming back must land on the same code. */
+export const keptCode = (key: string) => ({
+  get(): string | null {
+    try {
+      return sessionStorage.getItem(key);
+    } catch {
+      return null;
+    }
+  },
+  set(id: string | null) {
+    try {
+      if (id) sessionStorage.setItem(key, id);
+      else sessionStorage.removeItem(key);
+    } catch {
+      /* storage unavailable: known until the page is closed */
+    }
+  },
+});
+
+/** Another code for the verification at `path`. */
+export async function resendCode(path: string): Promise<CodeSent> {
+  try {
+    return await api.post<CodeSent>(`${path}/resend`);
+  } catch (err) {
+    // The answer can be lost on a weak line after the code went out: go on with that code.
+    const now = await api.get<CodeSent>(path).catch(() => null);
+    if (now && now.seconds > 0) return now;
+    throw err;
+  }
+}
 
 /** Whole seconds until `deadline` (epoch ms), counted down on screen. */
 function useCountdown(deadline: number): number {

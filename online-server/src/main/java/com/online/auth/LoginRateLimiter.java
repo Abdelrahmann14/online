@@ -115,6 +115,12 @@ public class LoginRateLimiter {
         if (!a.accountLocked) finish(byEmail, a.emailKey, perIpMax, true, now);
     }
 
+    /** This device's wrong guesses on the account no longer count: its owner proved
+     *  themselves another way (the code on their number) and has a new password. */
+    public void forgive(String email, String ip) {
+        byAccountIp.remove(key(email, ip));
+    }
+
     /** Neither right nor wrong (e.g. the database was unreachable): give the slots back. */
     public void abandoned(Attempt a) {
         if (a.blocked) return;

@@ -27,8 +27,8 @@ import java.util.UUID;
 
 /**
  * Proves a mobile number belongs to whoever typed it: it is on WhatsApp, and
- * the six digits sent there come back within a minute. Used by the signup and
- * by a student changing their number.
+ * the six digits sent there come back within a minute. Used by the signup, by a
+ * student changing their number, and by one who forgot the password.
  *
  * <p>Nothing is sent inside a transaction: a slow WhatsApp must not hold a
  * database connection.
@@ -48,7 +48,7 @@ public class PhoneCodeService {
     static final int PER_HOUR = 5;
     static final int PER_DAY = 10;
 
-    public enum Purpose { signup, phone }
+    public enum Purpose { signup, phone, reset }
 
     /** What the page needs to ask for the code. {@code seconds} = left for this code. */
     public record CodeSent(UUID id, String phone, long seconds, int sends_left) {}
@@ -105,7 +105,7 @@ public class PhoneCodeService {
         if (!errors.isEmpty()) throw new FieldValidationException(HttpStatus.UNPROCESSABLE_ENTITY, errors);
     }
 
-    /** Sends the first code. The number was checked by {@link #requireOnWhatsApp}. */
+    /** Sends the first code. A new number was checked by {@link #requireOnWhatsApp} first. */
     public CodeSent start(Purpose purpose, UUID userId, String phone, String form) {
         UUID id = UUID.randomUUID();
         String code = newCode();
@@ -118,7 +118,7 @@ public class PhoneCodeService {
                     .addValue("phone", phone).addValue("form", form).addValue("hash", hash(id, code)));
             return logCode(userId, phone);
         });
-        deliver(id, phone, code, message);
+        deliver(id, purpose, phone, code, message);
         return new CodeSent(id, phone, VALID.toSeconds(), MAX_SENDS - 1);
     }
 
@@ -141,7 +141,7 @@ public class PhoneCodeService {
                      where id = :id""", new MapSqlParameterSource("id", id).addValue("hash", hash(id, code)));
             return new Next(r, logCode(userId, r.phone()));
         });
-        deliver(id, next.row().phone(), code, next.message());
+        deliver(id, purpose, next.row().phone(), code, next.message());
         return new CodeSent(id, next.row().phone(), VALID.toSeconds(), MAX_SENDS - next.row().sends() - 1);
     }
 
@@ -194,10 +194,10 @@ public class PhoneCodeService {
         jdbc.update("delete from whatsapp_message where kind = 'code' and created_at < now() - interval '2 days'", Map.of());
     }
 
-    private void deliver(UUID id, String phone, String code, UUID message) {
+    private void deliver(UUID id, Purpose purpose, String phone, String code, UUID message) {
         MapSqlParameterSource p = new MapSqlParameterSource("id", id).addValue("m", message);
         try {
-            whatsapp.send(phone, codeText(code));
+            whatsapp.send(phone, codeText(purpose, code));
         } catch (WhatsAppException e) {
             // Nothing reached the student, so they need not wait the minute out.
             jdbc.update("update phone_verification set code_sent_at = now() - interval '1 day' where id = :id", p);
@@ -210,7 +210,12 @@ public class PhoneCodeService {
         jdbc.update("update phone_verification set code_sent_at = now() where id = :id", p);
     }
 
-    String codeText(String code) {
+    String codeText(Purpose purpose, String code) {
+        // Whoever did not ask for it must be able to tell what it opens.
+        if (purpose == Purpose.reset) {
+            return "كود تغيير كلمة المرور: *" + code + "*\n\n"
+                    + "صالح لمدة دقيقة واحدة. لا تشاركه مع أي شخص، وإذا لم تطلبه فتجاهل هذه الرسالة.\n" + props.siteName();
+        }
         return "كود التأكيد الخاص بك: *" + code + "*\n\n"
                 + "صالح لمدة دقيقة واحدة. لا تشاركه مع أي شخص.\n" + props.siteName();
     }

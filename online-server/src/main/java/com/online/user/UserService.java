@@ -257,7 +257,7 @@ public class UserService {
     @Transactional
     public UserDetail updateProfile(UUID id, UpdateProfile req) {
         AppUser u = load(id);
-        if (isStudentOnly(u)) {
+        if (GrantGuard.isStudentOnly(u)) {
             throw new BusinessRuleException(HttpStatus.FORBIDDEN,
                     "لا يمكنك تعديل هذه البيانات. تواصل مع فريق المنصة لتغييرها");
         }
@@ -343,12 +343,6 @@ public class UserService {
                 select exists (select 1 from enrollment where user_id = :u)
                     or exists (select 1 from voucher where redeemed_by = :u)""",
                 new MapSqlParameterSource("u", userId), Boolean.class));
-    }
-
-    /** No staff role and no permission of their own (the web app's «isAdmin», reversed). */
-    private static boolean isStudentOnly(AppUser u) {
-        return u.getDirectPermissions().isEmpty()
-                && u.getRoles().stream().allMatch(r -> GrantGuard.STUDENT.equals(r.getName()));
     }
 
     /** A number typed by hand has not answered a code. */

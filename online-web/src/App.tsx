@@ -1,4 +1,4 @@
-import { Component, lazy, Suspense, type ComponentType, type ReactNode } from "react";
+import { Component, lazy, Suspense, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "@/auth/AuthContext";
 import { Protected, RequireAdmin } from "@/auth/guards";
@@ -6,37 +6,13 @@ import { RequirePermission } from "@/auth/RequirePermission";
 import { DeviceSync } from "@/components/DeviceSetup";
 import { ErrorState, Loader } from "@/components/ui";
 import { TOP_STUDENTS } from "@/config/features";
+import { fetchPage, page } from "@/lib/page";
 import { PublicLayout } from "@/pages/PublicLayout";
 import { LoginPage } from "@/modules/auth/LoginPage";
 import { HomePage } from "@/modules/public/HomePage";
 
-/** The site is published again while this tab is open: the files its other pages
- *  live in are gone from the server, and loading the site again brings the new
- *  ones. Once a minute at most, so a file that is really missing cannot loop. */
-function reloadForNewVersion(): boolean {
-  if (!navigator.onLine) return false;
-  const KEY = "online.reloadedAt";
-  try {
-    if (Date.now() - Number(sessionStorage.getItem(KEY) ?? 0) < 60_000) return false;
-    sessionStorage.setItem(KEY, String(Date.now()));
-  } catch {
-    return false;
-  }
-  window.location.reload();
-  return true;
-}
-
-/** Fetches a page's code; the loader stays up while the site reloads. */
-const fetchPage = <T,>(load: () => Promise<T>): Promise<T> =>
-  load().catch((e: unknown) => {
-    if (reloadForNewVersion()) return new Promise<never>(() => {});
-    throw e;
-  });
-
 /* Only the landing page and sign-in ship up front; every other page is its
    own chunk, fetched the first time it is opened. */
-const page = <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K) =>
-  lazy(() => fetchPage(load).then((m) => ({ default: m[name] })));
 const AdminLayout = page(() => import("@/pages/AdminLayout"), "AdminLayout");
 const StudentLayout = page(() => import("@/pages/StudentLayout"), "StudentLayout");
 const SignupPage = page(() => import("@/modules/auth/SignupPage"), "SignupPage");

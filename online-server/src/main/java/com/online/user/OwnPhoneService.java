@@ -12,6 +12,7 @@ import com.online.whatsapp.PhoneCodeService.CodeSent;
 import com.online.whatsapp.PhoneCodeService.Proven;
 import com.online.whatsapp.PhoneCodeService.Purpose;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -23,7 +24,9 @@ import java.util.UUID;
 /**
  * A member changing their own mobile. Same rule as signing up: with the
  * WhatsApp check on, the new number must be on WhatsApp and takes the old
- * one's place only when the code sent to it is typed.
+ * one's place only when the code sent to it is typed. The password is asked for
+ * too: a forgotten one is reset through this number, so a device left signed in
+ * must not be enough to move it.
  */
 @Service
 public class OwnPhoneService {
@@ -32,22 +35,29 @@ public class OwnPhoneService {
     private final SignupSettings settings;
     private final PhoneCodeService codes;
     private final SignupRateLimiter limiter;
+    private final PasswordEncoder passwordEncoder;
     private final TransactionTemplate tx;
 
     public OwnPhoneService(UserRepository users, SignupSettings settings, PhoneCodeService codes,
-                           SignupRateLimiter limiter, PlatformTransactionManager txManager) {
+                           SignupRateLimiter limiter, PasswordEncoder passwordEncoder,
+                           PlatformTransactionManager txManager) {
         this.users = users;
         this.settings = settings;
         this.codes = codes;
         this.limiter = limiter;
+        this.passwordEncoder = passwordEncoder;
         this.tx = new TransactionTemplate(txManager);
     }
 
     /** Null = changed at once (the check is off); otherwise the code to type. */
-    public CodeSent change(UUID userId, String phone) {
-        // Each try can ask WhatsApp about a number: not without end.
+    public CodeSent change(UUID userId, String password, String phone) {
+        // Each try can guess the password or ask WhatsApp about a number: not without end.
         if (!limiter.tryAttempt("phone:" + userId)) {
             throw new TooManyAttemptsException("محاولات كثيرة لتغيير الرقم. حاول بعد ساعة");
+        }
+        String hash = load(userId).getPasswordHash();
+        if (hash == null || !passwordEncoder.matches(password, hash)) {
+            throw new FieldValidationException(HttpStatus.UNPROCESSABLE_ENTITY, "current_password", "كلمة المرور الحالية غير صحيحة");
         }
         boolean verify = settings.get().verify_whatsapp();
         tx.executeWithoutResult(s -> {

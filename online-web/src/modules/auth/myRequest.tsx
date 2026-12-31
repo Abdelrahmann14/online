@@ -164,7 +164,7 @@ export function RequestCard({ request: r, onAnother }: { request: MyRequest; onA
           {waiting ? "الصفحة الرئيسية" : r.state === "returned" ? "تسجيل الدخول لتعديل الطلب" : "تسجيل الدخول"}
         </Link>
         <button type="button" onClick={onAnother} className="min-h-[40px] text-body-sm font-semibold text-brand hover:underline">
-          {r.state === "returned" ? "نسيت كلمة المرور؟ ابدأ طلبًا جديدًا" : "إنشاء حساب لطالب آخر"}
+          إنشاء حساب لطالب آخر
         </button>
       </div>
     </section>

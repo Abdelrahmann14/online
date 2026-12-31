@@ -70,7 +70,7 @@ public class ProfileController {
 
     @PostMapping("/phone")
     public PhoneChange changePhone(@AuthenticationPrincipal String userId, @Valid @RequestBody ChangePhone req) {
-        return new PhoneChange(phones.change(UUID.fromString(userId), req.phone()));
+        return new PhoneChange(phones.change(UUID.fromString(userId), req.current_password(), req.phone()));
     }
 
     @PostMapping("/phone/{id}")

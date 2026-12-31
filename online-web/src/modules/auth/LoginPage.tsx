@@ -1,12 +1,15 @@
-import { useState, type FormEvent } from "react";
-import { Link, useLocation } from "react-router-dom";
+import { lazy, Suspense, useState, type FormEvent } from "react";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/auth/AuthContext";
-import { Button, Field, FieldError } from "@/components/ui";
+import { Button, Field, FieldError, Loader } from "@/components/ui";
 import { UserPlus } from "@/components/icons";
 import { ApiError, errorMessage } from "@/lib/api";
+import { fetchPage } from "@/lib/page";
 import { AuthShell, PasswordInput } from "./AuthShell";
 import { requestDone, RequestNotice, useMyRequest, type RequestState } from "./myRequest";
 import { EditReturnedRequest } from "./SignupPageReturned";
+
+const ForgotPassword = lazy(() => fetchPage(() => import("./ForgotPassword")).then((m) => ({ default: m.ForgotPassword })));
 
 /** Students sign up with the part before "@gmail.com" only, and may type the same here. */
 function fullEmail(typed: string): string {
@@ -18,6 +21,8 @@ export function LoginPage() {
   const { login } = useAuth();
   // The course picked on the landing page, if any: signup opens it too.
   const { state } = useLocation();
+  const navigate = useNavigate();
+  const forgot = useSearchParams()[0].has("forgot");
   // The request sent from this browser, if any: said before they try, with its email filled in.
   const mine = useMyRequest();
   const [email, setEmail] = useState(mine?.email ?? "");
@@ -28,16 +33,14 @@ export function LoginPage() {
   const [refused, setRefused] = useState<{ state: RequestState; why: string } | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  async function onSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function signIn(address: string, pass: string) {
     setError(null);
     setRefused(null);
     setSubmitting(true);
-    const address = fullEmail(email);
     setEmail(address);
     try {
       // LoginRoute re-renders with the user and sends them to the home page.
-      await login(address, password);
+      await login(address, pass);
       requestDone(address);
     } catch (err) {
       const { waiting, returned } = err instanceof ApiError ? err.errors : {};
@@ -47,6 +50,31 @@ export function LoginPage() {
     } finally {
       setSubmitting(false);
     }
+  }
+  function onSubmit(e: FormEvent) {
+    e.preventDefault();
+    void signIn(fullEmail(email), password);
+  }
+
+  if (forgot) {
+    return (
+      <AuthShell>
+        <Suspense fallback={<Loader />}>
+          <ForgotPassword
+            email={email}
+            onEmail={setEmail}
+            fullEmail={fullEmail}
+            onChanged={(address, changed) => {
+              navigate("/login", { replace: true, state });
+              setEmail(address);
+              setPassword(changed);
+              // Straight to why the account is closed, instead of asking them to find out.
+              if (changed) void signIn(address, changed);
+            }}
+          />
+        </Suspense>
+      </AuthShell>
+    );
   }
 
   return (
@@ -73,6 +101,13 @@ export function LoginPage() {
           value={password}
           onChange={setPassword}
         />
+        <Link
+          to="/login?forgot"
+          state={state}
+          className="-my-6 inline-flex min-h-[36px] items-center self-start text-body-sm font-semibold text-brand hover:underline"
+        >
+          نسيت كلمة المرور؟
+        </Link>
         {refused && <RequestNotice state={refused.state} refused={refused.why} />}
         {error && <FieldError message={error} />}
         {refused?.state === "returned" && <EditReturnedRequest email={email} password={password} />}
